@@ -71,10 +71,10 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+        className={`px-3 py-1.5 text-[13px] font-semibold rounded-[6px] border transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
           hasRecent
-            ? "bg-cyan-950/50 hover:bg-cyan-950/80 border-cyan-500/40 text-cyan-200"
-            : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300"
+            ? "bg-accent-subtle hover:bg-panel border-border-strong text-accent"
+            : "bg-transparent hover:bg-accent-subtle border-border-strong text-text-primary"
         }`}
         title={
           language === "en"
@@ -84,15 +84,15 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
       >
         <Clock
           className={`w-3.5 h-3.5 shrink-0 ${
-            hasRecent ? "text-cyan-400" : "text-slate-400"
+            hasRecent ? "text-accent" : "text-text-secondary"
           }`}
         />
         <span>{buttonLabel}</span>
         <span
-          className={`font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded ${
+          className={`font-mono tabular-nums text-xs px-1.5 py-0.5 rounded-[4px] ${
             hasRecent
-              ? "bg-cyan-900/70 text-cyan-200"
-              : "bg-slate-900/90 text-slate-400"
+              ? "bg-elevated text-accent border border-border-strong"
+              : "bg-panel text-text-secondary border border-border"
           }`}
         >
           {recentLogs.length}
@@ -107,10 +107,10 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
       {isOpen && (
         <div
           role="listbox"
-          className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#0B101D] border border-slate-700/80 rounded-xl shadow-2xl py-1.5 z-50"
+          className="absolute right-0 mt-2 w-80 sm:w-96 bg-elevated border border-border rounded-[12px] shadow-lg py-1.5 z-50"
         >
-          <div className="px-3.5 py-2 border-b border-slate-800/80 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-slate-300">
+          <div className="px-3.5 py-2 border-b border-border flex items-center justify-between gap-2">
+            <span className="text-xs font-mono uppercase tracking-[0.08em] font-medium text-text-secondary">
               {hasRecent
                 ? language === "en"
                   ? `Updated in last 8h (${recentLogs.length})`
@@ -120,20 +120,20 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
                   : "Sin cambios en las últimas 8 h"}
             </span>
             {!hasRecent && itemsToRender.length > 0 && (
-              <span className="text-[10px] font-mono text-slate-500">
+              <span className="text-xs font-mono text-text-muted">
                 {language === "en" ? "Previous edits" : "Ediciones previas"}
               </span>
             )}
           </div>
 
           {itemsToRender.length === 0 ? (
-            <div className="px-3.5 py-4 text-xs text-slate-400 text-center">
+            <div className="px-3.5 py-4 text-xs text-text-secondary text-center">
               {language === "en"
                 ? "Edit or create an achievement to see it listed here."
                 : "Edita o crea un logro para verlo listado aquí."}
             </div>
           ) : (
-            <div className="max-h-72 overflow-y-auto divide-y divide-slate-800/60">
+            <div className="max-h-72 overflow-y-auto divide-y divide-border">
               {itemsToRender.map((log) => {
                 const relTime = formatRelativeUpdatedTime(log.updatedAt, nowMs, language);
                 const inCv = isLogIncludedInCv(log);
@@ -146,18 +146,18 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
                       setIsOpen(false);
                       onSelectLog(log);
                     }}
-                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-800/70 transition-colors flex items-start justify-between gap-3 group"
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-accent-subtle transition-colors flex items-start justify-between gap-3 group"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="text-xs font-medium text-slate-100 group-hover:text-cyan-200 truncate transition-colors">
+                      <p className="text-xs font-medium text-text-primary group-hover:text-accent truncate transition-colors">
                         {log.title}
                       </p>
-                      <p className="text-[11px] text-slate-400 truncate">
+                      <p className="text-xs font-mono text-text-secondary truncate">
                         {resolveCompanyLabel(log)}
-                        <span aria-hidden="true" className="mx-1.5 text-slate-600">
+                        <span aria-hidden="true" className="mx-1.5 text-text-muted">
                           ·
                         </span>
-                        <span className={inCv ? "text-slate-400" : "text-amber-300/90"}>
+                        <span className={inCv ? "text-text-secondary" : "text-accent"}>
                           {inCv
                             ? language === "en"
                               ? "In CV"
@@ -170,8 +170,8 @@ export const RecentEditedLogsSelector: React.FC<RecentEditedLogsSelectorProps> =
                     </div>
                     {relTime && (
                       <span
-                        className={`text-[11px] font-mono tabular-nums shrink-0 mt-0.5 ${
-                          hasRecent ? "text-cyan-300" : "text-slate-500"
+                        className={`text-xs font-mono tabular-nums shrink-0 mt-0.5 ${
+                          hasRecent ? "text-accent" : "text-text-muted"
                         }`}
                       >
                         {relTime}

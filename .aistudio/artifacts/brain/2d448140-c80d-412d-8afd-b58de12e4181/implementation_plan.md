@@ -1,139 +1,142 @@
-# Unificación Conceptual: Logros como Hijos Vivos de cada Experiencia
+# Plan Integral de Actualización Documental — GoalRecall (v0.9.0)
 
-Este plan resuelve la desincronización actual entre **Experiencias** y **Logros**, estableciendo una única fuente de verdad donde cada logro pertenece como hijo directo de su experiencia laboral, usa su título como resumen de viñeta para CV y se sincroniza de forma bidireccional y atómica en toda la aplicación.
+Este plan unifica y actualiza toda la documentación de GoalRecall —la guía interactiva en `/docs`, el catálogo de capacidades en `/features` y los documentos de producto y configuración del repositorio— para que cualquier persona entienda de inmediato qué hace cada módulo, cómo se conectan entre sí y cómo usarlos sin fricción en los 6 idiomas soportados.
 
 ---
 
-## Decisiones Confirmadas y Alcance
+## User Review & Critical Decisions
 
 > [!IMPORTANT]
-> Las siguientes decisiones de producto quedaron confirmadas antes de diseñar esta arquitectura y rigen toda la implementación.
-
-- **Modelo conceptual confirmado**: **Logro hijo único** — los bullets visibles dentro de cada Experiencia nacen directamente de sus logros vinculados, eliminando dos listas inconexas compitiendo entre sí.
-- **Texto del bullet y visibilidad en CV**: Se utiliza el **título del logro** como texto resumido de la viñeta en la Experiencia/CV, acompañado de un flag **`Incluir en CV` (`includeInCv`)** para controlar qué logros hijos forman parte del resumen curricular sin perder el historial completo en la Bitácora.
-- **Edición bidireccional y migración de viñetas**: Tanto las viñetas existentes como las recién importadas desde CV permiten **edición bidireccional**: editar el logro actualiza su viñeta en la Experiencia y editar o reorganizar las viñetas desde la Experiencia actualiza o crea los logros hijos correspondientes sin perder detalles profundos (STAR, impacto, descripción).
-
----
-
-## 1. Concepto Central y Evaluación de Alternativas
-
-### ¿Por qué ocurría el desfase actual?
-Hasta ahora, la Experiencia guardaba un arreglo de texto plano (`bullets`) copiado al momento de importar el CV o guardar el formulario, mientras los Logros guardaban registros enriquecidos independientes. Al editar el título o detalle de un logro en la Bitácora, la Experiencia seguía leyendo su copia estática de texto plano, ignorando las mejoras posteriores.
-
-### Evaluación de las dos opciones planteadas
-
-| Criterio | Opción A: Logro hijo único + proyección bidireccional *(Elegida)* | Opción B: Listas separadas con botón manual de conversión/sync |
-| :--- | :--- | :--- |
-| **Fuente de verdad** | Única: el registro del Logro es la entidad viva; la Experiencia proyecta sus logros con `Incluir en CV` activo. | Dual: texto plano en Experiencia + registro aparte en Bitácora. |
-| **Riesgo de desfase** | Cero: editar en Bitácora o en Experiencia mantiene ambos lados alineados automáticamente. | Alto: exige recordar pulsar "Actualizar bullet" tras cada edición. |
-| **Granularidad en CV vs. Bitácora** | Resuelta limpiamente con el flag `Incluir en CV`: todos tus logros guardan detalle profundo, pero solo los marcados aparecen como viñetas de CV. | Duplica trabajo cuando quieres tener logros técnicos internos fuera del CV. |
-| **Compatibilidad con viñetas de CV** | Las viñetas legadas o importadas se vinculan/promocionan a logros hijos con edición en ambos sentidos. | Mantiene texto suelto difícil de cruzar con métricas STAR o portafolio. |
+> Decisiones confirmadas contigo antes de redactar este plan:
+> - **Alcance integral**: Se actualizarán las tres capas documentales: guía interactiva in-app (`/docs`), catálogo y simuladores (`/features`), y documentos markdown del repositorio (guía general para cualquier lector, brief de arquitectura/producto y guía de despliegue).
+> - **Cobertura multilingüe completa**: Toda la guía in-app (`/docs`) y el catálogo (`/features`), incluidas las cadenas que hoy estaban fijas en español, quedarán traducidas y tipadas en los **6 idiomas soportados** (`es`, `en`, `pt`, `fr`, `de`, `ja`).
+> - **Estructura de `/docs` por flujo real**: Se reorganizará la guía por capítulos orientados al recorrido real del usuario (desde capturar el primer logro hasta preparar postulaciones y entrevistas), con **buscador instantáneo** e índice lateral claro.
 
 ---
 
-## 2. Experiencia de Usuario y Diseño Visual
+## 1. Overview & Core Concept
 
-### Flujos Clave del Usuario
-
-1. **Edición desde un Logro (Bitácora → Experiencia)**
-   - Al crear o editar un logro en el modal rápido:
-     - Se selecciona su **Experiencia padre** (o se crea una nueva empresa al vuelo).
-     - El campo **Logro / Título** muestra explícitamente la guía: *"Resumen ejecutivo que aparecerá como viñeta en tu Experiencia y CV"*.
-     - Un interruptor claro en la barra de estado del modal permite activar o desactivar **"Incluir como bullet en CV"** (junto al interruptor existente de Bóveda Privada / Vitrina Pública, con íconos y etiqueta textual explícita, sin depender solo del color).
-     - Los acordeones profundos (*Qué se buscaba*, *Por qué importaba*, *Cómo se aplicó*, *Impacto medible*, *Descripción extensa*) alimentan STAR, casos de estudio y preparación de entrevistas sin ensuciar la concisión del bullet.
-   - Al guardar, la tarjeta de la Experiencia padre, el Hub de Síntesis y el CV adaptado para ofertas reflejan inmediatamente el nuevo texto o la inclusión/exclusión del bullet.
-
-2. **Edición desde la Experiencia (Experiencia → Logros)**
-   - En la pestaña de **Experiencias**:
-     - Cada viñeta visible corresponde a un logro hijo con `Incluir en CV` activo (mostrando en línea un botón discreto para **Editar logro**, alternar **En CV / Solo Bitácora**, o **Promover a logro editable** si aún proviene de una viñeta legada sin vínculo).
-     - Un enlace compacto bajo las viñetas permite ver/desplegar también los logros hijos archivados solo en Bitácora (`Incluir en CV = false`) para reactivarlos en el CV con un clic.
-     - El contador de viñetas usa figuras tabulares (`tabular-nums`) mostrando claramente cuántos logros hijos están activos en el CV vs. totales registrados en esa empresa.
-   - En el modal **Editar Experiencia**:
-     - Las viñetas vinculadas se muestran vinculadas a sus logros hijos (permitiendo editar el texto de una viñeta existente actualizando el título del logro sin borrar sus campos STAR/descripción, agregar líneas nuevas que crean nuevos logros hijos, o desmarcar líneas del CV sin eliminar el logro histórico de la Bitácora).
-     - Se elimina la fricción engañosa donde editar una viñeta en la Experiencia creaba duplicados o quedaba desconectada del logro ya existente.
-
-3. **Importación de CV y Generación de CV / Ofertas**
-   - Al importar un CV (PDF/DOCX/TXT) o pegar viñetas:
-     - Cada viñeta seleccionada crea automáticamente un `LogEntry` hijo vinculado por `experienceId` con `includeInCv: true`, conservando `originalBullet` únicamente como referencia histórica de origen.
-   - En el **Constructor de CV para Ofertas** y **Síntesis**:
-     - El previsualizador agrupa los logros seleccionados por su `WorkExperience` padre usando `log.title` como bullet vivo (con acceso directo al impacto medible), garantizando que una mejora de redacción en la Bitácora se propague a todas las postulaciones activas.
-
-### Criterios Visuales y de Interfaz
-- **Superficie limpia de una sola elevación**: Tarjetas planas sobre fondo slate oscuro (`#090D16` / `#0F172A`) con bordes finos de `1px`, sin tarjetas anidadas dentro de tarjetas ni bordes laterales gruesos.
-- **Cero ruido de cápsulas (Zero-Pill Discipline)**: Los metadatos de origen, estado en CV y fechas usan tipografía limpia con separadores `·` en lugar de acumulación de píldoras de colores; los botones interactivos usan controles segmentados o acciones de una sola línea (`whitespace-nowrap shrink-0`).
-- **Estados completos**: Se contemplan explícitamente estados vacíos accionables (*"Aún no tienes logros marcados para el CV en esta empresa — Añadir logro o reactivar desde Bitácora"*), estados de guardado en curso con feedback inmediato y alertas inline ante errores de persistencia.
-- **Estabilidad del compositor**: Sin `backdrop-blur` ni animaciones `animate-pulse` en reposo sobre las tarjetas o modales, preservando la estabilidad visual corregida en Chrome/macOS.
+- **Qué resuelve esta actualización**: Desde la primera versión de la guía, GoalRecall incorporó módulos completos de empleabilidad y control de datos (Ofertas & Match honesto, Banco Global de Preguntas y Respuestas, Exportador de CV ATS/Executive en PDF y Word, Certificaciones, Plan de Carrera, Portafolio de Productos, Historial de Revisiones con Diff visual, Papelera recuperable y Widget de Feedback). Hoy esos módulos no aparecen en `/docs` y figuran como "Próximamente" en `/features` y en el documento maestro del repositorio.
+- **Público objetivo**:
+  - *Nuevos usuarios y candidatos*: Que entienden en 5 minutos el flujo completo sin jerga técnica ni términos internos.
+  - *Reclutadores y visitantes*: Que exploran la Vitrina Pública o quieren entender qué valida GoalRecall.
+  - *Colaboradores y mantenedores del proyecto*: Que consultan la documentación del repositorio para entender arquitectura, estado real de funcionalidades y variables de entorno.
+- **Valor principal**: Cero brecha entre lo que la aplicación hace hoy (`v0.9.0`) y lo que explica su documentación, manteniendo un lenguaje humano, honesto y verificable.
 
 ---
 
-## 3. Decisiones Clave y Compromisos Técnicos
+## 2. User Experience & Visual Design
 
-1. **Proyección sincronizada en `WorkExperience.bullets` + relación por `experienceId`**
-   - *Enfoque elegido*: El `LogEntry` posee `experienceId`, `includeInCv` (booleano) y `title` como fuente de verdad. Cada escritura en Firestore que afecte logros vinculados o experiencias recalcula y persiste de forma atómica (`writeBatch`) la proyección ordenada de títulos en `WorkExperience.bullets`.
-   - *Por qué*: Garantiza lectura instantánea y retrocompatibilidad con cualquier vista, exportación JSON o documento de CV almacenado que espere `bullets[]`, mientras asegura que nunca exista divergencia entre lo editado en el logro y lo almacenado en la experiencia.
-   - *Alternativa descartada*: Eliminar `WorkExperience.bullets` de inmediato de Firestore rompería exportaciones previas y obligaría a migraciones destructivas en datos antiguos de usuarios ya autenticados.
+### Recorrido en `/docs` (Capítulos por Flujo Real + Buscador)
 
-2. **Desactivar `includeInCv` en lugar de borrar cuando se quita un bullet desde la Experiencia**
-   - *Enfoque elegido*: Si el usuario quita un bullet al curar el resumen de una Experiencia (o desmarca el flag en la tarjeta), el `LogEntry` cambia `includeInCv` a `false` y conserva intactos sus campos STAR, impacto, etiquetas y descripción en la Bitácora. La eliminación definitiva permanece reservada al botón explícito de eliminar logro.
-   - *Por qué*: El CV suele requerir 3–5 bullets concisos por cargo, mientras la Bitácora acumula decenas de hitos útiles para entrevistas; proteger los datos profundos evita pérdidas accidentales al editar el CV.
+La guía in-app abandonará la lista genérica de 7 secciones antiguas para estructurarse en **9 capítulos secuenciales por flujo real**, agrupados en 4 etapas claras en el índice lateral:
 
-3. **Emparejamiento inteligente en edición bidireccional desde el modal de Experiencia**
-   - *Enfoque elegido*: Mantener el vínculo estable entre cada línea editable de la Experiencia y el `id` de su logro hijo cuando el usuario edita el modal de Experiencia, diferenciando entre *editar texto existente* (actualiza `title` del mismo logro), *agregar nueva línea* (crea logro hijo con `includeInCv: true`) y *quitar de la lista* (pasa `includeInCv` a `false`).
-   - *Por qué*: Sin trazabilidad por ID al editar texto, cambiar 2 palabras de un bullet en el formulario de Experiencia parecería una línea nueva y duplicaría logros en la Bitácora.
+1. **Comenzar (Fundamentos)**
+   - **01. Visión General y Mapa Rápido**: Qué problema resuelve GoalRecall, diferencia entre Bóveda Privada y Vitrina Pública, y mapa visual de extremo a extremo.
+   - **02. Tu Base Profesional (CV, Experiencias y Logros)**: Cómo crear empresas/proyectos, importar un CV existente (PDF/DOCX/texto) y registrar logros en 40 segundos (atajo rápido, acordeones `+`, vínculo `includeInCv`).
+2. **Crecer y Evidenciar (Historial y Carrera)**
+   - **03. Asistente IA (Google XYZ y STAR)**: Cómo redactar impacto medible sin inventar métricas, con ejemplo interactivo copiar-y-pegar.
+   - **04. Certificaciones, Productos y Plan de Carrera**: Cómo gestionar metas con checklist accionable, convertir logros en certificaciones y mostrar productos propios con código/demo.
+   - **05. Historial de Revisiones, Comparador Visual y Papelera**: Versionado automático de logros y experiencias, comparación palabra a palabra, restauración de versiones y recuperación desde papelera.
+3. **Postular y Entrevistar (Empleabilidad Honesta)**
+   - **06. Ofertas, Análisis de Requisitos y Plan Free/Pro**: Cómo añadir una oferta (URL, texto o nota), qué significa `En tu historial` / `Experiencia cercana` / `Te falta` (regla estricta de cero invención), los 6 estados del pipeline (`Guardada`, `Enviada`, `En entrevistas`, `Avanzada`, `Rechazada`, `Archivada`), y cómo funciona el límite Free de 3 curadurías activas sin perder datos (*graceful downgrade*).
+   - **07. Exportación de CV Enfocado (PDF, Word y Markdown)**: Selección manual por oferta o CV base, plantillas ATS y Executive, y exportación vectorial limpia.
+   - **08. Banco Global de Preguntas y Respuestas (Q&A)**: Qué es el banco independiente de ofertas (`/qa-bank` y pestaña dedicada dentro de cada oferta), cómo detecta preguntas iguales o parecidas en español e inglés sin IA inventada, conteo de uso y elección entre actualizar globalmente o guardar variante.
+4. **Compartir, Controlar y Resolver Dudas**
+   - **09. Vitrina Pública, Inbox, Respaldo JSON, Feedback y FAQ**: URL `/u/handle`, mensajes de reclutadores, exportación/importación JSON sin *lock-in*, widget de feedback y preguntas frecuentes ampliadas (incluyendo límites Free/Pro, privacidad y datos).
+
+### Buscador Instantáneo e Índice Claro
+
+- **Barra de búsqueda superior en `/docs`**: Filtra al instante capítulos, subtemas y preguntas frecuentes en el idioma activo (por palabra clave, módulo o duda como *"PDF"*, *"Free"*, *"Q&A"*, *"brecha"*, *"papelera"*).
+- **Resultados claros**: Cuando hay consulta de búsqueda, muestra coincidencias directas agrupadas por capítulo con salto en 1 clic a la sección exacta; si no hay coincidencias, ofrece estado vacío claro con botón para limpiar el filtro.
+- **Acciones contextuales reales dentro de cada capítulo**: Botones directos según el estado de sesión (ej. abrir registro rápido, abrir importador de CV, ir a Ofertas & Match, abrir Banco Q&A o previsualizar Vitrina Pública), sin botones muertos ni enlaces decorativos.
+
+### Mejoras en `/features` (Catálogo Real + Simuladores)
+
+- **Sincronización real de capacidades**: Reemplazar la tarjeta obsoleta de *"Roadmap Etapa 2 (Próximamente)"* por tarjetas reales y verificables de los módulos ya lanzados: **Ofertas & Match Honesto**, **Banco Global Q&A**, **Exportación ATS/Executive PDF y Word**, **Certificaciones y Plan de Carrera**, e **Historial de Revisiones con Diff**.
+- **Simulador interactivo actualizado**: Mantener los simuladores en vivo (Fórmula Google XYZ, Narrativa STAR, Extractor de CV) y añadir una pestaña práctica de **Match Honesto de Oferta / Q&A** para probar en vivo cómo GoalRecall separa evidencia real de brechas sin inventar habilidades.
+- **Limpieza i18n total**: Eliminar textos fijos en español dentro del cuerpo y la tabla comparativa para que los 6 idiomas muestren cada etiqueta, encabezado y celda traducidos.
+
+### Identidad Visual & Reglas de Diseño (SaaS Editorial Oscuro)
+
+- **Paleta y contraste 60-30-10**: Mantiene la atmósfera oscura existente de GoalRecall (`#070B14` / `#080C14` lienzo neutro dominante, superficies estructurales `slate-900` con bordes finos de `1px`, y acentos funcionales acotados `cyan` para navegación/acciones principales, `emerald` para vitrina/evidencia real, `amber` para advertencias/límites).
+- **Disciplina tipográfica y cero ruido ("Zero-Pill" & Anti-Slop)**:
+  - Sustituir cápsulas decorativas (`rounded-full`) en metadatos estáticos, puntos de estado decorativos y bordes izquierdos gruesos (`border-l-2`/`border-l-4`) por texto limpio separado con `·` y divisores finos de `1px`.
+  - Numeración editorial limpia (`01.`, `02.`) sin prefijos tipo código ni etiquetas técnicas inventadas.
+  - Numeración tabular (`tabular-nums`) en conteos de capítulos, resultados de búsqueda, métricas y límites.
+  - Controles en una sola línea (`whitespace-nowrap shrink-0`) y tarjetas de elevación única (sin tarjetas anidadas dentro de otras tarjetas con bordes gruesos).
 
 ---
 
-## 4. Arquitectura Técnica y Estrategia de Datos
+## 3. Key Product Decisions & Trade-Offs
 
-### Diagrama de Relación y Flujo Bidireccional
+- **Decisión 1 — Esquema único tipado en 6 idiomas vs. documentación solo en español/inglés**:
+  - *Enfoque elegido*: Extender los esquemas tipados de traducción para `/docs` y `/features` cubriendo los **6 idiomas (`es`, `en`, `pt`, `fr`, `de`, `ja`)** con estructura uniforme verificable por TypeScript.
+  - *Por qué*: Garantiza que al cambiar de idioma en cualquier parte de la guía o del catálogo no aparezcan mezclas de idiomas ni claves faltantes en compilación.
+  - *Alternativa descartada*: Mantener secciones nuevas solo en español con fallback a inglés (rompería la experiencia coherente para usuarios internacionales).
+
+- **Decisión 2 — Buscador cliente instantáneo sobre capítulos estructurados vs. índice estático**:
+  - *Enfoque elegido*: Indexación en memoria de títulos, resúmenes, pasos y FAQs en el idioma activo para filtrar sin latencia y saltar directo al capítulo o pregunta coincidente.
+  - *Por qué*: Con 9 capítulos extensos y un FAQ ampliado, un usuario que busca *"qué significa límite activo Free: 3"* o *"cómo funciona el Banco Q&A"* debe encontrar la respuesta en menos de un segundo sin leer todo el índice.
+  - *Alternativa descartada*: Página única infinita con anclas (fatiga visual) o backend de búsqueda (innecesario y lento para contenido estático).
+
+- **Decisión 3 — Documentación del repositorio orientada a dos audiencias claras**:
+  - *Enfoque elegido*: Crear una guía general legible para cualquier persona (qué es GoalRecall, recorrido completo por módulo, privacidad y puesta en marcha rápida) y actualizar el documento estratégico de producto y la guía de CI/CD con las variables recientes (`VITE_MYFEEDIN_PROJECT_ID` y `VITE_MYFEEDIN_SCRIPT_URL`).
+  - *Por qué*: Quien abre el repositorio obtiene una visión clara de extremo a extremo sin leer planes históricos fragmentados, mientras el brief técnico refleja fielmente lo ya construido.
+
+---
+
+## 4. Technical Architecture & Data Strategy *(Technical Reference)*
+
+### Diagrama de Arquitectura Documental y Sincronización
 
 ```
-┌───────────────────────────────────────────────────────────────────────────┐
-│                         FUENTE ÚNICA EN FIRESTORE                         │
-│                                                                           │
-│   WorkExperience (Padre)                   LogEntry (Hijo / Logro)        │
-│   ├─ id, company, role, dates       ◄───── ├─ experienceId (FK padre)     │
-│   └─ bullets[] (proyección sync            ├─ title  ──► Texto del Bullet │
-│      de title donde includeInCv)           ├─ includeInCv (boolean)       │
-│                                            ├─ impact, STAR, description   │
-│                                            └─ originalBullet (referencia) │
-└───────────────────────────┬──────────────────────────┬────────────────────┘
-                            │                          │
-        Edición en Experiencia                         Edición en Logro
-        (Modal / Tarjeta Exp.)                         (QuickLog / Bitácora)
-                            │                          │
-                            ▼                          ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                 MOTOR DE RECONCILIACIÓN Y BATCH ATÓMICO                   │
-│                                                                           │
-│  • Editar título de logro    ──► Actualiza Log + recalcula exp.bullets    │
-│  • Cambiar experienceId      ──► Recalcula exp anterior + exp nueva       │
-│  • Toggle "Incluir en CV"    ──► Actualiza includeInCv + exp.bullets      │
-│  • Editar bullet en Exp      ──► Actualiza title del Log hijo (por ID)    │
-│  • Reconciliar bullet legado ──► Crea Log hijo vinculado + marca vínculo  │
-│  • Persistencia atómica      ──► writeBatch + sync PublicShowcase si pub. │
-└───────────────────────────┬──────────────────────────┬────────────────────┘
-                            │                          │
-                            ▼                          ▼
-┌───────────────────────────────────────────────────────────────────────────┐
-│                    VISTAS CONSUMIDORAS SINCRONIZADAS                      │
-│  • Pestaña Experiencias  • Bitácora  • Síntesis XYZ/STAR  • CV p/ Ofertas │
-└───────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    FUENTE DE CAPACIDADES REALES (v0.9.0)                │
+│  Bitácora SSOT · IA XYZ/STAR · Certificaciones & Metas · Productos      │
+│  Historial/Papelera · Ofertas & Match · Export PDF/DOCX · Banco Q&A     │
+│  Vitrina Pública (/u/handle) & Inbox · Respaldo JSON · Widget Myfeedin  │
+└───────────────┬───────────────────────────────────┬─────────────────────┘
+                │                                   │
+                ▼                                   ▼
+┌───────────────────────────────┐   ┌─────────────────────────────────────┐
+│   DOCUMENTACIÓN IN-APP        │   │   DOCUMENTACIÓN DEL REPOSITORIO     │
+│                               │   │                                     │
+│ ┌───────────────────────────┐ │   │ ┌─────────────────────────────────┐ │
+│ │ Guía Interactiva (/docs)  │ │   │ │ Guía General / README           │ │
+│ │ • Buscador instantáneo    │ │   │ │ • Qué hace cada módulo en claro │ │
+│ │ • 9 capítulos por flujo   │ │   │ │ • Flujo completo + inicio rápido│ │
+│ │ • CTAs reales al espacio  │ │   │ └─────────────────────────────────┘ │
+│ └─────────────┬─────────────┘ │   │ ┌─────────────────────────────────┐ │
+│               │               │   │ │ Brief Producto & Arquitectura   │ │
+│ ┌─────────────▼─────────────┐ │   │ │ • Fases 1 y 2 marcadas reales   │ │
+│ │ Catálogo & Sim (/features)│ │   │ │ • Reglas de honestidad & Q&A    │ │
+│ │ • Tarjetas reales v0.9.0  │ │   │ └─────────────────────────────────┘ │
+│ │ • Simuladores en vivo     │ │   │ ┌─────────────────────────────────┐ │
+│ │ • Tabla comparativa i18n  │ │   │ │ Guía CI/CD & Entorno            │ │
+│ └─────────────┬─────────────┘ │   │ │ • Secretos Firebase + Myfeedin  │ │
+│               │               │   │ └─────────────────────────────────┘ │
+│               ▼               │   └─────────────────────────────────────┘
+│ ┌───────────────────────────┐ │
+│ │ Diccionarios Tipados (x6) │ │
+│ │  ES · EN · PT · FR · DE   │ │
+│ │            · JA           │ │
+│ └───────────────────────────┘ │
+└───────────────────────────────┘
 ```
 
-### Modelo de Datos y Reglas de Seguridad
+### Modelo de Contenido y Flujo Interactivo
 
-- **Entidad `LogEntry` (Bitácora e hijos de Experiencia)**:
-  - Se añade el campo opcional booleano **`includeInCv?: boolean`** (tratado con compatibilidad hacia atrás como `true` cuando un logro vinculado aún no tiene el campo explícito, o fijado explícitamente en creación/edición).
-  - `title` se consolida como la representación oficial del bullet en Experiencias y CV; `originalBullet` queda solo como rastro de auditoría de importación inicial (no sobreescribe futuras ediciones de `title`).
-- **Sincronización con Esquema y Reglas de Firestore**:
-  - Actualizar la definición de `LogEntryDoc` en el blueprint de esquema de datos para declarar `includeInCv` (booleano).
-  - Actualizar las reglas de validación y lista de campos permitidos en actualización (`affectedKeys().hasOnly(...)`) para documentos de logros en `firestore.rules`, validando reglas con ESLint de seguridad y desplegando las reglas actualizadas antes de probar en vivo.
-- **Operaciones Atómicas y Estado en UI**:
-  - Todas las mutaciones que afecten la relación Experiencia ↔ Logro ejecutan `writeBatch` en Firestore: si falla la red o las reglas rechazan la escritura, el estado local no queda desincronizado y la UI muestra el mensaje de error accionable en el formulario o barra superior correspondiente.
-  - Al reconciliar cuentas existentes con bullets de CV sin logros hijos creados, la vista de Experiencias ofrece conversión directa al editar o mediante la acción de extracción/vinculación, unificando definitivamente ambos modelos.
-
-### Secuencia de Validación Prevista
-1. Validar pruebas unitarias de mapeo bidireccional, reconciliación de bullets legados, cálculo de proyección `bullets[]` con `includeInCv` y sanitización de payloads Firestore.
-2. Validar reglas de seguridad de Firestore con linter de seguridad y desplegar reglas actualizadas.
-3. Verificar compilación completa (`npm run build`), chequeo de tipos (`tsc --noEmit`) y flujo interactivo completo entre Bitácora ↔ Experiencia ↔ Ofertas CV.
+- **Estructura de Capítulos (`/docs`)**:
+  - Cada capítulo define `id`, `group` (etapa del flujo), `title`, `subtitle`, `summary`, bloques estructurados de flujo (`para qué sirve`, `cómo se usa paso a paso`, `reglas importantes`), keywords de búsqueda y acción opcional conectada a los callbacks reales de navegación (`onOpenQuickLog`, `onOpenCvUpload`, `onGoToTimeline`, `onGoToOffers`, `onGoToQaBank`, `onGoToPublicDeck`, `onOpenAuth`).
+  - Se extenderán las propiedades de navegación desde el contenedor raíz de la app para que los capítulos de **Ofertas & Match** y **Banco Global Q&A** puedan abrir directamente esas vistas con 1 clic cuando el usuario tenga sesión iniciada (o abrir el acceso si es visitante).
+- **Motor de Búsqueda Local en `/docs`**:
+  - Normalización ligera insensible a mayúsculas y tildes (`NFD`) para emparejar consultas contra títulos, subtítulos, contenido de pasos y preguntas del FAQ en cualquiera de los 6 idiomas.
+  - Al seleccionar un resultado, se actualiza el capítulo activo, se limpia o mantiene visible la barra según acción del usuario y, si es una pregunta del FAQ, se abre automáticamente ese acordeón específico.
+- **Catálogo e I18n en `/features`**:
+  - Categorías claras alineadas con el producto actual (`Todas`, `Captura & Carrera`, `IA & Síntesis`, `CV & Exportación`, `Ofertas & Banco Q&A`, `Vitrina & Privacidad`, `Respaldo & Feedback`).
+  - Todas las etiquetas visibles de botones, subtítulos, simuladores y matriz comparativa pasan a formar parte del esquema i18n tipado en los 6 idiomas.
+- **Verificación al ejecutar**:
+  - Validación estricta de tipos TypeScript (`tsc --noEmit`) para asegurar paridad completa de claves en los 6 idiomas.
+  - Pruebas unitarias para el motor de filtrado/búsqueda de `/docs` y consistencia de capítulos e idiomas.
+  - Compilación completa de producción para validar cero errores de renderizado o rutas.

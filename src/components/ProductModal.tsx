@@ -197,19 +197,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
-      <div className="bg-[#0B111E] border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-canvas border border-border rounded-[12px] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-lg overflow-hidden">
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-panel">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
-              <Rocket className="w-5 h-5 text-emerald-400" />
+            <div className="w-9 h-9 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+              <Rocket className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
+              <h2 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {product ? "Editar Producto & Showcase" : "Nuevo Producto & Showcase"}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 Muestra aplicaciones, librerías y SaaS construidos por ti en tu vitrina
               </p>
             </div>
@@ -218,27 +218,27 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-[14px]">
           {saveError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{saveError}</span>
             </div>
           )}
           {/* Row 1: Title & Badge */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2 space-y-1">
-              <label className="text-slate-300 font-semibold block">
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
                 Nombre del Producto *
               </label>
               <input
@@ -247,12 +247,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ej: Myfeedin"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-slate-300 font-semibold block">
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
                 Etiqueta / Badge
               </label>
               <div className="relative">
@@ -261,7 +261,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   value={badge}
                   onChange={(e) => setBadge(e.target.value)}
                   placeholder="SaaS / Propio"
-                  className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
                 />
               </div>
             </div>
@@ -269,16 +269,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
           {/* Badge Presets */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] text-slate-500 font-mono">Sugeridos:</span>
+            <span className="text-[12px] text-text-muted font-mono">Sugeridos:</span>
             {PRESET_BADGES.map((b) => (
               <button
                 key={b}
                 type="button"
                 onClick={() => setBadge(b)}
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors ${
+                className={`text-[12px] font-mono px-2.5 py-0.5 rounded-full border transition-colors ${
                   badge === b
-                    ? "bg-cyan-950 text-cyan-300 border-cyan-700"
-                    : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                    ? "bg-accent-subtle text-accent border-border-strong font-medium"
+                    : "bg-panel text-text-secondary border-border hover:text-text-primary hover:bg-accent-subtle"
                 }`}
               >
                 {b}
@@ -288,7 +288,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
           {/* Tagline */}
           <div className="space-y-1">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Subtítulo / Tagline Corto
             </label>
             <input
@@ -296,13 +296,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder="Ej: Widget Multi-Tenant de Captura de Feedback e Integración Resend"
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
           </div>
 
           {/* Description */}
           <div className="space-y-1">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Descripción Técnica y Funcional *
             </label>
             <textarea
@@ -311,18 +311,18 @@ export const ProductModal: React.FC<ProductModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Explica qué resuelve el producto, su arquitectura general y para qué usuarios fue concebido..."
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 resize-none"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] leading-[1.5] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong resize-none"
             />
           </div>
 
           {/* Preview Image / Screenshot */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-slate-300 font-semibold block">
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
                 Captura de Pantalla / Screenshot
               </label>
               {imageSizeNote && (
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/70 border border-emerald-800/60 px-2 py-0.5 rounded">
+                <span className="text-[12px] font-mono text-accent bg-accent-subtle border border-border-strong px-2.5 py-0.5 rounded-full">
                   {imageSizeNote}
                 </span>
               )}
@@ -337,11 +337,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   setImageSizeNote(null);
                 }}
                 placeholder="URL externa: https://raw.githubusercontent.com/... o https://..."
-                className="flex-1 bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
 
-              <label className="cursor-pointer px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0">
-                <Upload className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="cursor-pointer px-3.5 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors shrink-0">
+                <Upload className="w-3.5 h-3.5 text-accent" />
                 <span>{compressing ? "Comprimiendo..." : "Subir & WebP"}</span>
                 <input
                   type="file"
@@ -354,13 +354,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             </div>
 
             {/* Spark Free Tier Advisory */}
-            <div className="p-2.5 rounded-lg bg-cyan-950/30 border border-cyan-800/40 text-[11px] text-cyan-200/90 leading-relaxed">
-              💡 <strong>Optimización automática:</strong> Puedes pegar un enlace directo a tu imagen o subir un archivo desde tu equipo (nuestro optimizador lo ajustará automáticamente para cargar más rápido).
+            <div className="p-2.5 rounded-[9px] bg-panel border border-border text-[13px] text-text-secondary leading-[1.5]">
+              <strong className="text-text-primary">Optimización automática:</strong> Puedes pegar un enlace directo a tu imagen o subir un archivo desde tu equipo (nuestro optimizador lo ajustará automáticamente para cargar más rápido).
             </div>
 
             {/* Quick screenshot selectors */}
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-slate-500 font-mono">Imágenes de prueba:</span>
+              <span className="text-[12px] text-text-muted font-mono">Imágenes de prueba:</span>
               {SAMPLE_SCREENSHOTS.map((url, idx) => (
                 <button
                   key={idx}
@@ -369,7 +369,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     setImageUrl(url);
                     setImageSizeNote("Ejemplo predefinido optimizado");
                   }}
-                  className="text-[10px] text-emerald-400 hover:underline"
+                  className="text-[12px] font-mono text-accent hover:underline"
                 >
                   Ejemplo #{idx + 1}
                 </button>
@@ -377,7 +377,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             </div>
 
             {imageUrl && (
-              <div className="mt-2 h-24 rounded-lg overflow-hidden border border-slate-800 bg-slate-950">
+              <div className="mt-2 h-24 rounded-[9px] overflow-hidden border border-border bg-panel">
                 <img
                   src={imageUrl}
                   alt="Preview"
@@ -391,8 +391,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           {/* Links: Production URL & GitHub */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-accent" />
                 <span>URL en Producción (Opcional)</span>
               </label>
               <input
@@ -400,13 +400,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 value={liveUrl}
                 onChange={(e) => setLiveUrl(e.target.value)}
                 placeholder="https://myfeedin.com"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Github className="w-3.5 h-3.5 text-slate-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Github className="w-3.5 h-3.5 text-text-secondary" />
                 <span>Repositorio GitHub (Opcional)</span>
               </label>
               <input
@@ -414,14 +414,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 value={repoUrl}
                 onChange={(e) => setRepoUrl(e.target.value)}
                 placeholder="https://github.com/usuario/repo"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
           </div>
 
           {/* Tech Stack */}
           <div className="space-y-2">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Stack Tecnológico
             </label>
             <div className="flex gap-2">
@@ -436,12 +436,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   }
                 }}
                 placeholder="Ej: React, Web Components, Firebase, Tailwind"
-                className="flex-1 bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
               <button
                 type="button"
                 onClick={handleAddTech}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold border border-slate-700"
+                className="px-3 py-2 bg-transparent hover:bg-accent-subtle text-text-primary rounded-[6px] font-semibold text-[13px] border border-border-strong transition-colors"
               >
                 Agregar
               </button>
@@ -451,13 +451,13 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 {techStack.map((tech, i) => (
                   <span
                     key={i}
-                    className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 bg-slate-900 border border-slate-700 text-cyan-300 rounded-md"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-mono px-2.5 py-1 bg-panel border border-border text-text-primary rounded-full"
                   >
                     <span>{tech}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveTech(i)}
-                      className="text-slate-500 hover:text-red-400"
+                      className="text-text-muted hover:text-accent transition-colors"
                     >
                       ×
                     </button>
@@ -469,37 +469,37 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
           {/* Link Associated XYZ Achievements */}
           {availableLogs.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-slate-800">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <div className="space-y-2 pt-3 border-t border-border">
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-accent" />
                 <span>Vincular Logros de Arquitectura Asociados (Metodología Google XYZ)</span>
               </label>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 Selecciona qué viñetas de tu bitácora sustentan técnicamente este producto:
               </p>
-              <div className="max-h-40 overflow-y-auto space-y-1.5 p-2 bg-slate-950/70 border border-slate-800 rounded-xl">
+              <div className="max-h-40 overflow-y-auto space-y-1.5 p-2 bg-panel border border-border rounded-[9px]">
                 {availableLogs.map((log) => {
                   const isSelected = selectedLogIds.includes(log.id);
                   return (
                     <div
                       key={log.id}
                       onClick={() => toggleLogSelection(log.id)}
-                      className={`p-2 rounded-lg border text-[11px] cursor-pointer flex items-start gap-2.5 transition-colors ${
+                      className={`p-2 rounded-[6px] border text-[13px] cursor-pointer flex items-start gap-2.5 transition-colors ${
                         isSelected
-                          ? "bg-slate-900 border-emerald-500 text-white"
-                          : "bg-slate-950/40 border-slate-800/80 text-slate-400 hover:bg-slate-900/60"
+                          ? "bg-accent-subtle border-border-strong text-text-primary"
+                          : "bg-elevated border-border text-text-secondary hover:bg-accent-subtle"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => {}}
-                        className="mt-0.5 rounded border-slate-700 text-emerald-500 focus:ring-0"
+                        className="mt-1 rounded-[4px] border-border-strong accent-[#E85D2A] focus:ring-0"
                       />
                       <div className="flex-1">
-                        <span className="font-semibold text-slate-200">{log.title}</span>
+                        <span className="font-semibold text-text-primary">{log.title}</span>
                         {log.impact && (
-                          <span className="block font-mono text-emerald-400 text-[10px]">
+                          <span className="block font-mono text-text-secondary text-[12px] mt-0.5">
                             ⚡ {log.impact}
                           </span>
                         )}
@@ -512,12 +512,12 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           )}
 
           {/* Privacy Visibility Switch */}
-          <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl flex items-center justify-between">
+          <div className="p-3 bg-panel border border-border rounded-[9px] flex items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <span className="font-semibold text-white block">
+              <span className="font-semibold text-[14px] text-text-primary block">
                 Visibilidad en Vitrina Pública
               </span>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 {isPublic
                   ? "Cualquier reclutador o visitante puede ver este producto y First Mate AI podrá responder preguntas sobre él."
                   : "El producto se guarda exclusivamente en tu Bóveda Privada de gestión personal."}
@@ -526,10 +526,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <button
               type="button"
               onClick={() => setIsPublic(!isPublic)}
-              className={`px-3 py-1.5 rounded-lg border font-mono text-xs flex items-center gap-1.5 transition-colors ${
+              className={`px-3 py-1.5 rounded-[6px] border font-mono text-[12px] flex items-center gap-1.5 transition-colors shrink-0 ${
                 isPublic
-                  ? "bg-emerald-950/80 border-emerald-700 text-emerald-300"
-                  : "bg-amber-950/80 border-amber-700 text-amber-300"
+                  ? "bg-accent-subtle border-border-strong text-accent font-medium"
+                  : "bg-elevated border-border text-text-secondary hover:text-text-primary"
               }`}
             >
               {isPublic ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -538,19 +538,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           </div>
 
           {/* Modal Footer */}
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-xl transition-colors disabled:opacity-40"
+              className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] rounded-[6px] transition-colors disabled:opacity-40"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-50 text-slate-950 font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5"
+              className="px-5 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text font-semibold text-[13px] rounded-[6px] shadow-sm transition-colors flex items-center gap-1.5"
             >
               {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>

@@ -21,68 +21,68 @@ export const SettingsBackupTab: React.FC<SettingsBackupTabProps> = ({
     <div className="space-y-4">
       {importStatus && (
         <div
-          className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${
+          className={`p-3.5 rounded-[9px] border flex items-start gap-2.5 text-[13px] ${
             importStatus.success
-              ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-              : "bg-red-950/60 border-red-500/40 text-red-300"
+              ? "bg-accent-subtle border-border-strong text-text-primary"
+              : "bg-panel border-border-strong text-text-primary"
           }`}
         >
           {importStatus.success ? (
-            <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           )}
-          <span className="leading-relaxed">{importStatus.msg}</span>
+          <span className="leading-[1.5]">{importStatus.msg}</span>
         </div>
       )}
 
-      <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-xl space-y-3">
+      <div className="p-4 bg-panel border border-border rounded-[9px] shadow-sm space-y-3">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0 mt-0.5">
+          <div className="p-2 rounded-[9px] bg-accent-subtle text-accent border border-border-strong shrink-0 mt-0.5">
             <Download className="w-4 h-4" />
           </div>
           <div className="flex-1">
-            <h4 className="font-bold text-white text-xs">{st.exportTitle}</h4>
-            <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{st.exportDesc}</p>
+            <h4 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary">{st.exportTitle}</h4>
+            <p className="text-[13px] text-text-secondary mt-0.5 leading-[1.5]">{st.exportDesc}</p>
           </div>
         </div>
 
         <button
           type="button"
           onClick={onExport}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg transition-colors text-xs shadow-sm shadow-cyan-500/20"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] transition-colors text-[13px] shadow-sm"
         >
           <FileJson className="w-4 h-4" />
           <span>{st.exportBtn}</span>
         </button>
       </div>
 
-      <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-xl space-y-3">
+      <div className="p-4 bg-panel border border-border rounded-[9px] shadow-sm space-y-3">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 shrink-0 mt-0.5">
+          <div className="p-2 rounded-[9px] bg-accent-subtle text-accent border border-border-strong shrink-0 mt-0.5">
             <Upload className="w-4 h-4" />
           </div>
           <div className="flex-1">
-            <h4 className="font-bold text-white text-xs">{st.restoreTitle}</h4>
-            <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">{st.restoreDesc}</p>
+            <h4 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary">{st.restoreTitle}</h4>
+            <p className="text-[13px] text-text-secondary mt-0.5 leading-[1.5]">{st.restoreDesc}</p>
           </div>
         </div>
 
         <label
-          className={`flex items-center justify-center gap-2 py-2.5 px-4 border border-slate-700 rounded-lg bg-slate-800/80 text-slate-200 transition-colors font-medium ${
+          className={`flex items-center justify-center gap-2 py-2.5 px-4 border border-border-strong rounded-[6px] bg-transparent text-text-primary transition-colors font-semibold text-[13px] ${
             isImporting
               ? "opacity-60 cursor-wait"
-              : "hover:border-cyan-500 hover:bg-slate-800 hover:text-white cursor-pointer"
+              : "hover:bg-accent-subtle cursor-pointer"
           }`}
         >
           {isImporting ? (
             <>
-              <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
+              <Loader2 className="w-4 h-4 text-accent animate-spin" />
               <span>Importando respaldo...</span>
             </>
           ) : (
             <>
-              <Upload className="w-4 h-4 text-cyan-400" />
+              <Upload className="w-4 h-4 text-accent" />
               <span>{st.loadJsonBtn}</span>
             </>
           )}

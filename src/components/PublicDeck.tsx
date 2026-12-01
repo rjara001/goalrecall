@@ -129,25 +129,25 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
     const list: { name: string; url: string; icon: React.ReactNode }[] = [];
     const s = userProfile.socialLinks;
     if (s?.portfolio?.trim()) {
-      list.push({ name: "Portafolio", url: s.portfolio.trim(), icon: <Globe className="w-3.5 h-3.5 text-emerald-400" /> });
+      list.push({ name: "Portafolio", url: s.portfolio.trim(), icon: <Globe className="w-3.5 h-3.5 text-accent" /> });
     }
     if (s?.behance?.trim()) {
-      list.push({ name: "Behance / Portafolio", url: s.behance.trim(), icon: <Palette className="w-3.5 h-3.5 text-pink-400" /> });
+      list.push({ name: "Behance / Portafolio", url: s.behance.trim(), icon: <Palette className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     if (s?.leetcode?.trim()) {
-      list.push({ name: "LeetCode", url: s.leetcode.trim(), icon: <Code2 className="w-3.5 h-3.5 text-amber-400" /> });
+      list.push({ name: "LeetCode", url: s.leetcode.trim(), icon: <Code2 className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     if (s?.wellfound?.trim()) {
-      list.push({ name: "Wellfound", url: s.wellfound.trim(), icon: <Rocket className="w-3.5 h-3.5 text-red-400" /> });
+      list.push({ name: "Wellfound", url: s.wellfound.trim(), icon: <Rocket className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     if (s?.stackoverflow?.trim()) {
-      list.push({ name: "Stack Overflow", url: s.stackoverflow.trim(), icon: <Layers className="w-3.5 h-3.5 text-orange-400" /> });
+      list.push({ name: "Stack Overflow", url: s.stackoverflow.trim(), icon: <Layers className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     if (s?.techBlog?.trim()) {
-      list.push({ name: "Blog Técnico", url: s.techBlog.trim(), icon: <BookOpen className="w-3.5 h-3.5 text-blue-400" /> });
+      list.push({ name: "Blog Técnico", url: s.techBlog.trim(), icon: <BookOpen className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     if (s?.twitter?.trim()) {
-      list.push({ name: "X (Twitter)", url: s.twitter.trim(), icon: <Twitter className="w-3.5 h-3.5 text-sky-400" /> });
+      list.push({ name: "X (Twitter)", url: s.twitter.trim(), icon: <Twitter className="w-3.5 h-3.5 text-text-secondary" /> });
     }
     return list;
   }, [userProfile.socialLinks]);
@@ -271,16 +271,16 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
       
       {/* Visitor Preview Guidance Banner */}
       {isVisitorPreview && (
-        <div className="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-cyan-950/70 border border-emerald-700/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+        <div className="bg-panel border border-border rounded-[9px] p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3 text-left">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+            <div className="w-10 h-10 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent shrink-0">
               <Eye className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-white text-sm flex items-center gap-2">
+              <p className="font-heading font-semibold text-text-primary text-[16px] leading-[1.3] flex items-center gap-2">
                 <span>{t.publicDeck.badge}</span>
               </p>
-              <p className="text-xs text-slate-300">
+              <p className="text-[13px] text-text-secondary">
                 {t.publicDeck.subtitle}
               </p>
             </div>
@@ -289,7 +289,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
             {onBackToLanding && (
               <button
                 onClick={onBackToLanding}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 rounded-xl transition-all"
+                className="px-3.5 py-2 text-[13px] font-semibold text-text-primary bg-transparent hover:bg-accent-subtle border border-border-strong rounded-[6px] transition-all"
               >
                 {t.common.back}
               </button>
@@ -297,7 +297,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
             {onOpenAuth && (
               <button
                 onClick={onOpenAuth}
-                className="px-4 py-2 text-xs font-bold text-slate-950 bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 rounded-xl shadow-sm transition-all"
+                className="px-4 py-2 text-[13px] font-semibold text-accent-text bg-accent hover:bg-accent-hover rounded-[6px] shadow-sm transition-all"
               >
                 {t.nav.signIn}
               </button>
@@ -308,19 +308,19 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
 
       {/* Owner Guidance Banner with View Mode Switch */}
       {isOwner && !isVisitorPreview && (
-        <div className="bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 border border-emerald-500/40 rounded-2xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
+        <div className="bg-panel border border-border rounded-[9px] p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+            <div className="w-10 h-10 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent shrink-0">
               <Eye className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-white text-sm flex items-center gap-2">
+              <p className="font-heading font-semibold text-text-primary text-[16px] leading-[1.3] flex flex-wrap items-center gap-2">
                 <span>Vitrina Pública (Vista de Propietario)</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800/60 font-semibold">
+                <span className="text-[12px] font-mono px-[9px] py-[3px] rounded-full bg-elevated text-text-secondary border border-border font-medium">
                   {logs.filter((l) => l.isPublic).length} público(s) de {logs.length} en bitácora
                 </span>
               </p>
-              <p className="text-xs text-slate-300">
+              <p className="text-[13px] text-text-secondary mt-0.5">
                 {ownerViewMode === "public_only"
                   ? "Estás viendo tu vitrina exactamente como la ven reclutadores y visitantes (solo logros con estado público)."
                   : "Modo Auditoría de Dueño: Mostrando todos tus logros con su etiqueta de visibilidad (Público vs Bóveda Privada)."}
@@ -332,21 +332,21 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
             <button
               type="button"
               onClick={() => setIsShareModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs rounded-xl shadow-md shadow-emerald-500/20 transition-all active:scale-95 shrink-0"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] shadow-sm transition-all active:scale-95 shrink-0"
               title="Generar enlace seguro de tu vitrina para enviar a reclutadores"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Compartir con Recruiter</span>
             </button>
 
-            <div className="flex items-center p-1 bg-[#080C14] border border-slate-800 rounded-xl text-xs">
+            <div className="flex items-center p-1 bg-canvas border border-border rounded-[9px] text-[13px]">
               <button
                 type="button"
                 onClick={() => setOwnerViewMode("public_only")}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1.5 rounded-[6px] font-medium transition-all ${
                   ownerViewMode === "public_only"
-                    ? "bg-emerald-500 text-slate-950 font-bold shadow-sm"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-accent-subtle text-accent font-semibold"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 Solo Públicos ({logs.filter((l) => l.isPublic).length})
@@ -354,10 +354,10 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               <button
                 type="button"
                 onClick={() => setOwnerViewMode("all_owner_audit")}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1.5 rounded-[6px] font-medium transition-all ${
                   ownerViewMode === "all_owner_audit"
-                    ? "bg-slate-800 text-white font-bold shadow-sm"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-accent-subtle text-accent font-semibold"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 Auditar Todos ({logs.length})
@@ -368,46 +368,44 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
       )}
 
       {/* Hero Header: Executive Profile */}
-      <div className="relative overflow-hidden bg-gradient-to-b from-slate-900 via-[#0B111E] to-[#080C14] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.14),transparent_70%)] pointer-events-none" />
-
+      <div className="relative overflow-hidden bg-panel border border-border rounded-[12px] p-6 sm:p-8 shadow-md">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
             <img
               src={userProfile.avatar}
               alt={userProfile.name}
               referrerPolicy="no-referrer"
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-emerald-500/40 shadow-lg shadow-emerald-950/40"
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-[12px] object-cover border border-border-strong shadow-sm"
             />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                <h1 className="font-heading text-[28px] sm:text-[36px] font-semibold text-text-primary tracking-[-0.02em] leading-[1.2]">
                   {userProfile.name}
                 </h1>
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-800/60 px-2 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-1 text-[12px] font-mono font-medium text-accent bg-accent-subtle border border-border-strong px-[9px] py-[3px] rounded-full">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   {t.publicDeck.verifiedBadge}
                 </span>
                 {userProfile.availabilityStatus && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-300 bg-cyan-950/80 border border-cyan-800/60 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 text-[12px] font-mono font-medium text-text-secondary bg-elevated border border-border px-[9px] py-[3px] rounded-full">
                     {userProfile.availabilityStatus}
                   </span>
                 )}
               </div>
 
-              <p className="text-sm font-semibold text-cyan-300">
+              <p className="text-[16px] font-semibold text-accent">
                 {userProfile.title}
               </p>
 
-              <p className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-500" />
+              <p className="text-[12px] font-mono text-text-secondary flex flex-wrap items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-text-muted" />
                 <span>{userProfile.location}</span>
-                <span className="text-slate-600">·</span>
-                <span className="font-mono tabular-nums text-emerald-400">{publicLogs.length} logros</span>
-                <span className="text-slate-600">·</span>
-                <span className="font-mono tabular-nums text-cyan-400">{publicProducts.length} productos</span>
-                <span className="text-slate-600">·</span>
-                <span className="font-mono tabular-nums text-amber-400">{publicCertifications.length} certificaciones</span>
+                <span className="text-border-strong">·</span>
+                <span className="tabular-nums text-text-primary">{publicLogs.length} logros</span>
+                <span className="text-border-strong">·</span>
+                <span className="tabular-nums text-text-primary">{publicProducts.length} productos</span>
+                <span className="text-border-strong">·</span>
+                <span className="tabular-nums text-text-primary">{publicCertifications.length} certificaciones</span>
               </p>
             </div>
           </div>
@@ -421,10 +419,10 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                   href={primaryLinkedin.startsWith("http") ? primaryLinkedin : `https://${primaryLinkedin}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-2 bg-[#0A66C2]/20 hover:bg-[#0A66C2]/30 border border-[#0A66C2]/50 text-cyan-200 hover:text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-[#0A66C2]/10"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-elevated hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] text-[13px] font-semibold transition-all"
                   title="Perfil Profesional en LinkedIn"
                 >
-                  <Linkedin className="w-4 h-4 text-[#0A66C2] fill-current" />
+                  <Linkedin className="w-4 h-4 text-accent" />
                   <span>LinkedIn</span>
                 </a>
               )}
@@ -435,7 +433,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                   href={primaryGithub.startsWith("http") ? primaryGithub : `https://${primaryGithub}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold transition-all"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] text-[13px] font-semibold transition-all"
                   title="Código & Repositorios en GitHub"
                 >
                   <Github className="w-4 h-4" />
@@ -448,14 +446,14 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowOtherNetworks(!showOtherNetworks)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-medium transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] text-[13px] font-semibold transition-colors"
                   title="Ver otras redes de empleo y presencia técnica"
                 >
-                  <span className="font-mono text-cyan-400 font-bold text-xs">
+                  <span className="font-mono text-accent font-semibold text-[13px]">
                     {showOtherNetworks ? "−" : "+"}
                   </span>
                   <span>Otras Redes</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded text-cyan-400">
+                  <span className="text-[12px] font-mono px-1.5 py-0.5 bg-elevated border border-border rounded text-text-secondary">
                     {secondaryNetworks.length}
                   </span>
                 </button>
@@ -465,7 +463,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               <button
                 type="button"
                 onClick={() => setIsShareModalOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 hover:from-emerald-400 hover:to-cyan-300 text-slate-950 font-bold rounded-xl text-xs shadow-md shadow-emerald-500/20 transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] shadow-sm transition-all active:scale-95"
                 title="Generar enlace seguro de tu vitrina para enviar a reclutadores"
               >
                 <Share2 className="w-3.5 h-3.5" />
@@ -474,7 +472,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
 
               <a
                 href="#leave-note"
-                className="flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white font-semibold rounded-xl text-xs transition-all"
+                className="flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold rounded-[6px] text-[13px] transition-all"
               >
                 <Mail className="w-4 h-4" />
                 <span>Dejar un Recado</span>
@@ -483,14 +481,14 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
 
             {/* Secondary networks expandable bar */}
             {showOtherNetworks && secondaryNetworks.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 p-2 bg-slate-900/95 border border-slate-800 rounded-xl animate-in fade-in slide-in-from-top-1 duration-150">
+              <div className="flex flex-wrap items-center gap-2 p-2 bg-elevated border border-border rounded-[9px] animate-in fade-in slide-in-from-top-1 duration-150">
                 {secondaryNetworks.map((net) => (
                   <a
                     key={net.name}
                     href={net.url.startsWith("http") ? net.url : `https://${net.url}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-[11px] font-medium transition-colors"
+                    className="flex items-center gap-1.5 px-2.5 py-1 bg-panel hover:bg-accent-subtle border border-border text-text-primary rounded-[6px] text-[12px] font-medium transition-colors"
                   >
                     {net.icon}
                     <span>{net.name}</span>
@@ -502,8 +500,8 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
         </div>
 
         {/* Bio Text */}
-        <div className="mt-5 pt-5 border-t border-slate-800/80">
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-4xl">
+        <div className="mt-5 pt-5 border-t border-border">
+          <p className="text-[14px] text-text-primary leading-[1.5] max-w-4xl">
             {userProfile.bio}
           </p>
         </div>
@@ -513,7 +511,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           {userProfile.skills.map((skill) => (
             <span
               key={skill.name}
-              className="text-xs px-2.5 py-1 bg-slate-900/90 border border-slate-800 text-slate-300 rounded-lg font-mono"
+              className="text-[12px] px-[9px] py-[3px] bg-border text-text-primary rounded-full font-mono font-medium"
             >
               {skill.name}
             </span>
@@ -529,37 +527,37 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           {ownerActionError && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-center justify-between gap-3"
+              className="p-3.5 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                 <span>{ownerActionError}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setOwnerActionError(null)}
-                className="text-[11px] font-semibold text-red-300 hover:text-white shrink-0"
+                className="text-[12px] font-semibold text-text-secondary hover:text-text-primary shrink-0"
               >
                 Ocultar
               </button>
             </div>
           )}
           
-          {/* Navigation Tabs (As requested in user ASCII diagram) */}
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 p-3 bg-slate-900/70 border border-slate-800 rounded-2xl shadow-sm">
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#080C14] border border-slate-800 rounded-xl">
+          {/* Navigation Tabs */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 p-3 bg-panel border border-border rounded-[9px] shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-canvas border border-border rounded-[9px]">
               <button
                 type="button"
                 onClick={() => setActiveTab("achievements")}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "achievements"
-                    ? "bg-slate-800 text-white shadow-sm border border-slate-700"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-accent-subtle text-accent"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                <span className="text-amber-400">★</span>
+                <span className="text-accent">★</span>
                 <span>Logros</span>
-                <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-slate-900 text-emerald-400 border border-slate-700/60">
+                <span className="font-mono tabular-nums text-[12px] px-1.5 py-0.5 rounded-full bg-elevated text-text-secondary border border-border">
                   {publicLogs.length}
                 </span>
               </button>
@@ -567,15 +565,15 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab("products")}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "products"
-                    ? "bg-slate-800 text-white shadow-sm border border-slate-700"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-accent-subtle text-accent"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                <Rocket className="w-3.5 h-3.5 text-emerald-400" />
+                <Rocket className="w-3.5 h-3.5 text-accent" />
                 <span>Productos</span>
-                <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700/60">
+                <span className="font-mono tabular-nums text-[12px] px-1.5 py-0.5 rounded-full bg-elevated text-text-secondary border border-border">
                   {publicProducts.length}
                 </span>
               </button>
@@ -583,15 +581,15 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab("certifications")}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-[13px] font-semibold whitespace-nowrap shrink-0 transition-all ${
                   activeTab === "certifications"
-                    ? "bg-slate-800 text-white shadow-sm border border-slate-700"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-accent-subtle text-accent"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                <Award className="w-3.5 h-3.5 text-amber-400" />
+                <Award className="w-3.5 h-3.5 text-accent" />
                 <span>Certificaciones</span>
-                <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-700/60">
+                <span className="font-mono tabular-nums text-[12px] px-1.5 py-0.5 rounded-full bg-elevated text-text-secondary border border-border">
                   {publicCertifications.length}
                 </span>
               </button>
@@ -602,7 +600,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-[#080C14] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500"
+                className="bg-elevated border border-border rounded-[6px] px-3 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
               >
                 <option value="all">{t.publicDeck.filterAll}</option>
                 {categories.map((c) => (
@@ -614,7 +612,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                 <select
                   value={selectedTech}
                   onChange={(e) => setSelectedTech(e.target.value)}
-                  className="bg-[#080C14] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500"
+                  className="bg-elevated border border-border rounded-[6px] px-3 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
                 >
                   <option value="all">Todas las tecnologías ({allTechList.length})</option>
                   {allTechList.map((tech) => (
@@ -626,7 +624,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                   <button
                     type="button"
                     onClick={onOpenNewProduct}
-                    className="flex items-center gap-1 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs whitespace-nowrap transition-colors shrink-0"
+                    className="flex items-center gap-1 px-3 py-1.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] whitespace-nowrap transition-colors shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Producto</span>
@@ -639,7 +637,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                   <button
                     type="button"
                     onClick={onOpenNewCertification}
-                    className="flex items-center gap-1 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-lg text-xs whitespace-nowrap transition-colors shrink-0"
+                    className="flex items-center gap-1 px-3 py-1.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] whitespace-nowrap transition-colors shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nueva Certificación</span>
@@ -653,14 +651,14 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           {activeTab === "achievements" && (
             <>
               {filteredPublicLogs.length === 0 ? (
-                <div className="p-12 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/20 space-y-2">
-                  <ShieldCheck className="w-8 h-8 text-slate-600 mx-auto" />
-                  <p className="text-xs font-semibold text-slate-300">
+                <div className="p-12 text-center border border-dashed border-border-strong rounded-[9px] bg-panel space-y-2">
+                  <ShieldCheck className="w-8 h-8 text-text-muted mx-auto" />
+                  <p className="font-heading text-[16px] font-semibold text-text-primary">
                     {t.publicDeck.emptyPublicLogsTitle}
                   </p>
                   {isOwner && (
-                    <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                      Tus logros están en la Bóveda Privada por seguridad. Para exhibirlos aquí, ve a tu Cronología y activa el ícono de ojo verde en los logros que desees mostrar a reclutadores.
+                    <p className="text-[13px] text-text-secondary max-w-sm mx-auto leading-[1.5]">
+                      Tus logros están en la Bóveda Privada por seguridad. Para exhibirlos aquí, ve a tu Cronología y activa el ícono de ojo en los logros que desees mostrar a reclutadores.
                     </p>
                   )}
                 </div>
@@ -672,33 +670,29 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                       <div
                         id={`public-log-${log.id}`}
                         key={log.id}
-                        className={`p-5 rounded-2xl border transition-all ${
+                        className={`p-5 rounded-[9px] border shadow-sm transition-all ${
                           isHighlighted
-                            ? "bg-slate-900 border-emerald-400 ring-2 ring-emerald-500/20 shadow-lg shadow-emerald-950/30"
-                            : "bg-slate-900/60 hover:bg-slate-900/90 border-slate-800"
+                            ? "bg-elevated border-accent ring-2 ring-accent/20"
+                            : "bg-panel hover:bg-elevated border-border"
                         }`}
                       >
                         {/* Top Row: Unboxed Metadata */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
-                          <div className="flex items-center gap-2 text-slate-400 font-medium">
-                            <span className="text-white font-semibold">{log.client}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono mb-2">
+                          <div className="flex items-center gap-2 text-text-secondary font-medium">
+                            <span className="text-text-primary font-semibold">{log.client}</span>
                             <span>·</span>
-                            <span className="text-slate-300">{log.project}</span>
+                            <span>{log.project}</span>
                             <span>·</span>
-                            <span className="font-mono text-slate-400">{log.date}</span>
+                            <span>{log.date}</span>
                           </div>
 
                           <div className="flex items-center gap-1.5">
                             {isOwner && ownerViewMode === "all_owner_audit" && (
-                              <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                                log.isPublic
-                                  ? "text-emerald-300 border-emerald-800/60 bg-emerald-950/60 font-semibold"
-                                  : "text-amber-300 border-amber-800/60 bg-amber-950/60 font-semibold"
-                              }`}>
+                              <span className="text-[12px] font-mono px-[9px] py-[3px] rounded-full border border-border bg-elevated text-text-secondary font-medium">
                                 {log.isPublic ? "Público" : "Bóveda Privada"}
                               </span>
                             )}
-                            <span className="text-xs text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700/60">
+                            <span className="text-[12px] font-mono text-text-primary bg-border px-[9px] py-[3px] rounded-full font-medium">
                               {log.category}
                             </span>
                           </div>
@@ -706,22 +700,22 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
 
                         {/* Headline - Logro (Multilínea) */}
                         <div className="mb-2.5">
-                          <span className="text-[10px] font-mono text-emerald-400 font-semibold tracking-wider uppercase block mb-1">
+                          <span className="text-[12px] font-mono text-text-secondary font-medium tracking-[0.08em] uppercase block mb-1">
                             Logro Verificado (Viñeta CV)
                           </span>
-                          <h3 className="text-base font-semibold text-white leading-relaxed whitespace-pre-wrap">
+                          <h3 className="font-heading text-[16px] font-semibold text-text-primary leading-[1.3] whitespace-pre-wrap">
                             {log.title}
                           </h3>
                         </div>
 
                         {/* Impact Metric Box */}
-                        <div className="p-3 bg-slate-950 border border-emerald-950 rounded-xl mb-3 flex items-start gap-2.5">
-                          <Zap className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        <div className="p-3 bg-elevated border border-border rounded-[6px] mb-3 flex items-start gap-2.5">
+                          <Zap className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                           <div>
-                            <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-500 font-bold block">
+                            <span className="text-[12px] font-mono uppercase tracking-[0.08em] text-text-secondary font-medium block">
                               Impacto Medible
                             </span>
-                            <p className="text-xs sm:text-sm text-emerald-200 font-mono font-medium whitespace-pre-wrap">
+                            <p className="text-[13px] text-text-primary font-mono font-medium whitespace-pre-wrap">
                               {log.impact}
                             </p>
                           </div>
@@ -731,22 +725,22 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                         {(log.whatWasSought || log.whyImportant || log.howApplied || log.description) && (
                           <div className="space-y-1.5 mb-3">
                             {log.whatWasSought && (
-                              <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/40">
+                              <div className="border border-border rounded-[6px] overflow-hidden bg-elevated">
                                 <button
                                   type="button"
                                   onClick={() => toggleField(`${log.id}-what`)}
-                                  className="w-full px-3 py-1.5 flex items-center justify-between text-xs text-indigo-300 hover:bg-slate-900 transition-colors text-left"
+                                  className="w-full px-3 py-1.5 flex items-center justify-between text-[13px] text-text-primary hover:bg-accent-subtle transition-colors text-left"
                                 >
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <Target className="w-3.5 h-3.5 text-indigo-400" />
+                                    <Target className="w-3.5 h-3.5 text-accent" />
                                     <span>{expandedFields[`${log.id}-what`] ? "−" : "+"} ¿Qué se buscaba lograr?</span>
                                   </span>
-                                  <span className="text-[10px] font-mono text-slate-500">
+                                  <span className="text-[12px] font-mono text-text-secondary">
                                     {expandedFields[`${log.id}-what`] ? "Cerrar" : "Ver"}
                                   </span>
                                 </button>
                                 {expandedFields[`${log.id}-what`] && (
-                                  <p className="px-3 pb-2 pt-1 text-xs text-slate-300 border-t border-slate-800/60 leading-relaxed whitespace-pre-wrap">
+                                  <p className="px-3 pb-2 pt-1 text-[14px] text-text-secondary border-t border-border leading-[1.5] whitespace-pre-wrap">
                                     {log.whatWasSought}
                                   </p>
                                 )}
@@ -754,22 +748,22 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                             )}
 
                             {log.whyImportant && (
-                              <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/40">
+                              <div className="border border-border rounded-[6px] overflow-hidden bg-elevated">
                                 <button
                                   type="button"
                                   onClick={() => toggleField(`${log.id}-why`)}
-                                  className="w-full px-3 py-1.5 flex items-center justify-between text-xs text-amber-300 hover:bg-slate-900 transition-colors text-left"
+                                  className="w-full px-3 py-1.5 flex items-center justify-between text-[13px] text-text-primary hover:bg-accent-subtle transition-colors text-left"
                                 >
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
+                                    <HelpCircle className="w-3.5 h-3.5 text-accent" />
                                     <span>{expandedFields[`${log.id}-why`] ? "−" : "+"} ¿Por qué era importante?</span>
                                   </span>
-                                  <span className="text-[10px] font-mono text-slate-500">
+                                  <span className="text-[12px] font-mono text-text-secondary">
                                     {expandedFields[`${log.id}-why`] ? "Cerrar" : "Ver"}
                                   </span>
                                 </button>
                                 {expandedFields[`${log.id}-why`] && (
-                                  <p className="px-3 pb-2 pt-1 text-xs text-slate-300 border-t border-slate-800/60 leading-relaxed whitespace-pre-wrap">
+                                  <p className="px-3 pb-2 pt-1 text-[14px] text-text-secondary border-t border-border leading-[1.5] whitespace-pre-wrap">
                                     {log.whyImportant}
                                   </p>
                                 )}
@@ -777,22 +771,22 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                             )}
 
                             {log.howApplied && (
-                              <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/40">
+                              <div className="border border-border rounded-[6px] overflow-hidden bg-elevated">
                                 <button
                                   type="button"
                                   onClick={() => toggleField(`${log.id}-how`)}
-                                  className="w-full px-3 py-1.5 flex items-center justify-between text-xs text-cyan-300 hover:bg-slate-900 transition-colors text-left"
+                                  className="w-full px-3 py-1.5 flex items-center justify-between text-[13px] text-text-primary hover:bg-accent-subtle transition-colors text-left"
                                 >
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                                    <Layers className="w-3.5 h-3.5 text-accent" />
                                     <span>{expandedFields[`${log.id}-how`] ? "−" : "+"} ¿Cómo se aplicó la solución?</span>
                                   </span>
-                                  <span className="text-[10px] font-mono text-slate-500">
+                                  <span className="text-[12px] font-mono text-text-secondary">
                                     {expandedFields[`${log.id}-how`] ? "Cerrar" : "Ver"}
                                   </span>
                                 </button>
                                 {expandedFields[`${log.id}-how`] && (
-                                  <p className="px-3 pb-2 pt-1 text-xs text-slate-300 border-t border-slate-800/60 leading-relaxed whitespace-pre-wrap">
+                                  <p className="px-3 pb-2 pt-1 text-[14px] text-text-secondary border-t border-border leading-[1.5] whitespace-pre-wrap">
                                     {log.howApplied}
                                   </p>
                                 )}
@@ -800,22 +794,22 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                             )}
 
                             {log.description && (
-                              <div className="border border-slate-800 rounded-lg overflow-hidden bg-slate-950/40">
+                              <div className="border border-border rounded-[6px] overflow-hidden bg-elevated">
                                 <button
                                   type="button"
                                   onClick={() => toggleField(`${log.id}-desc`)}
-                                  className="w-full px-3 py-1.5 flex items-center justify-between text-xs text-purple-300 hover:bg-slate-900 transition-colors text-left"
+                                  className="w-full px-3 py-1.5 flex items-center justify-between text-[13px] text-text-primary hover:bg-accent-subtle transition-colors text-left"
                                 >
                                   <span className="flex items-center gap-1.5 font-medium">
-                                    <FileText className="w-3.5 h-3.5 text-purple-400" />
+                                    <FileText className="w-3.5 h-3.5 text-accent" />
                                     <span>{expandedFields[`${log.id}-desc`] ? "−" : "+"} Detalle o Descripción profunda</span>
                                   </span>
-                                  <span className="text-[10px] font-mono text-slate-500">
+                                  <span className="text-[12px] font-mono text-text-secondary">
                                     {expandedFields[`${log.id}-desc`] ? "Cerrar" : "Ver"}
                                   </span>
                                 </button>
                                 {expandedFields[`${log.id}-desc`] && (
-                                  <p className="px-3 pb-2 pt-1 text-xs text-slate-300 border-t border-slate-800/60 leading-relaxed whitespace-pre-wrap">
+                                  <p className="px-3 pb-2 pt-1 text-[14px] text-text-secondary border-t border-border leading-[1.5] whitespace-pre-wrap">
                                     {log.description}
                                   </p>
                                 )}
@@ -830,7 +824,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                             {log.tags.map((t) => (
                               <span
                                 key={t}
-                                className="text-[11px] font-mono px-2 py-0.5 bg-slate-800 text-slate-400 rounded-md"
+                                className="text-[12px] font-mono px-[9px] py-[3px] bg-border text-text-primary rounded-full"
                               >
                                 #{t}
                               </span>
@@ -849,19 +843,19 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           {activeTab === "products" && (
             <div className="space-y-6">
               {filteredPublicProducts.length === 0 ? (
-                <div className="p-12 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/20 space-y-3">
-                  <Rocket className="w-9 h-9 text-slate-600 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-300">
+                <div className="p-12 text-center border border-dashed border-border-strong rounded-[9px] bg-panel space-y-3">
+                  <Rocket className="w-9 h-9 text-text-muted mx-auto" />
+                  <p className="font-heading text-[16px] font-semibold text-text-primary">
                     No hay productos visibles en el showcase
                   </p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  <p className="text-[14px] text-text-secondary max-w-md mx-auto leading-[1.5]">
                     Los productos, librerías, SaaS o herramientas registradas como públicas se exhiben aquí con sus capturas de pantalla, tecnologías y logros de arquitectura asociados.
                   </p>
                   {isOwner && onOpenNewProduct && (
                     <button
                       type="button"
                       onClick={onOpenNewProduct}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-500/20"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] transition-all shadow-sm"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Agregar Primer Producto</span>
@@ -877,7 +871,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                       <div
                         id={`public-product-${prod.id}`}
                         key={prod.id}
-                        className={isHighlighted ? "ring-2 ring-cyan-400 rounded-2xl" : ""}
+                        className={isHighlighted ? "ring-2 ring-accent rounded-[9px]" : ""}
                       >
                         <ProductCard
                           product={prod}
@@ -915,19 +909,19 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           {activeTab === "certifications" && (
             <div className="space-y-4">
               {publicCertifications.length === 0 ? (
-                <div className="p-12 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/20 space-y-3">
-                  <Award className="w-9 h-9 text-amber-400/70 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-300">
+                <div className="p-12 text-center border border-dashed border-border-strong rounded-[9px] bg-panel space-y-3">
+                  <Award className="w-9 h-9 text-text-muted mx-auto" />
+                  <p className="font-heading text-[16px] font-semibold text-text-primary">
                     No hay certificaciones técnicas visibles en la vitrina
                   </p>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  <p className="text-[14px] text-text-secondary max-w-md mx-auto leading-[1.5]">
                     Las credenciales oficiales AWS, Google Cloud, CNCF o especializaciones públicas aparecen aquí con enlace directo de verificación.
                   </p>
                   {isOwner && onOpenNewCertification && (
                     <button
                       type="button"
                       onClick={onOpenNewCertification}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs transition-all"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] transition-all"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Agregar Primera Certificación</span>
@@ -949,45 +943,31 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                     return (
                       <div
                         key={cert.id}
-                        className="p-5 rounded-2xl border border-slate-800 bg-slate-900/60 hover:bg-slate-900/90 transition-colors space-y-3"
+                        className="p-5 rounded-[9px] border border-border bg-panel hover:bg-elevated shadow-sm transition-colors space-y-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              <span className="text-amber-300 font-semibold">{cert.issuer}</span>
-                              <span className="text-slate-600">·</span>
-                              <span className="font-mono tabular-nums text-slate-400">
+                            <div className="flex flex-wrap items-center gap-2 text-[12px] font-mono">
+                              <span className="text-accent font-medium">{cert.issuer}</span>
+                              <span className="text-border-strong">·</span>
+                              <span className="tabular-nums text-text-secondary">
                                 {cert.issueDate}
                                 {cert.expirationDate ? ` → ${cert.expirationDate}` : ""}
                               </span>
-                              <span className="text-slate-600">·</span>
-                              <span
-                                className={`font-mono text-[11px] ${
-                                  validity === "expired"
-                                    ? "text-rose-400"
-                                    : validity === "expiring_soon"
-                                    ? "text-amber-300"
-                                    : "text-emerald-400"
-                                }`}
-                              >
+                              <span className="text-border-strong">·</span>
+                              <span className="font-mono text-[12px] px-[9px] py-[2px] rounded-full bg-elevated border border-border text-text-secondary">
                                 {validityLabel}
                               </span>
                             </div>
 
-                            <h3 className="text-base font-bold text-white leading-snug">
+                            <h3 className="font-heading text-[16px] font-semibold text-text-primary leading-[1.3]">
                               {cert.name}
                             </h3>
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             {isOwner && ownerViewMode === "all_owner_audit" && (
-                              <span
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                                  cert.isPublic
-                                    ? "text-emerald-300 border-emerald-800/60 bg-emerald-950/60"
-                                    : "text-amber-300 border-amber-800/60 bg-amber-950/60"
-                                }`}
-                              >
+                              <span className="text-[12px] font-mono px-[9px] py-[3px] rounded-full border border-border bg-elevated text-text-secondary">
                                 {cert.isPublic ? "Pública" : "Privada"}
                               </span>
                             )}
@@ -1001,10 +981,10 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                                   )
                                 }
                                 title={cert.isPublic ? "Ocultar" : "Publicar"}
-                                className="p-1.5 text-slate-400 hover:text-emerald-300 rounded-lg hover:bg-slate-800 transition-colors"
+                                className="p-1.5 text-text-secondary hover:text-accent rounded-[6px] hover:bg-accent-subtle transition-colors"
                               >
                                 {cert.isPublic ? (
-                                  <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                                  <Eye className="w-3.5 h-3.5 text-accent" />
                                 ) : (
                                   <EyeOff className="w-3.5 h-3.5" />
                                 )}
@@ -1015,7 +995,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                                 type="button"
                                 onClick={() => onEditCertification(cert)}
                                 title="Editar"
-                                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+                                className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
@@ -1030,7 +1010,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                                   )
                                 }
                                 title="Eliminar"
-                                className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
+                                className="p-1.5 text-text-secondary hover:text-accent rounded-[6px] hover:bg-accent-subtle transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1039,19 +1019,19 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                         </div>
 
                         {cert.summary && (
-                          <p className="text-xs text-slate-300 leading-relaxed">{cert.summary}</p>
+                          <p className="text-[14px] text-text-secondary leading-[1.5]">{cert.summary}</p>
                         )}
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                          <div className="text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2">
+                          <div className="text-[12px] font-mono text-text-secondary flex flex-wrap items-center gap-2">
                             {cert.credentialId && (
-                              <span className="tabular-nums text-slate-300">
+                              <span className="tabular-nums text-text-primary">
                                 Credencial: {cert.credentialId}
                               </span>
                             )}
                             {cert.skills && cert.skills.length > 0 && (
                               <>
-                                {cert.credentialId && <span className="text-slate-600">·</span>}
+                                {cert.credentialId && <span className="text-border-strong">·</span>}
                                 <span>{cert.skills.join(" · ")}</span>
                               </>
                             )}
@@ -1066,9 +1046,9 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                               }
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-semibold whitespace-nowrap transition-colors"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] text-[13px] font-semibold whitespace-nowrap transition-colors"
                             >
-                              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                              <ExternalLink className="w-3.5 h-3.5 text-accent" />
                               <span>Validar en emisor</span>
                             </a>
                           )}
@@ -1100,87 +1080,89 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
           />
 
           {/* Contact / Note Form */}
-          <div id="leave-note" className="p-6 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-4">
+          <div id="leave-note" className="p-6 bg-panel border border-border rounded-[9px] shadow-sm space-y-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+              <div className="w-8 h-8 rounded-[6px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
                 <MessageSquare className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">{t.publicDeck.recruiterNoteTitle}</h3>
-                <p className="text-[11px] text-slate-400">
+                <h3 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary">
+                  {t.publicDeck.recruiterNoteTitle}
+                </h3>
+                <p className="text-[13px] text-text-secondary">
                   {t.publicDeck.recruiterNoteSubtitle}
                 </p>
               </div>
             </div>
 
             {noteSent ? (
-              <div className="p-4 bg-emerald-950/80 border border-emerald-500/40 rounded-xl text-center space-y-2 animate-in fade-in">
-                <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
-                <p className="text-xs font-bold text-emerald-200">{t.publicDeck.noteSentSuccess}</p>
+              <div className="p-4 bg-accent-subtle border border-border-strong rounded-[9px] text-center space-y-2 animate-in fade-in">
+                <CheckCircle2 className="w-8 h-8 text-accent mx-auto" />
+                <p className="text-[14px] font-semibold text-text-primary">{t.publicDeck.noteSentSuccess}</p>
               </div>
             ) : (
-              <form onSubmit={handleNoteSubmit} className="space-y-3 text-xs">
+              <form onSubmit={handleNoteSubmit} className="space-y-3 text-[13px]">
                 {noteError && (
                   <div
                     role="alert"
-                    className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2"
+                    className="p-3 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-start gap-2"
                   >
-                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                     <span>{noteError}</span>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">{t.common.role} / {t.auth.nameLabel} *</label>
+                  <label className="block text-text-primary font-semibold mb-1">{t.common.role} / {t.auth.nameLabel} *</label>
                   <input
                     type="text"
                     required
                     value={visitorName}
                     onChange={(e) => setVisitorName(e.target.value)}
                     placeholder={t.publicDeck.recruiterNamePlaceholder}
-                    className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">{t.auth.emailLabel} *</label>
+                  <label className="block text-text-primary font-semibold mb-1">{t.auth.emailLabel} *</label>
                   <input
                     type="email"
                     required
                     value={visitorEmail}
                     onChange={(e) => setVisitorEmail(e.target.value)}
                     placeholder={t.publicDeck.recruiterEmailPlaceholder}
-                    className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">{t.common.company} ({t.common.optional})</label>
+                  <label className="block text-text-primary font-semibold mb-1">{t.common.company} ({t.common.optional})</label>
                   <input
                     type="text"
                     value={visitorOrg}
                     onChange={(e) => setVisitorOrg(e.target.value)}
                     placeholder={t.publicDeck.recruiterCompanyPlaceholder}
-                    className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">{t.common.notes} *</label>
+                  <label className="block text-text-primary font-semibold mb-1">{t.common.notes} *</label>
                   <textarea
                     required
                     rows={3}
                     value={visitorMessage}
                     onChange={(e) => setVisitorMessage(e.target.value)}
                     placeholder={t.publicDeck.recruiterMessagePlaceholder}
-                    className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 resize-none"
+                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong resize-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSendingNote}
-                  className="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-bold rounded-xl transition-all shadow-sm shadow-emerald-500/20 inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] transition-all shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {isSendingNote && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isSendingNote ? "Enviando..." : t.publicDeck.sendRecruiterNote}</span>

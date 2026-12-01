@@ -4,7 +4,7 @@ import { auth } from "../firebase";
 import { getPublicShowcaseFirestore } from "../utils/firestore/repository";
 import { parseSharedDeckFromUrl } from "../utils/publicDeckShare";
 
-export type ActiveView = "landing" | "quarters" | "public" | "features" | "docs" | "offers";
+export type ActiveView = "landing" | "quarters" | "public" | "features" | "docs" | "offers" | "qa_bank";
 export type QuartersTab = "timeline" | "synthesis" | "inbox" | "docs" | "offers";
 
 export interface SharedDeckState {
@@ -22,6 +22,8 @@ export const resolvePathForView = (view: ActiveView): string => {
       return "/features";
     case "offers":
       return "/offers";
+    case "qa_bank":
+      return "/qa-bank";
     case "public":
       return "/public";
     case "quarters":
@@ -57,6 +59,7 @@ export const resolveInitialActiveView = (
   if (p === "/docs" || h === "#docs" || p.startsWith("/docs")) return "docs";
   if (p === "/features" || h === "#features") return "features";
   if (p === "/offers" || h === "#offers") return "offers";
+  if (p === "/qa-bank" || h === "#qa-bank" || p.startsWith("/qa-bank/")) return "qa_bank";
   if (p === "/public" || h === "#public" || h.includes("#deck=")) return "public";
   if (p === "/quarters" || h === "#quarters") return "quarters";
 
@@ -199,6 +202,8 @@ export const useAppRouting = () => {
         setActiveView("features");
       } else if (p === "/offers" || h === "#offers") {
         setActiveView("offers");
+      } else if (p === "/qa-bank" || h === "#qa-bank" || p.startsWith("/qa-bank/")) {
+        setActiveView("qa_bank");
       } else if (p === "/public" || h === "#public") {
         setActiveView("public");
       } else if (p === "/quarters" || h === "#quarters") {

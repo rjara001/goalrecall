@@ -13,6 +13,7 @@ import { CertificationModal } from "./CertificationModal";
 import { CareerGoalModal } from "./CareerGoalModal";
 import { RevisionHistoryFlyout } from "./revisions/RevisionHistoryFlyout";
 import { RevisionDiffModal } from "./revisions/RevisionDiffModal";
+import { CvExportModal } from "../features/cv-export";
 import {
   CertificationPrefillDraft,
   DiffModalState,
@@ -26,6 +27,7 @@ import {
   AiUsageRecord,
   CareerGoal,
   EntityRevision,
+  ExtractedCvData,
   InboxAchievementDraft,
   JobOffer,
   LogEntry,
@@ -129,6 +131,14 @@ export interface AppModalsProps {
   onSaveCareerGoal: (
     goalData: Omit<CareerGoal, "id" | "createdAt" | "updatedAt"> | CareerGoal
   ) => Promise<void>;
+  storedCv?: ExtractedCvData | null;
+  isCvExportOpen?: boolean;
+  cvExportOffer?: JobOffer | null;
+  onCloseCvExport?: () => void;
+  onExportToast?: (
+    message: string,
+    type?: "success" | "info" | "warning" | "error"
+  ) => void;
 }
 
 export const AppModals: React.FC<AppModalsProps> = ({
@@ -203,6 +213,11 @@ export const AppModals: React.FC<AppModalsProps> = ({
   editingCareerGoal,
   onCloseCareerGoalModal,
   onSaveCareerGoal,
+  storedCv = null,
+  isCvExportOpen = false,
+  cvExportOffer = null,
+  onCloseCvExport,
+  onExportToast,
 }) => {
   const liveEditingLog = editingLog
     ? logs.find((l) => l.id === editingLog.id) ||
@@ -362,6 +377,18 @@ export const AppModals: React.FC<AppModalsProps> = ({
         state={diffModalState}
         onClose={onCloseDiffModal}
         onRestoreRevision={onRestoreRevision}
+      />
+
+      <CvExportModal
+        isOpen={isCvExportOpen}
+        onClose={() => onCloseCvExport?.()}
+        user={user}
+        experiences={experiences}
+        logs={logs}
+        certifications={certifications}
+        storedCv={storedCv}
+        offer={cvExportOffer}
+        onExportToast={onExportToast}
       />
     </>
   );

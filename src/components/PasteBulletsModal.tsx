@@ -103,22 +103,22 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-2xl bg-[#0D121F] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
+      <div
+        className="w-full max-w-2xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               <ClipboardList className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary flex items-center gap-2">
                 <span>{t.modals.pasteBulletsTitle}</span>
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-text-secondary">
                 {t.modals.pasteBulletsSubtitle}
               </p>
             </div>
@@ -129,36 +129,36 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
             disabled={isSaving}
             onClick={onClose}
             aria-label={t.common.close}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1 text-[13px]">
           {saveError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{saveError}</span>
             </div>
           )}
 
           {/* Metadata defaults */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-900/50 border border-slate-800 rounded-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-panel border border-border rounded-[9px]">
             {experiences.length > 0 && (
               <div className="sm:col-span-3">
-                <label className="block text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
-                  <Building className="w-3.5 h-3.5 text-cyan-400" />
+                <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                  <Building className="w-3.5 h-3.5 text-accent" />
                   <span>Vincular a Experiencia Laboral</span>
                 </label>
                 <select
                   value={selectedExpId}
                   onChange={(e) => handleExperienceChange(e.target.value)}
-                  className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none focus:border-cyan-500 text-xs"
+                  className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-text-primary font-medium focus:outline-none focus:border-border-strong text-[13px]"
                 >
                   {experiences.map((exp) => (
                     <option key={exp.id} value={exp.id}>
@@ -171,8 +171,8 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
             )}
 
             <div>
-              <label className="block text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                <Building className="w-3.5 h-3.5 text-accent" />
                 <span>Cliente / Empresa</span>
               </label>
               <input
@@ -180,13 +180,13 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
                 value={defaultClient}
                 onChange={(e) => setDefaultClient(e.target.value)}
                 placeholder="ej. Acme Corp"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none focus:border-cyan-500 text-xs"
+                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-text-primary placeholder:text-text-muted font-medium focus:outline-none focus:border-border-strong text-[13px]"
               />
             </div>
 
             <div>
-              <label className="block text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
-                <FolderGit2 className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                <FolderGit2 className="w-3.5 h-3.5 text-accent" />
                 <span>Proyecto / Rol</span>
               </label>
               <input
@@ -194,19 +194,19 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
                 value={defaultProject}
                 onChange={(e) => setDefaultProject(e.target.value)}
                 placeholder="ej. Payments Gateway"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none focus:border-cyan-500 text-xs"
+                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-text-primary placeholder:text-text-muted font-medium focus:outline-none focus:border-border-strong text-[13px]"
               />
             </div>
 
             <div>
-              <label className="block text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-accent" />
                 <span>{ml.initialCategory}</span>
               </label>
               <select
                 value={defaultCategory}
                 onChange={(e) => setDefaultCategory(e.target.value as LogEntry["category"])}
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium focus:outline-none focus:border-cyan-500 text-xs"
+                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-text-primary font-medium focus:outline-none focus:border-border-strong text-[13px]"
               >
                 <option value="Feature ✨">Feature ✨</option>
                 <option value="Fix 🐛">Fix 🐛</option>
@@ -219,9 +219,9 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
           </div>
 
           {onOpenCvModal && (
-            <div className="p-3 rounded-xl bg-purple-950/30 border border-purple-800/60 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-purple-300">
-                <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+            <div className="p-3 rounded-[9px] bg-panel border border-border flex items-center justify-between gap-3 text-[13px]">
+              <div className="flex items-center gap-2 text-text-primary">
+                <Sparkles className="w-4 h-4 text-accent shrink-0" />
                 <span>{ml.aiCvPrompt}</span>
               </div>
               <button
@@ -230,7 +230,7 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
                   onClose();
                   onOpenCvModal();
                 }}
-                className="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg shrink-0 text-[11px] transition-colors"
+                className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold rounded-[6px] shrink-0 text-[12px] transition-colors cursor-pointer"
               >
                 Abrir Extractor CV
               </button>
@@ -240,11 +240,11 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
           {/* Raw Text Input */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-accent" />
                 <span>{ml.pasteBulletsLabel}</span>
               </label>
-              <span className="text-[11px] font-mono text-cyan-400 font-bold">
+              <span className="text-[12px] font-mono text-accent font-medium">
                 {ml.bulletsDetected(lines.length)}
               </span>
             </div>
@@ -256,7 +256,7 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
               placeholder={`• Rediseñé el pipeline CI/CD en GitHub Actions reduciendo el build time en un 45%.
 • Migré la base de datos de usuarios a Postgres 16 con cero downtime para 150k usuarios.
 • Implementé rate-limiting con Redis para mitigar ataques DDoS en la API pública.`}
-              className="w-full bg-[#080C14] border border-slate-700 rounded-xl p-3 text-slate-200 font-mono text-xs focus:outline-none focus:border-cyan-500 leading-relaxed resize-none"
+              className="w-full bg-elevated border border-border rounded-[9px] p-3 text-text-primary placeholder:text-text-muted font-mono text-[13px] focus:outline-none focus:border-border-strong leading-[1.5] resize-none"
             />
           </div>
 
@@ -264,25 +264,25 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
           {lines.length > 0 && (
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                <span className="text-[12px] font-mono uppercase tracking-[0.08em] text-text-secondary font-medium">
                   {ml.previewTitle(lines.length)}
                 </span>
-                <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> {ml.savedInVault}
+                <span className="text-[12px] text-text-secondary font-mono flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-accent" /> {ml.savedInVault}
                 </span>
               </div>
 
               <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                 {lines.map((line, idx) => (
-                  <div 
+                  <div
                     key={idx}
-                    className="p-2.5 bg-slate-900 border border-slate-800 rounded-lg flex items-start gap-2.5"
+                    className="p-2.5 bg-panel border border-border rounded-[6px] flex items-start gap-2.5"
                   >
-                    <span className="w-5 h-5 rounded-full bg-cyan-950 border border-cyan-800 text-cyan-400 flex items-center justify-center font-mono text-[10px] shrink-0 mt-0.5 font-bold">
+                    <span className="w-5 h-5 rounded-full bg-accent-subtle border border-border-strong text-accent flex items-center justify-center font-mono text-[11px] shrink-0 mt-0.5 font-medium">
                       {idx + 1}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs text-white font-medium leading-relaxed">{line}</p>
+                      <p className="text-[13px] text-text-primary font-medium leading-[1.5]">{line}</p>
                     </div>
                   </div>
                 ))}
@@ -291,8 +291,8 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
           )}
 
           {/* Privacy Note */}
-          <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl flex items-center gap-2.5 text-[11px] text-slate-400">
-            <Lock className="w-4 h-4 text-cyan-400 shrink-0" />
+          <div className="p-3 bg-panel border border-border rounded-[9px] flex items-center gap-2.5 text-[12px] text-text-secondary">
+            <Lock className="w-4 h-4 text-accent shrink-0" />
             <span>
               {ml.vaultNote}
             </span>
@@ -300,12 +300,12 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-800 bg-slate-900/60">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-border bg-panel">
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="px-4 py-2 text-xs text-slate-400 hover:text-white transition-colors disabled:opacity-40"
+            className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong rounded-[6px] text-[13px] font-semibold text-text-primary transition-colors disabled:opacity-40 cursor-pointer"
           >
             Cancelar
           </button>
@@ -314,10 +314,10 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
             type="button"
             onClick={() => void handleImport()}
             disabled={lines.length === 0 || isSaving}
-            className={`px-5 py-2 text-xs font-bold rounded-xl flex items-center gap-2 transition-all ${
+            className={`px-5 py-2 text-[13px] font-semibold rounded-[6px] flex items-center gap-2 transition-colors ${
               lines.length > 0 && !isSaving
-                ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/20 active:scale-95 cursor-pointer"
-                : "bg-slate-800 text-slate-500 cursor-not-allowed"
+                ? "bg-accent hover:bg-accent-hover text-accent-text shadow-sm cursor-pointer"
+                : "bg-panel border border-border text-text-muted cursor-not-allowed"
             }`}
           >
             {isSaving ? (

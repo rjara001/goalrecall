@@ -137,27 +137,27 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="bg-[#0B111E] border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+        className="bg-canvas border border-border rounded-[12px] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-lg overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="cert-modal-title"
       >
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-panel">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+            <div className="w-9 h-9 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="cert-modal-title" className="text-base font-bold text-white">
+              <h2 id="cert-modal-title" className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {certification
                   ? "Editar Certificación Técnica"
                   : prefill?.sourceGoalId
                   ? "Convertir Objetivo en Certificación"
                   : "Nueva Certificación Técnica"}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 Credenciales oficiales y validaciones de arquitectura, cloud o dominio técnico
               </p>
             </div>
@@ -167,24 +167,24 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
             disabled={isSaving}
             onClick={onClose}
             aria-label="Cerrar"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-[13px]">
           {saveError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{saveError}</span>
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Nombre oficial de la certificación *
             </label>
             <input
@@ -193,12 +193,12 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ej: AWS Certified Solutions Architect - Professional"
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Organismo emisor *
             </label>
             <input
@@ -207,19 +207,19 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
               value={issuer}
               onChange={(e) => setIssuer(e.target.value)}
               placeholder="Ej: Amazon Web Services (AWS), CNCF / Linux Foundation"
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] text-slate-500 font-mono">Emisores frecuentes:</span>
+              <span className="text-[12px] text-text-muted font-mono">Emisores frecuentes:</span>
               {ISSUER_PRESETS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setIssuer(preset)}
-                  className={`text-[10px] font-mono px-2 py-0.5 rounded border whitespace-nowrap transition-colors ${
+                  className={`text-[12px] font-mono px-2 py-0.5 rounded-[4px] border whitespace-nowrap transition-colors cursor-pointer ${
                     issuer === preset
-                      ? "bg-amber-950/70 text-amber-300 border-amber-700"
-                      : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                      ? "bg-accent-subtle text-accent border-border-strong"
+                      : "bg-elevated text-text-secondary border-border hover:text-text-primary"
                   }`}
                 >
                   {preset}
@@ -230,8 +230,8 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-accent" />
                 <span>Fecha de emisión (YYYY-MM o fecha) *</span>
               </label>
               <input
@@ -240,13 +240,13 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
                 placeholder="Ej: 2025-04"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-text-secondary" />
                 <span>Expiración (opcional, vacío si no vence)</span>
               </label>
               <input
@@ -254,15 +254,15 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 value={expirationDate}
                 onChange={(e) => setExpirationDate(e.target.value)}
                 placeholder="Ej: 2028-04"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-accent" />
                 <span>ID de credencial (Opcional)</span>
               </label>
               <input
@@ -270,13 +270,13 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 value={credentialId}
                 onChange={(e) => setCredentialId(e.target.value)}
                 placeholder="Ej: AWS-PSA-94812"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-cyan-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-accent" />
                 <span>URL de verificación (Credly / Portal)</span>
               </label>
               <input
@@ -284,13 +284,13 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 value={credentialUrl}
                 onChange={(e) => setCredentialUrl(e.target.value)}
                 placeholder="https://www.credly.com/badges/..."
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Habilidades y dominios validados
             </label>
             <div className="flex gap-2">
@@ -305,12 +305,12 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                   }
                 }}
                 placeholder="Ej: AWS, Distributed Systems, Cloud Security (separa con comas)"
-                className="flex-1 bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
               <button
                 type="button"
                 onClick={handleAddSkills}
-                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-semibold border border-slate-700 whitespace-nowrap"
+                className="px-3.5 py-2 bg-transparent hover:bg-accent-subtle text-text-primary rounded-[6px] font-semibold text-[13px] border border-border-strong whitespace-nowrap cursor-pointer"
               >
                 Agregar
               </button>
@@ -320,13 +320,13 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
                 {skills.map((skill, idx) => (
                   <span
                     key={`${skill}-${idx}`}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 bg-slate-900 border border-slate-700 text-amber-300 rounded-md"
+                    className="inline-flex items-center gap-1.5 text-[12px] font-mono px-2.5 py-1 bg-panel border border-border text-text-primary rounded-[4px]"
                   >
                     <span>{skill}</span>
                     <button
                       type="button"
                       onClick={() => handleRemoveSkill(idx)}
-                      className="text-slate-500 hover:text-red-400"
+                      className="text-text-secondary hover:text-accent cursor-pointer"
                       aria-label={`Quitar ${skill}`}
                     >
                       ×
@@ -338,7 +338,7 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Resumen de competencias validadas (Opcional)
             </label>
             <textarea
@@ -346,16 +346,16 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Ej: Diseño de arquitecturas multi-región altamente disponibles, optimización de costos y gobierno IAM."
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 resize-none"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong resize-none"
             />
           </div>
 
-          <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl flex items-center justify-between gap-4">
+          <div className="p-3 bg-panel border border-border rounded-[9px] flex items-center justify-between gap-4">
             <div className="space-y-0.5">
-              <span className="font-semibold text-white block">
+              <span className="font-semibold text-text-primary block">
                 Visibilidad en Vitrina Pública
               </span>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-text-secondary">
                 {isPublic
                   ? "Visible para reclutadores en tu Public Deck y enlaces compartidos."
                   : "Guardada solo en tu registro privado hasta que decidas publicarla."}
@@ -364,10 +364,10 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
             <button
               type="button"
               onClick={() => setIsPublic(!isPublic)}
-              className={`px-3 py-1.5 rounded-lg border font-mono text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              className={`px-3 py-1.5 rounded-[6px] border font-mono text-[12px] flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 isPublic
-                  ? "bg-emerald-950/80 border-emerald-700 text-emerald-300"
-                  : "bg-slate-900 border-slate-700 text-slate-300"
+                  ? "bg-accent-subtle border-border-strong text-accent"
+                  : "bg-elevated border-border text-text-secondary"
               }`}
             >
               {isPublic ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -375,19 +375,19 @@ export const CertificationModal: React.FC<CertificationModalProps> = ({
             </button>
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-xl transition-colors disabled:opacity-40"
+              className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors disabled:opacity-40 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-50 text-slate-950 font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5"
+              className="px-5 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text text-[13px] font-semibold rounded-[6px] shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>

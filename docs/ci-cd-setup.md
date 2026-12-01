@@ -22,8 +22,10 @@ Esta guía explica cómo configurar los secretos y variables de entorno en GitHu
 | `VITE_FIREBASE_APP_ID` | App ID de la aplicación web en Firebase. | Firebase Console > Project Settings > General > Tus apps (Web app). |
 | `VITE_FIREBASE_MESSAGING_SENDER_ID` | Sender ID para notificaciones / Firebase Cloud Messaging (opcional según uso). | Firebase Console > Project Settings > Cloud Messaging. |
 | `GEMINI_API_KEY` | API Key de Google Gemini AI para la extracción de CVs con IA en Cloud Functions. | [Google AI Studio](https://aistudio.google.com/) > Get API Key. |
+| `VITE_MYFEEDIN_PROJECT_ID` | *(Opcional)* ID del proyecto de Myfeedin para habilitar el widget flotante de feedback. Si se deja vacío, el widget no se inyecta. | Panel de tu proyecto en Myfeedin. |
+| `VITE_MYFEEDIN_SCRIPT_URL` | *(Opcional)* URL personalizada del script del widget. Por defecto usa `https://myfeedin.com/widget.js`. | Configuración de despliegue de Myfeedin (si usas un host propio). |
 
-*(Nota: Las variables `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_AUTH_DOMAIN` y `VITE_FIREBASE_STORAGE_BUCKET` tienen valores por defecto apuntando a `goalrecall-bb4d0`, pero puedes sobreescribirlas si lo deseas).*
+*(Nota: Las variables `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_AUTH_DOMAIN` y `VITE_FIREBASE_STORAGE_BUCKET` tienen valores por defecto apuntando a `goalrecall-bb4d0`, pero puedes sobreescribirlas si lo deseas. Si utilizas Myfeedin en producción o previews, pasa `VITE_MYFEEDIN_PROJECT_ID` y opcionalmente `VITE_MYFEEDIN_SCRIPT_URL` en el paso de build de Vite dentro del workflow).*
 
 ---
 
@@ -66,12 +68,15 @@ O bien desde Google Cloud Console en **Secret Manager** (`projects/goalrecall-bb
 
 - **Push a `main`:**
   1. Instala dependencias con Bun y Node.js.
-  2. Ejecuta todos los tests unitarios (`bun test`). Si falla, cancela el despliegue para proteger producción.
-  3. Construye el frontend con Vite (`bun run build`).
-  4. Compila la Cloud Function (`cd functions && npm run build`).
-  5. Despliega Firebase Hosting a producción (canal en vivo `live`).
-  6. Despliega Firebase Cloud Functions (`apiExtractCv`).
+  2. Construye el frontend con Vite (`bun run build`) inyectando las variables `VITE_*` configuradas.
+  3. Compila las Cloud Functions (`cd functions && npm run build`).
+  4. Despliega Firebase Hosting a producción (canal en vivo `live`) y Firebase Cloud Functions.
 
 - **Pull Requests hacia `main`:**
-  1. Corre tests y construye la app.
+  1. Ejecuta pruebas/verificaciones y construye la app.
   2. Crea un **Preview Channel** temporal con una URL única de vista previa para probar los cambios antes de mezclar.
+
+- **Verificación local recomendada antes de abrir PR:**
+  - `npm test` (ejecuta `bun test`)
+  - `npm run lint` y `npm run lint:functions`
+  - `npm run build`

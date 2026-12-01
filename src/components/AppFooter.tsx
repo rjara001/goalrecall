@@ -23,51 +23,52 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   const { t } = useI18n();
 
   return (
-    <footer className="border-t border-slate-900 bg-[#060910] py-8 px-4 text-center text-xs text-slate-500">
+    <footer className="border-t border-border bg-panel py-8 px-4 text-center text-[13px] text-text-secondary">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-left">
           <div className="flex items-center gap-2">
-            <p className="font-mono text-xs text-slate-300 font-bold">{t.app.footerTagline}</p>
-            <span className="font-mono text-[10px] text-cyan-400 bg-cyan-950/70 border border-cyan-800/60 px-1.5 py-0.2 rounded font-semibold">
+            <p className="font-mono text-[12px] text-text-primary font-medium">
+              {t.app.footerTagline}
+            </p>
+            <span className="font-mono text-[12px] text-text-secondary bg-elevated border border-border px-2 py-0.5 rounded-[9999px] font-medium">
               v{appVersion}
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">{t.app.footerPrivacy}</p>
-          <p className="font-mono text-xs text-slate-400">v{appVersion}</p>
+          <p className="text-[12px] text-text-secondary mt-1">{t.app.footerPrivacy}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-[13px]">
           <button
             onClick={() => onNavigateView("landing")}
-            className="hover:text-cyan-400 transition-colors"
+            className="hover:text-accent transition-colors"
           >
             {t.app.navHome}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={() => onNavigateView("features")}
-            className="hover:text-cyan-400 transition-colors"
+            className="hover:text-accent transition-colors"
           >
             {t.app.navFeatures}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={() => {
               if (!user) onOpenAuth();
               else onNavigateView("offers");
             }}
-            className="hover:text-cyan-400 transition-colors text-indigo-300 font-medium"
+            className="hover:text-accent transition-colors text-text-primary font-semibold"
           >
             {t.app.navOffers}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={() => onNavigateView("docs")}
-            className="hover:text-cyan-400 transition-colors font-medium text-cyan-300"
+            className="hover:text-accent-hover transition-colors font-semibold text-accent"
           >
             {t.app.navDocs}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={() => {
               if (!user) {
@@ -77,21 +78,21 @@ export const AppFooter: React.FC<AppFooterProps> = ({
                 onSelectQuartersTab("timeline");
               }
             }}
-            className="hover:text-cyan-400 transition-colors"
+            className="hover:text-accent transition-colors"
           >
             {t.app.navLogbook}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={() => onNavigateView("public")}
-            className="hover:text-cyan-400 transition-colors"
+            className="hover:text-accent transition-colors"
           >
             {t.app.navShowcase}
           </button>
-          <span>·</span>
+          <span className="text-text-muted">·</span>
           <button
             onClick={onOpenSettings}
-            className="hover:text-cyan-400 transition-colors"
+            className="hover:text-accent transition-colors"
           >
             {t.app.navSettings}
           </button>

@@ -15,6 +15,7 @@ describe("useAppRouting path helpers", () => {
     expect(resolveInitialActiveView("/docs", "", false)).toBe("docs");
     expect(resolveInitialActiveView("/features", "", true)).toBe("features");
     expect(resolveInitialActiveView("/offers", "", false)).toBe("offers");
+    expect(resolveInitialActiveView("/qa-bank", "", false)).toBe("qa_bank");
     expect(resolveInitialActiveView("/public", "", false)).toBe("public");
     expect(resolveInitialActiveView("/u/rjara001", "", false)).toBe("public");
     expect(resolveInitialActiveView("/", "#deck=abc", false)).toBe("public");
@@ -32,6 +33,7 @@ describe("useAppRouting path helpers", () => {
     expect(resolvePathForView("docs")).toBe("/docs");
     expect(resolvePathForView("features")).toBe("/features");
     expect(resolvePathForView("offers")).toBe("/offers");
+    expect(resolvePathForView("qa_bank")).toBe("/qa-bank");
     expect(resolvePathForView("public")).toBe("/public");
   });
 });

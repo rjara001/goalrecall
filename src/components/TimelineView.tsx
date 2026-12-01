@@ -59,6 +59,7 @@ interface TimelineViewProps {
   onOpenQuickLog: () => void;
   onOpenPasteBullets: () => void;
   onOpenCvUpload: () => void;
+  onOpenCvExport?: () => void;
   onAddExperience: () => void;
   onEditExperience: (exp: WorkExperience) => void;
   onOpenExperienceHistory?: (exp: WorkExperience) => void;
@@ -120,6 +121,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onOpenQuickLog,
   onOpenPasteBullets,
   onOpenCvUpload,
+  onOpenCvExport,
   onAddExperience,
   onEditExperience,
   onOpenExperienceHistory,
@@ -393,6 +395,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
         onOpenCvUpload={onOpenCvUpload}
+        onOpenCvExport={onOpenCvExport}
         onAddExperience={onAddExperience}
         onOpenQuickLog={onOpenQuickLog}
         onOpenNewProduct={onOpenNewProduct}
@@ -403,16 +406,16 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       {actionError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-center justify-between gap-3"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>{actionError}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="text-[11px] font-semibold text-red-300 hover:text-white shrink-0"
+            className="text-[12px] font-semibold text-text-secondary hover:text-text-primary shrink-0"
           >
             Ocultar
           </button>
@@ -429,6 +432,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           tl={tl}
           onOpenPasteBullets={onOpenPasteBullets}
           onOpenCvUpload={onOpenCvUpload}
+          onOpenCvExport={onOpenCvExport}
           onAddExperience={onAddExperience}
           onEditExperience={onEditExperience}
           onOpenExperienceHistory={onOpenExperienceHistory}
@@ -680,7 +684,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
       {pendingDelete && (
         <div
-          className="fixed inset-0 z-[70] isolate flex items-center justify-center p-4 bg-black/80 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[70] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-delete-title"
@@ -689,15 +693,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           }}
         >
           <div
-            className="w-full max-w-md bg-[#0B0F19] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-elevated border border-border rounded-[12px] shadow-lg overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-border bg-panel flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0">
+                <div className="w-7 h-7 rounded-[6px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent shrink-0">
                   <Trash2 className="w-3.5 h-3.5" />
                 </div>
-                <h3 id="confirm-delete-title" className="text-sm font-bold text-white">
+                <h3 id="confirm-delete-title" className="font-heading text-[16px] font-semibold text-text-primary">
                   {pendingDelete.permanent
                     ? language === "en"
                       ? "Delete permanently"
@@ -716,23 +720,23 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 disabled={isConfirmingDelete}
                 onClick={() => setPendingDelete(null)}
                 aria-label={t.common.close}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+                className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3 text-xs text-slate-300 leading-relaxed">
+            <div className="p-5 space-y-3 text-[13px] text-text-secondary leading-[1.5]">
               {pendingDelete.type === "experience" ? (
                 <>
-                  <p className="text-slate-100 font-medium">
+                  <p className="text-text-primary font-medium text-[14px]">
                     {tl.deleteCompanyConfirm(pendingDelete.company)}
                   </p>
                   {pendingDelete.role && (
-                    <p className="text-[11px] text-slate-400">{pendingDelete.role}</p>
+                    <p className="font-mono text-[12px] text-text-secondary">{pendingDelete.role}</p>
                   )}
                   {!pendingDelete.permanent && pendingDelete.logsCount > 0 && (
-                    <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] text-slate-300">
+                    <div className="p-3 rounded-[9px] bg-panel border border-border text-[13px] text-text-secondary">
                       {language === "en"
                         ? `Your ${pendingDelete.logsCount} linked achievement(s) will be kept and reassigned automatically.`
                         : `Se conservarán tus ${pendingDelete.logsCount} logro(s) vinculados y se reasignarán automáticamente a otra experiencia disponible.`}
@@ -741,15 +745,15 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 </>
               ) : (
                 <>
-                  <p className="text-slate-100 font-medium">{t.timeline.deleteLogConfirm}</p>
+                  <p className="text-text-primary font-medium text-[14px]">{t.timeline.deleteLogConfirm}</p>
                   {pendingDelete.title && (
-                    <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                    <div className="p-3 rounded-[9px] bg-panel border border-border space-y-1">
                       {pendingDelete.client && (
-                        <span className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider">
+                        <span className="text-[12px] font-mono font-medium text-text-secondary uppercase tracking-[0.08em]">
                           {pendingDelete.client}
                         </span>
                       )}
-                      <p className="text-xs text-slate-200 line-clamp-3 break-words">
+                      <p className="text-[13px] text-text-primary line-clamp-3 break-words">
                         {pendingDelete.title}
                       </p>
                     </div>
@@ -758,13 +762,13 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               )}
 
               {pendingDelete.permanent ? (
-                <div className="p-3 rounded-xl bg-red-950/50 border border-red-800/60 text-[11px] text-red-200">
+                <div className="p-3 rounded-[9px] bg-accent-subtle border border-border-strong text-[13px] text-text-primary">
                   {language === "en"
                     ? "This action will permanently remove this record and all of its version history. It cannot be undone."
                     : "Esta acción eliminará permanentemente este registro y todo su historial de versiones. No se puede deshacer."}
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-amber-950/30 border border-amber-800/50 text-[11px] text-amber-200">
+                <div className="p-3 rounded-[9px] bg-panel border border-border text-[13px] text-text-secondary">
                   {language === "en"
                     ? "It will move to the History tab with its saved versions so you can recover it anytime."
                     : "Se moverá a la pestaña Historial conservando sus versiones guardadas para que puedas recuperarlo cuando quieras."}
@@ -772,12 +776,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
               )}
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-800 bg-slate-900/40 flex items-center justify-end gap-2">
+            <div className="px-5 py-3 border-t border-border bg-panel flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isConfirmingDelete}
                 onClick={() => setPendingDelete(null)}
-                className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg bg-slate-800 hover:bg-slate-700 transition-colors disabled:opacity-40"
+                className="px-4 py-2 text-[13px] font-semibold text-text-primary rounded-[6px] bg-transparent border border-border-strong hover:bg-accent-subtle transition-colors disabled:opacity-40"
               >
                 {t.common.cancel}
               </button>
@@ -785,7 +789,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                 type="button"
                 disabled={isConfirmingDelete}
                 onClick={() => void handleConfirmDelete()}
-                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-500 rounded-lg shadow-sm transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
+                className="px-4 py-2 text-[13px] font-semibold text-accent-text bg-accent hover:bg-accent-hover rounded-[6px] shadow-sm transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
               >
                 {isConfirmingDelete ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

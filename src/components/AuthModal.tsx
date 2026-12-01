@@ -171,21 +171,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="w-full max-w-lg bg-[#0D121F] border border-cyan-900/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-lg bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/70">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               <Compass className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {currentUser ? at.activeSession : t.auth.loginTitle}
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-text-secondary">
                 {currentUser
                   ? `${at.connectedAs} ${currentUser.name}`
                   : "Acceso privado y sincronización automática con tu cuenta de Google"}
@@ -197,7 +197,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             type="button"
             disabled={isGoogleLoading || isSavingProfile}
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

@@ -169,30 +169,37 @@
     },
     "JobOfferDoc": {
       "title": "JobOfferDoc",
-      "description": "Tracked job opportunity with ATS matching, tailored CV, and interview prep.",
+      "description": "Tracked job opportunity with optional inferred metadata, honest vault alignment, and non-mutating CV selection.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "company": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "role": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "description": { "type": "string", "maxLength": 20000 },
+        "schemaVersion": { "type": "integer" },
+        "sourceType": { "type": "string", "enum": ["pasted_text", "url", "mixed", "manual"] },
+        "rawInput": { "type": "string", "maxLength": 25000 },
+        "company": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 25000 },
+        "summary": { "type": "string", "maxLength": 2000 },
         "url": { "type": "string", "maxLength": 1000 },
         "location": { "type": "string", "maxLength": 200 },
         "modality": { "type": "string", "enum": ["100% Remoto", "Híbrido", "Presencial"] },
         "contractType": { "type": "string", "enum": ["B2B / Contractor", "Dependencia Directa", "Freelance", "Indefinido"] },
         "salaryExpectation": { "type": "object", "description": "Structured salary range object." },
         "extraConditions": { "type": "string", "maxLength": 3000 },
-        "status": { "type": "string", "enum": ["saved", "applied", "interviewing", "offered", "rejected", "accepted"] },
-        "atsAnalysis": { "type": "object", "description": "ATS score and matched/missing keywords." },
-        "tailoredCv": { "type": "object", "description": "Selected experience and log IDs for this offer." },
-        "interviewPrep": { "type": "object", "description": "Interview cheat sheet and Q&A." },
+        "status": { "type": "string", "enum": ["saved", "applied", "interviewing", "advanced", "offered", "rejected", "accepted", "archived"] },
+        "requirements": { "type": "array", "description": "Bounded list of extracted or manually curated requirement objects (max 60)." },
+        "honestAlignment": { "type": "object", "description": "Deterministic matched, partial, and gap alignment against real vault evidence." },
+        "tailoredSelection": { "type": "object", "description": "Per-offer non-mutating experience, log, cert, and skill selection." },
+        "atsAnalysis": { "type": "object", "description": "Legacy ATS compatibility object." },
+        "tailoredCv": { "type": "object", "description": "Legacy tailored CV compatibility object." },
+        "interviewPrep": { "type": "object", "description": "Optional interview cheat sheet and Q&A." },
         "appliedDate": { "type": "string", "maxLength": 40 },
         "notes": { "type": "string", "maxLength": 6000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "userId", "company", "role", "description", "modality", "contractType", "status", "createdAt", "updatedAt"]
+      "required": ["id", "userId", "status", "createdAt", "updatedAt"]
     },
     "InboxMessageDoc": {
       "title": "InboxMessageDoc",
@@ -295,6 +302,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "parentId", "entityType", "versionNumber", "source", "changedFields", "snapshot", "createdAt"]
+    },
+    "QaEntryDoc": {
+      "title": "QaEntryDoc",
+      "description": "Autonomous reusable interview Q&A entry stored globally per user without coupling to job offers lifecycle.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "normalizedQuestion": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "answer": { "type": "string", "minLength": 1, "maxLength": 10000 },
+        "tags": { "type": "array", "description": "Optional bounded list of category/topic tags (max 15)." },
+        "sourceOfferId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sourceOfferTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "usageCount": { "type": "integer" },
+        "lastUsedAt": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "question", "normalizedQuestion", "answer", "usageCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -337,6 +364,10 @@
     "/users/{userId}/offers/{offerId}": {
       "schema": { "$ref": "#/entities/JobOfferDoc" },
       "description": "Private job offer tracking and ATS prep documents owned by userId."
+    },
+    "/users/{userId}/qaBank/{qaId}": {
+      "schema": { "$ref": "#/entities/QaEntryDoc" },
+      "description": "Global persistent Q&A bank owned by userId, independent of job offers."
     },
     "/users/{userId}/inbox/{messageId}": {
       "schema": { "$ref": "#/entities/InboxMessageDoc" },

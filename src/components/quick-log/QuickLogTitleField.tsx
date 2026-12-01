@@ -45,8 +45,8 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-cyan-400" />
+        <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-accent" />
           Logro / Viñeta de Experiencia (CV) *
         </label>
 
@@ -55,14 +55,14 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
             <button
               type="button"
               onClick={onToggleListening}
-              className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md font-medium transition-all ${
+              className={`flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[6px] font-semibold transition-colors border ${
                 isListening
-                  ? "bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse"
-                  : "bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700"
+                  ? "bg-accent text-accent-text border-accent animate-pulse"
+                  : "bg-transparent hover:bg-accent-subtle text-text-primary border-border-strong"
               }`}
               title="Dictar viñeta con voz"
             >
-              {isListening ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+              {isListening ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3 text-accent" />}
               <span>{isListening ? copy.stop : copy.start}</span>
             </button>
           )}
@@ -71,9 +71,9 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
             <button
               type="button"
               onClick={() => setIsTemplatesOpen(!isTemplatesOpen)}
-              className="flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-md font-medium bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition-all"
+              className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[6px] font-semibold bg-transparent hover:bg-accent-subtle text-text-primary border border-border-strong transition-colors"
             >
-              <Zap className="w-3 h-3 fill-amber-300" />
+              <Zap className="w-3 h-3 text-accent" />
               <span>{copy.template}</span>
               <ChevronDown
                 className={`w-3 h-3 transition-transform ${
@@ -83,8 +83,8 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
             </button>
 
             {isTemplatesOpen && (
-              <div className="absolute right-0 mt-1.5 w-64 bg-[#0F1422] border border-slate-700 rounded-xl shadow-2xl z-50 overflow-hidden py-1 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3 py-1.5 text-[10px] font-mono text-slate-400 uppercase tracking-wider border-b border-slate-800">
+              <div className="absolute right-0 mt-1.5 w-64 bg-elevated border border-border rounded-[9px] shadow-lg z-50 overflow-hidden py-1 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-3 py-1.5 text-[11px] font-mono text-text-secondary uppercase tracking-[0.06em] border-b border-border bg-panel">
                   Selecciona un formato guía:
                 </div>
                 {QUICK_LOG_PRESETS.map((p) => (
@@ -92,10 +92,10 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
                     key={p.name}
                     type="button"
                     onClick={() => onApplyPreset(p)}
-                    className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-cyan-500/10 hover:text-cyan-300 transition-colors flex items-center justify-between"
+                    className="w-full text-left px-3 py-2 text-[13px] text-text-primary hover:bg-accent-subtle hover:text-accent transition-colors flex items-center justify-between"
                   >
                     <span className="font-medium truncate">{p.name}</span>
-                    <span className="text-[10px] text-slate-500 shrink-0 ml-2 font-mono">
+                    <span className="text-[11px] text-text-secondary shrink-0 ml-2 font-mono">
                       {p.category.split(" ")[0]}
                     </span>
                   </button>
@@ -113,9 +113,9 @@ export const QuickLogTitleField: React.FC<QuickLogTitleFieldProps> = ({
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Escribe el resumen ejecutivo del logro tal como aparecerá como viñeta en la experiencia y CV..."
         required
-        className="w-full bg-slate-900/90 border border-slate-700/90 hover:border-slate-600 rounded-xl px-4 py-3 text-sm font-medium text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40 transition-all shadow-inner resize-y leading-relaxed"
+        className="w-full bg-elevated border border-border hover:border-border-strong rounded-[6px] px-4 py-3 text-[14px] leading-[1.5] font-medium text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong transition-colors resize-y"
       />
-      <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+      <p className="text-[12px] text-text-secondary flex items-center gap-1.5 leading-[1.5]">
         <span>
           Este texto es la viñeta viva en su Experiencia y CV. Si lo modificas aquí, se sincroniza
           automáticamente en ambos lados; desglosa el detalle técnico abajo (+).

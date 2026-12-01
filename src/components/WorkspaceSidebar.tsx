@@ -1,0 +1,456 @@
+import React from "react";
+import {
+  BookOpen,
+  Briefcase,
+  Camera,
+  Compass,
+  Download,
+  Eye,
+  FileUp,
+  Home,
+  Layers,
+  LogOut,
+  MessageSquareText,
+  Settings as SettingsIcon,
+  Share2,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { UserProfile } from "../types";
+import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
+import { SupportedLanguage, LanguageSelector, useI18n } from "../i18n";
+
+interface SidebarExtraLabels {
+  privateWorkspace: string;
+  publicPresence: string;
+  guidesAndSystem: string;
+  qaBank: string;
+  exportCv: string;
+  shareShowcase: string;
+  closeNav: string;
+}
+
+const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
+  es: {
+    privateWorkspace: "Espacio privado",
+    publicPresence: "Presencia pública",
+    guidesAndSystem: "Guías y sistema",
+    qaBank: "Banco Q&A",
+    exportCv: "Exportar CV",
+    shareShowcase: "Compartir enlace",
+    closeNav: "Cerrar menú",
+  },
+  en: {
+    privateWorkspace: "Private workspace",
+    publicPresence: "Public presence",
+    guidesAndSystem: "Guides & system",
+    qaBank: "Q&A Bank",
+    exportCv: "Export CV",
+    shareShowcase: "Share link",
+    closeNav: "Close navigation",
+  },
+  pt: {
+    privateWorkspace: "Espaço privado",
+    publicPresence: "Presença pública",
+    guidesAndSystem: "Guias e sistema",
+    qaBank: "Banco Q&A",
+    exportCv: "Exportar CV",
+    shareShowcase: "Compartilhar link",
+    closeNav: "Fechar menu",
+  },
+  fr: {
+    privateWorkspace: "Espace privé",
+    publicPresence: "Présence publique",
+    guidesAndSystem: "Guides et système",
+    qaBank: "Banque Q&A",
+    exportCv: "Exporter le CV",
+    shareShowcase: "Partager le lien",
+    closeNav: "Fermer le menu",
+  },
+  de: {
+    privateWorkspace: "Privater Bereich",
+    publicPresence: "Öffentliche Präsenz",
+    guidesAndSystem: "Hilfe & System",
+    qaBank: "Q&A-Datenbank",
+    exportCv: "CV exportieren",
+    shareShowcase: "Link teilen",
+    closeNav: "Menü schließen",
+  },
+  ja: {
+    privateWorkspace: "プライベート空間",
+    publicPresence: "公開プロフィール",
+    guidesAndSystem: "ガイドとシステム",
+    qaBank: "Q&Aバンク",
+    exportCv: "履歴書を出力",
+    shareShowcase: "リンクを共有",
+    closeNav: "メニューを閉じる",
+  },
+};
+
+export interface WorkspaceSidebarProps {
+  activeView: ActiveView;
+  onNavigateView: (view: ActiveView) => void;
+  activeQuartersTab: QuartersTab;
+  onSelectQuartersTab: (tab: QuartersTab) => void;
+  user: UserProfile;
+  offersCount: number;
+  qaEntriesCount: number;
+  publicLogsCount: number;
+  onOpenCvUpload: () => void;
+  onOpenCvExport: () => void;
+  onOpenShareModal: () => void;
+  onOpenSettings: () => void;
+  onOpenAvatarModal: () => void;
+  onLogout: () => void;
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
+  activeView,
+  onNavigateView,
+  activeQuartersTab,
+  onSelectQuartersTab,
+  user,
+  offersCount,
+  qaEntriesCount,
+  publicLogsCount,
+  onOpenCvUpload,
+  onOpenCvExport,
+  onOpenShareModal,
+  onOpenSettings,
+  onOpenAvatarModal,
+  onLogout,
+  isMobileOpen,
+  onCloseMobile,
+}) => {
+  const { t, language } = useI18n();
+  const labels = SIDEBAR_LABELS[language] || SIDEBAR_LABELS.es;
+
+  const navigateAndClose = (fn: () => void) => {
+    fn();
+    onCloseMobile();
+  };
+
+  const navItemClass = (isActive: boolean) =>
+    `w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[6px] text-[13px] font-semibold transition-colors whitespace-nowrap text-left ${
+      isActive
+        ? "bg-accent-subtle text-accent"
+        : "text-text-secondary hover:text-text-primary hover:bg-canvas/70"
+    }`;
+
+  const renderSidebarContent = (showCloseButton: boolean) => (
+    <div className="h-full flex flex-col bg-panel border-r border-border">
+      {/* Brand Header */}
+      <div className="h-14 px-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() =>
+            navigateAndClose(() => {
+              onNavigateView("quarters");
+              onSelectQuartersTab("timeline");
+            })
+          }
+          className="flex items-center gap-2.5 text-left group min-w-0"
+        >
+          <div className="w-8 h-8 rounded-[6px] bg-accent-subtle border border-border flex items-center justify-center text-accent group-hover:border-border-strong transition-colors shrink-0">
+            <Compass className="w-4 h-4" />
+          </div>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-heading font-semibold tracking-[-0.02em] text-[16px] text-text-primary group-hover:text-accent transition-colors truncate">
+              Goal Recall
+            </span>
+            <span className="font-mono text-[12px] font-medium text-text-secondary shrink-0">
+              PRO
+            </span>
+          </div>
+        </button>
+
+        {showCloseButton && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label={labels.closeNav}
+            className="p-1.5 rounded-[6px] text-text-secondary hover:text-text-primary hover:bg-accent-subtle transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Navigation Sections */}
+      <nav
+        aria-label="Workspace navigation"
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+      >
+        {/* Group 1: Private Workspace */}
+        <div className="space-y-1">
+          <p className="px-3 pb-1 font-mono font-medium text-[12px] uppercase tracking-[0.08em] text-text-secondary">
+            {labels.privateWorkspace}
+          </p>
+
+          <button
+            type="button"
+            onClick={() =>
+              navigateAndClose(() => {
+                onNavigateView("quarters");
+                onSelectQuartersTab("timeline");
+              })
+            }
+            className={navItemClass(
+              activeView === "quarters" && activeQuartersTab === "timeline"
+            )}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "quarters" && activeQuartersTab === "timeline"
+                    ? "text-accent"
+                    : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{t.nav.logbook}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("offers"))}
+            className={navItemClass(activeView === "offers")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Briefcase
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "offers" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{t.nav.offers}</span>
+            </span>
+            <span
+              className={`font-mono text-[12px] tabular-nums shrink-0 ${
+                activeView === "offers" ? "text-accent" : "text-text-secondary"
+              }`}
+            >
+              {offersCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("qa_bank"))}
+            className={navItemClass(activeView === "qa_bank")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <MessageSquareText
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "qa_bank" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{labels.qaBank}</span>
+            </span>
+            <span
+              className={`font-mono text-[12px] tabular-nums shrink-0 ${
+                activeView === "qa_bank" ? "text-accent" : "text-text-secondary"
+              }`}
+            >
+              {qaEntriesCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenCvUpload)}
+            className={navItemClass(false)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <FileUp className="w-4 h-4 shrink-0 text-text-secondary" />
+              <span className="truncate">{t.nav.importCv}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenCvExport)}
+            className={navItemClass(false)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Download className="w-4 h-4 shrink-0 text-text-secondary" />
+              <span className="truncate">{labels.exportCv}</span>
+            </span>
+          </button>
+        </div>
+
+        {/* Group 2: Public Presence */}
+        <div className="space-y-1 pt-2 border-t border-border">
+          <p className="px-3 pb-1 font-mono font-medium text-[12px] uppercase tracking-[0.08em] text-text-secondary">
+            {labels.publicPresence}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("public"))}
+            className={navItemClass(activeView === "public")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Eye
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "public" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{t.nav.publicShowcase}</span>
+            </span>
+            <span
+              className={`font-mono text-[12px] tabular-nums shrink-0 ${
+                activeView === "public" ? "text-accent" : "text-text-secondary"
+              }`}
+            >
+              {publicLogsCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenShareModal)}
+            className={navItemClass(false)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Share2 className="w-4 h-4 shrink-0 text-text-secondary" />
+              <span className="truncate">{labels.shareShowcase}</span>
+            </span>
+          </button>
+        </div>
+
+        {/* Group 3: Guides & System */}
+        <div className="space-y-1 pt-2 border-t border-border">
+          <p className="px-3 pb-1 font-mono font-medium text-[12px] uppercase tracking-[0.08em] text-text-secondary">
+            {labels.guidesAndSystem}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("docs"))}
+            className={navItemClass(activeView === "docs")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <BookOpen
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "docs" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{t.nav.docs}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("features"))}
+            className={navItemClass(activeView === "features")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Layers
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "features" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{t.nav.featuresGuide}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("landing"))}
+            className={navItemClass(false)}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <Home className="w-4 h-4 shrink-0 text-text-secondary" />
+              <span className="truncate">{t.nav.viewPublicLanding}</span>
+            </span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Bottom Account & Utilities */}
+      <div className="border-t border-border p-3 space-y-2.5 shrink-0 bg-panel">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <LanguageSelector />
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenSettings)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-[12px] font-medium text-text-secondary hover:text-text-primary hover:bg-canvas/70 transition-colors whitespace-nowrap shrink-0"
+            title={t.nav.settingsDesc}
+          >
+            <SettingsIcon className="w-3.5 h-3.5" />
+            <span>{t.nav.settings}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 p-2 rounded-[9px] bg-canvas border border-border">
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenAvatarModal)}
+            className="relative group shrink-0"
+            title={t.nav.changeAvatar}
+            aria-label={t.nav.changeAvatar}
+          >
+            <img
+              src={user.avatar}
+              alt={user.name}
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-[6px] object-cover border border-border group-hover:border-border-strong transition-colors"
+            />
+            <span className="sr-only">{t.nav.changeAvatar}</span>
+            <span className="hidden group-hover:flex absolute inset-0 rounded-[6px] bg-[#2B1810]/55 items-center justify-center text-accent-text">
+              <Camera className="w-3.5 h-3.5" />
+            </span>
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-text-primary truncate leading-tight">
+              {user.name}
+            </p>
+            <p className="font-mono text-[12px] text-text-secondary truncate leading-tight mt-0.5">
+              {user.email || user.title || t.nav.guest}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onLogout)}
+            className="p-1.5 rounded-[6px] text-text-secondary hover:text-text-primary hover:bg-accent-subtle transition-colors shrink-0"
+            title={t.nav.signOut}
+            aria-label={t.nav.signOut}
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Sticky Sidebar */}
+      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen z-30">
+        {renderSidebarContent(false)}
+      </aside>
+
+      {/* Mobile / Tablet Slide-over Drawer */}
+      {isMobileOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
+          <div
+            className="fixed inset-0 bg-[#2B1810]/60 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative z-10 w-[272px] max-w-[85vw] h-full shadow-lg">
+            {renderSidebarContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+};

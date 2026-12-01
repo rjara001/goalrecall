@@ -22,12 +22,12 @@ export const UnauthenticatedAuthView: React.FC<UnauthenticatedAuthViewProps> = (
 }) => {
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
-          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+      <div className="p-4 rounded-[9px] bg-panel border border-border space-y-2 shadow-sm">
+        <div className="flex items-center gap-2 font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary">
+          <ShieldCheck className="w-4 h-4 text-accent shrink-0" />
           <span>Acceso Seguro con Google</span>
         </div>
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-[14px] text-text-secondary leading-[1.5]">
           GoalRecall sincroniza tu bitácora, CV, experiencias y vitrina de forma privada en tu cuenta. Para consultar o guardar tus cambios se requiere una cuenta de Google verificada.
         </p>
       </div>
@@ -35,9 +35,9 @@ export const UnauthenticatedAuthView: React.FC<UnauthenticatedAuthViewProps> = (
       {googleError && (
         <div
           role="alert"
-          className="p-3 rounded-xl bg-red-950/70 border border-red-800 text-red-200 flex items-start gap-2.5 text-xs"
+          className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary flex items-start gap-2.5 text-[13px]"
         >
-          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           <span>{googleError}</span>
         </div>
       )}
@@ -46,11 +46,11 @@ export const UnauthenticatedAuthView: React.FC<UnauthenticatedAuthViewProps> = (
         type="button"
         disabled={isGoogleLoading}
         onClick={onGoogleLogin}
-        className="w-full py-3 px-4 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-bold text-xs rounded-xl flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 border border-slate-200 cursor-pointer disabled:cursor-not-allowed"
+        className="w-full py-3 px-4 bg-elevated hover:bg-accent-subtle disabled:opacity-60 text-text-primary font-semibold text-[13px] rounded-[6px] flex items-center justify-center gap-2.5 transition-colors shadow-sm border border-border-strong cursor-pointer disabled:cursor-not-allowed"
       >
         {isGoogleLoading ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
+            <Loader2 className="w-4 h-4 animate-spin text-text-secondary" />
             <span>{tAuth.signingIn}</span>
           </>
         ) : (

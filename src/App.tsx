@@ -1,6 +1,8 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { Check, Info, AlertTriangle, Lock, Loader2, Compass } from "lucide-react";
 import { Navbar } from "./components/Navbar";
+import { WorkspaceSidebar } from "./components/WorkspaceSidebar";
+import { WorkspaceTopBar } from "./components/WorkspaceTopBar";
 import { LandingPage } from "./components/LandingPage";
 import { TimelineView } from "./components/TimelineView";
 import { InboxView } from "./components/InboxView";
@@ -10,6 +12,7 @@ import { FeaturesView } from "./components/FeaturesView";
 import { OffersView } from "./components/OffersView";
 import { AppModals } from "./components/AppModals";
 import { AppFooter } from "./components/AppFooter";
+import { MyfeedinWidget } from "./components/MyfeedinWidget";
 import { useI18n } from "./i18n";
 import { APP_VERSION as FALLBACK_APP_VERSION } from "./constants/version";
 import { useToast } from "./hooks/useToast";
@@ -54,30 +57,96 @@ export default function App() {
     }
   };
 
+  const hasOpenModal =
+    modals.isQuickLogOpen ||
+    modals.isCvUploadOpen ||
+    modals.isPasteBulletsOpen ||
+    modals.isExperienceModalOpen ||
+    modals.isProductModalOpen ||
+    modals.isCertificationModalOpen ||
+    modals.isCareerGoalModalOpen ||
+    modals.isAuthOpen ||
+    modals.isSettingsOpen ||
+    modals.isAvatarModalOpen ||
+    modals.isShareModalOpen ||
+    modals.isCvExportOpen ||
+    Boolean(modals.historyTarget) ||
+    Boolean(modals.diffModalState);
+
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const useWorkspaceShell = Boolean(
+    workspace.user && routing.activeView !== "landing" && !routing.sharedDeck
+  );
+
+  const navigateWithShell = useCallback(
+    (view: ActiveView) => {
+      routing.setUsernameLookupError(null);
+      routing.handleNavigateView(view);
+      setIsMobileSidebarOpen(false);
+    },
+    [routing]
+  );
+
+  const openQuickLogFromChrome = useCallback(() => {
+    modals.setEditingLog(null);
+    modals.setIsQuickLogOpen(true);
+  }, [modals]);
+
   return (
-    <div className="min-h-screen bg-[#080C14] text-slate-100 flex flex-col selection:bg-cyan-500/20 selection:text-cyan-300">
-      <Navbar
-        activeView={routing.activeView}
-        setActiveView={(v) => {
-          routing.setUsernameLookupError(null);
-          routing.handleNavigateView(v);
-        }}
-        activeQuartersTab={routing.activeQuartersTab}
-        setActiveQuartersTab={routing.setActiveQuartersTab}
-        onOpenQuickLog={() => {
-          modals.setEditingLog(null);
-          modals.setIsQuickLogOpen(true);
-        }}
-        onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
-        onOpenAuth={() => modals.setIsAuthOpen(true)}
-        onOpenSettings={() => modals.setIsSettingsOpen(true)}
-        onOpenShareModal={() => modals.setIsShareModalOpen(true)}
-        onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
-        onLogout={workspace.handleLogout}
-        user={workspace.user}
-        unreadInboxCount={workspace.unreadInboxCount}
-        publicLogsCount={workspace.publicLogsCount}
-      />
+    <div
+      className={`min-h-screen bg-canvas text-text-primary selection:bg-accent-subtle selection:text-accent ${
+        useWorkspaceShell ? "flex" : "flex flex-col"
+      }`}
+    >
+      {useWorkspaceShell && workspace.user ? (
+        <WorkspaceSidebar
+          activeView={routing.activeView}
+          onNavigateView={navigateWithShell}
+          activeQuartersTab={routing.activeQuartersTab}
+          onSelectQuartersTab={routing.setActiveQuartersTab}
+          user={workspace.user}
+          offersCount={workspace.jobOffers.length}
+          qaEntriesCount={workspace.qaBank.length}
+          publicLogsCount={workspace.publicLogsCount}
+          onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+          onOpenCvExport={() => modals.openCvExport()}
+          onOpenShareModal={() => modals.setIsShareModalOpen(true)}
+          onOpenSettings={() => modals.setIsSettingsOpen(true)}
+          onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
+          onLogout={workspace.handleLogout}
+          isMobileOpen={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
+      ) : (
+        <Navbar
+          activeView={routing.activeView}
+          setActiveView={navigateWithShell}
+          activeQuartersTab={routing.activeQuartersTab}
+          setActiveQuartersTab={routing.setActiveQuartersTab}
+          onOpenQuickLog={openQuickLogFromChrome}
+          onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+          onOpenCvExport={() => modals.openCvExport()}
+          onOpenAuth={() => modals.setIsAuthOpen(true)}
+          onOpenSettings={() => modals.setIsSettingsOpen(true)}
+          onOpenShareModal={() => modals.setIsShareModalOpen(true)}
+          onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
+          onLogout={workspace.handleLogout}
+          user={workspace.user}
+          unreadInboxCount={workspace.unreadInboxCount}
+          publicLogsCount={workspace.publicLogsCount}
+        />
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        {useWorkspaceShell && (
+          <WorkspaceTopBar
+            activeView={routing.activeView}
+            onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+            onOpenQuickLog={openQuickLogFromChrome}
+            onOpenShareModal={() => modals.setIsShareModalOpen(true)}
+          />
+        )}
 
       <main
         className={`flex-1 w-full mx-auto ${
@@ -105,33 +174,33 @@ export default function App() {
         {routing.activeView === "quarters" &&
           (!workspace.isAuthReady || workspace.isHydrating ? (
             <div className="py-24 text-center max-w-md mx-auto space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mx-auto">
+              <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
                 <Loader2 className="w-6 h-6 animate-spin" />
               </div>
-              <h3 className="text-base font-bold text-white">Sincronizando tu Bóveda Privada...</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary">Sincronizando tu Bóveda Privada...</h3>
+              <p className="text-[13px] text-text-secondary">
                 Verificando tu sesión y cargando tus registros...
               </p>
             </div>
           ) : !workspace.user ? (
             <div className="py-20 text-center max-w-md mx-auto space-y-6">
-              <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mx-auto">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
                 <Lock className="w-7 h-7" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold text-white">{t.app.privateSpaceProtected}</h3>
-                <p className="text-slate-400 text-sm">{t.app.privateSpaceDesc}</p>
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">{t.app.privateSpaceProtected}</h3>
+                <p className="text-text-secondary text-[14px]">{t.app.privateSpaceDesc}</p>
               </div>
               <div className="flex justify-center gap-3">
                 <button
                   onClick={() => modals.setIsAuthOpen(true)}
-                  className="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-sm"
+                  className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
                 >
                   {t.app.signInToAccess}
                 </button>
                 <button
                   onClick={() => routing.handleNavigateView("landing")}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all"
+                  className="px-4 py-2.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
                 >
                   {t.app.backToHome}
                 </button>
@@ -162,6 +231,7 @@ export default function App() {
                   onOpenQuickLog={() => modals.openQuickLog()}
                   onOpenPasteBullets={() => modals.setIsPasteBulletsOpen(true)}
                   onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+                  onOpenCvExport={() => modals.openCvExport()}
                   onAddExperience={modals.openAddExperience}
                   onEditExperience={modals.openEditExperience}
                   onOpenExperienceHistory={(exp) =>
@@ -230,6 +300,9 @@ export default function App() {
                   onBackToLanding={() => routing.handleNavigateView("landing")}
                   onOpenAuth={() => modals.setIsAuthOpen(true)}
                   onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+                  onOpenCvExport={() => modals.openCvExport()}
+                  onGoToOffers={() => routing.handleNavigateView("offers")}
+                  onGoToQaBank={() => routing.handleNavigateView("qa_bank")}
                   user={workspace.user}
                 />
               )}
@@ -239,12 +312,20 @@ export default function App() {
                   offers={workspace.jobOffers}
                   logs={workspace.logs}
                   experiences={workspace.experiences}
+                  certifications={workspace.certifications}
+                  storedCv={workspace.storedCv}
                   user={workspace.user}
                   onSaveOffer={workspace.handleSaveJobOffer}
                   onAddOffer={workspace.handleAddJobOffer}
                   onDeleteOffer={workspace.handleDeleteJobOffer}
                   onOpenQuickLog={() => modals.openQuickLog()}
                   onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+                  onOpenCvExport={(offer) => modals.openCvExport(offer)}
+                  qaEntries={workspace.qaBank}
+                  onCreateQaEntry={workspace.handleCreateQaEntry}
+                  onUpdateQaEntry={workspace.handleUpdateQaEntry}
+                  onDeleteQaEntry={workspace.handleDeleteQaEntry}
+                  onIncrementQaUsage={workspace.handleIncrementQaUsage}
                 />
               )}
             </div>
@@ -253,22 +334,22 @@ export default function App() {
         {routing.activeView === "public" &&
           (routing.isLoadingPublicUser ? (
             <div className="py-24 text-center max-w-md mx-auto space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mx-auto animate-pulse">
-                <span className="text-xl font-bold font-mono">/u/</span>
+              <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto animate-pulse">
+                <span className="text-[16px] font-medium font-mono">/u/</span>
               </div>
-              <h3 className="text-base font-bold text-white">Cargando vitrina pública...</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary">Cargando vitrina pública...</h3>
+              <p className="text-[13px] text-text-secondary">
                 Verificando logros y credenciales técnicas del usuario.
               </p>
             </div>
           ) : routing.usernameLookupError ? (
             <div className="py-20 text-center max-w-md mx-auto space-y-6">
-              <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
                 <AlertTriangle className="w-7 h-7" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-bold text-white">Vitrina No Encontrada</h3>
-                <p className="text-slate-400 text-xs leading-relaxed">
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">Vitrina No Encontrada</h3>
+                <p className="text-text-secondary text-[14px] leading-relaxed">
                   {routing.usernameLookupError} Es posible que el enlace no esté escrito correctamente
                   o que el usuario aún no haya publicado contenido.
                 </p>
@@ -279,7 +360,7 @@ export default function App() {
                     routing.setUsernameLookupError(null);
                     routing.handleNavigateView("landing");
                   }}
-                  className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-sm"
+                  className="px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
                 >
                   Ir al Inicio
                 </button>
@@ -289,14 +370,14 @@ export default function App() {
                       routing.setUsernameLookupError(null);
                       routing.handleNavigateView("quarters");
                     }}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all"
+                    className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
                   >
                     Ir a Mi Bitácora
                   </button>
                 ) : (
                   <button
                     onClick={() => modals.setIsAuthOpen(true)}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all"
+                    className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
                   >
                     Iniciar Sesión
                   </button>
@@ -305,26 +386,26 @@ export default function App() {
             </div>
           ) : !routing.sharedDeck && !workspace.user ? (
             <div className="py-20 text-center max-w-md mx-auto space-y-6">
-              <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mx-auto">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
                 <Compass className="w-7 h-7" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-bold text-white">Tu Vitrina Pública te espera</h3>
-                <p className="text-slate-400 text-xs leading-relaxed">
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">Tu Vitrina Pública te espera</h3>
+                <p className="text-text-secondary text-[14px] leading-relaxed">
                   Inicia sesión con Google para previsualizar y publicar tu vitrina pública, o abre un enlace{" "}
-                  <span className="font-mono text-cyan-300">/u/handle</span> de un perfil publicado.
+                  <span className="font-mono text-[12px] text-accent">/u/handle</span> de un perfil publicado.
                 </p>
               </div>
               <div className="flex justify-center gap-3">
                 <button
                   onClick={() => modals.setIsAuthOpen(true)}
-                  className="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded-xl transition-all shadow-sm"
+                  className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
                 >
                   {t.app.signInToAccess}
                 </button>
                 <button
                   onClick={() => routing.handleNavigateView("landing")}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all"
+                  className="px-4 py-2.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
                 >
                   {t.app.backToHome}
                 </button>
@@ -369,7 +450,9 @@ export default function App() {
               modals.setIsQuickLogOpen(true);
             }}
             onOpenAuth={() => modals.setIsAuthOpen(true)}
+            onGoToDocs={() => routing.handleNavigateView("docs")}
             user={workspace.user}
+            embeddedInWorkspace={useWorkspaceShell}
           />
         )}
 
@@ -381,22 +464,73 @@ export default function App() {
             onBackToLanding={() => routing.handleNavigateView("landing")}
             onOpenAuth={() => modals.setIsAuthOpen(true)}
             onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+            onOpenCvExport={() => modals.openCvExport()}
+            onGoToOffers={() => routing.handleNavigateView("offers")}
+            onGoToQaBank={() => routing.handleNavigateView("qa_bank")}
             user={workspace.user}
           />
         )}
 
-        {routing.activeView === "offers" && (
-          <OffersView
-            offers={workspace.jobOffers}
-            logs={workspace.logs}
-            experiences={workspace.experiences}
-            user={workspace.user}
-            onSaveOffer={workspace.handleSaveJobOffer}
-            onAddOffer={workspace.handleAddJobOffer}
-            onDeleteOffer={workspace.handleDeleteJobOffer}
-            onOpenQuickLog={() => modals.openQuickLog()}
-            onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
-          />
+        {(routing.activeView === "offers" || routing.activeView === "qa_bank") && (
+          !workspace.isAuthReady || workspace.isHydrating ? (
+            <div className="py-24 text-center max-w-md mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary">Sincronizando tu Bóveda Privada...</h3>
+              <p className="text-[13px] text-text-secondary">
+                Verificando tu sesión y cargando tus registros...
+              </p>
+            </div>
+          ) : !workspace.user ? (
+            <div className="py-20 text-center max-w-md mx-auto space-y-6">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">{t.app.privateSpaceProtected}</h3>
+                <p className="text-text-secondary text-[14px]">{t.app.privateSpaceDesc}</p>
+              </div>
+              <div className="flex justify-center gap-3">
+                <button
+                  onClick={() => modals.setIsAuthOpen(true)}
+                  className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
+                >
+                  {t.app.signInToAccess}
+                </button>
+                <button
+                  onClick={() => routing.handleNavigateView("landing")}
+                  className="px-4 py-2.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
+                >
+                  {t.app.backToHome}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <OffersView
+              offers={workspace.jobOffers}
+              logs={workspace.logs}
+              experiences={workspace.experiences}
+              certifications={workspace.certifications}
+              storedCv={workspace.storedCv}
+              user={workspace.user}
+              onSaveOffer={workspace.handleSaveJobOffer}
+              onAddOffer={workspace.handleAddJobOffer}
+              onDeleteOffer={workspace.handleDeleteJobOffer}
+              onOpenQuickLog={() => modals.openQuickLog()}
+              onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
+              onOpenCvExport={(offer) => modals.openCvExport(offer)}
+              qaEntries={workspace.qaBank}
+              onCreateQaEntry={workspace.handleCreateQaEntry}
+              onUpdateQaEntry={workspace.handleUpdateQaEntry}
+              onDeleteQaEntry={workspace.handleDeleteQaEntry}
+              onIncrementQaUsage={workspace.handleIncrementQaUsage}
+              workspaceSection={routing.activeView === "qa_bank" ? "qa_bank" : "offers"}
+              onChangeWorkspaceSection={(section) =>
+                routing.handleNavigateView(section === "qa_bank" ? "qa_bank" : "offers")
+              }
+            />
+          )
         )}
       </main>
 
@@ -533,22 +667,27 @@ export default function App() {
         onSaveCareerGoal={(goalData) =>
           workspace.handleSaveCareerGoal(goalData, Boolean(modals.editingCareerGoal))
         }
+        storedCv={workspace.storedCv}
+        isCvExportOpen={modals.isCvExportOpen}
+        cvExportOffer={modals.cvExportOffer}
+        onCloseCvExport={modals.closeCvExport}
+        onExportToast={showToast}
       />
 
       {toast && (
         <div
-          className={`fixed bottom-6 right-6 z-[80] isolate flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl animate-in slide-in-from-bottom-4 duration-200 ${
+          className={`fixed bottom-20 right-6 z-[80] isolate flex items-center gap-2.5 px-4 py-3 rounded-[9px] border shadow-lg animate-in slide-in-from-bottom-4 duration-200 ${
             toast.type === "error"
-              ? "bg-red-950/95 border-red-700/80"
-              : "bg-slate-900 border-slate-700"
+              ? "bg-accent-subtle border-border-strong text-text-primary"
+              : "bg-elevated border-border text-text-primary"
           }`}
           role={toast.type === "error" ? "alert" : "status"}
         >
-          {toast.type === "success" && <Check className="w-4 h-4 text-emerald-400" />}
-          {toast.type === "info" && <Info className="w-4 h-4 text-cyan-400" />}
-          {toast.type === "warning" && <AlertTriangle className="w-4 h-4 text-amber-400" />}
-          {toast.type === "error" && <AlertTriangle className="w-4 h-4 text-red-400" />}
-          <span className="text-xs font-medium text-slate-100">{toast.message}</span>
+          {toast.type === "success" && <Check className="w-4 h-4 text-accent" />}
+          {toast.type === "info" && <Info className="w-4 h-4 text-accent" />}
+          {toast.type === "warning" && <AlertTriangle className="w-4 h-4 text-accent" />}
+          {toast.type === "error" && <AlertTriangle className="w-4 h-4 text-accent" />}
+          <span className="text-[13px] font-medium">{toast.message}</span>
         </div>
       )}
 
@@ -560,6 +699,9 @@ export default function App() {
         onOpenSettings={() => modals.setIsSettingsOpen(true)}
         onSelectQuartersTab={routing.setActiveQuartersTab}
       />
+      </div>
+
+      <MyfeedinWidget user={workspace.user} isHidden={hasOpenModal} />
     </div>
   );
 }

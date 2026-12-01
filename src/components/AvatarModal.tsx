@@ -287,22 +287,22 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-xl bg-[#0D121F] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
+      <div
+        className="w-full max-w-xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 border-b border-border bg-panel flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <div className="w-9 h-9 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               <Camera className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary flex items-center gap-2">
                 {t.modals.avatarModalTitle}
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-text-secondary">
                 {t.modals.avatarModalSubtitle}
               </p>
             </div>
@@ -312,49 +312,48 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
-          
+        <div className="p-6 space-y-6 overflow-y-auto flex-1 text-[13px]">
           {/* Live Preview Bar */}
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/90 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="p-4 rounded-[9px] bg-panel border border-border shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="relative group">
                 <img
                   src={selectedAvatar}
                   alt={userName}
-                  className="w-20 h-20 rounded-2xl object-cover border-2 border-cyan-500/60 shadow-lg shadow-cyan-950/40 bg-slate-950"
+                  className="w-20 h-20 rounded-[12px] object-cover border-2 border-accent shadow-sm bg-elevated"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = PRESET_AVATARS[0].url;
                   }}
                 />
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-cyan-500 border-2 border-slate-900 flex items-center justify-center text-slate-950 shadow">
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-accent border-2 border-elevated flex items-center justify-center text-accent-text shadow-sm">
                   <Check className="w-3.5 h-3.5 stroke-[3]" />
                 </div>
               </div>
 
               <div>
-                <h4 className="text-sm font-bold text-white">{avt.currentPreview}</h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <h4 className="font-heading text-[16px] font-semibold text-text-primary">{avt.currentPreview}</h4>
+                <p className="text-[12px] text-text-secondary mt-0.5">
                   {avt.cropDesc}
                 </p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[10px] text-slate-400 font-mono">Navbar:</span>
+                  <span className="text-[12px] text-text-secondary font-mono">Navbar:</span>
                   <img
                     src={selectedAvatar}
                     alt=""
-                    className="w-6 h-6 rounded-md object-cover border border-slate-700"
+                    className="w-6 h-6 rounded-[4px] object-cover border border-border"
                   />
-                  <span className="text-[10px] text-slate-400 font-mono ml-2">Cards:</span>
+                  <span className="text-[12px] text-text-secondary font-mono ml-2">Cards:</span>
                   <img
                     src={selectedAvatar}
                     alt=""
-                    className="w-8 h-8 rounded-lg object-cover border border-slate-700"
+                    className="w-8 h-8 rounded-[6px] object-cover border border-border"
                   />
                 </div>
               </div>
@@ -363,23 +362,23 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
             <button
               type="button"
               onClick={handleResetDefault}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 border border-slate-700/60 text-[11px] font-medium transition-colors shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle text-text-primary border border-border-strong text-[12px] font-semibold transition-colors shrink-0 cursor-pointer"
               title="Reset avatar"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-text-secondary" />
               <span>{avt.resetBtn}</span>
             </button>
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-800 pb-2">
+          <div className="flex items-center gap-2 border-b border-border pb-2">
             <button
               type="button"
               onClick={() => setActiveTab("upload")}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
                 activeTab === "upload"
-                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                  ? "bg-accent-subtle text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary hover:bg-accent-subtle/50"
               }`}
             >
               <UploadCloud className="w-3.5 h-3.5" />
@@ -389,10 +388,10 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("presets")}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
                 activeTab === "presets"
-                  ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                  ? "bg-accent-subtle text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary hover:bg-accent-subtle/50"
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -402,10 +401,10 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("url")}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-[6px] text-[13px] font-semibold transition-colors cursor-pointer ${
                 activeTab === "url"
-                  ? "bg-blue-500/20 text-blue-300 border border-blue-500/40"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                  ? "bg-accent-subtle text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary hover:bg-accent-subtle/50"
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
@@ -415,8 +414,8 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
 
           {/* Error Message */}
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-950/70 border border-red-800/80 text-red-300 flex items-center gap-2 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+            <div className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-accent" />
               <span>{errorMsg}</span>
             </div>
           )}
@@ -432,10 +431,10 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
+                className={`border-2 border-dashed rounded-[12px] p-8 text-center cursor-pointer transition-colors ${
                   isDragging
-                    ? "border-cyan-400 bg-cyan-500/10 scale-[1.01]"
-                    : "border-slate-700/80 hover:border-cyan-500/60 bg-slate-900/40 hover:bg-slate-900/70"
+                    ? "border-accent bg-accent-subtle"
+                    : "border-border-strong hover:border-accent bg-panel hover:bg-accent-subtle/40"
                 }`}
               >
                 <input
@@ -449,30 +448,30 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
                   className="hidden"
                 />
 
-                <div className="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center mx-auto mb-3 text-cyan-400">
+                <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border-strong flex items-center justify-center mx-auto mb-3 text-accent">
                   <UploadCloud className="w-7 h-7" />
                 </div>
 
-                <h4 className="text-sm font-bold text-white mb-1">
+                <h4 className="font-heading text-[16px] font-semibold text-text-primary mb-1">
                   {avt.dragTitle}
                 </h4>
-                <p className="text-slate-400 text-[11px] max-w-sm mx-auto mb-3">
+                <p className="text-text-secondary text-[13px] max-w-sm mx-auto mb-3">
                   {avt.dragDesc}
                 </p>
 
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[10px] text-slate-300">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-elevated border border-border font-mono text-[12px] text-text-secondary">
                   <span>Canvas 300x300</span>
                   <span>•</span>
                   <span>Fast</span>
                   <span>•</span>
-                  <span className="text-cyan-300 font-medium">10 MB</span>
+                  <span className="text-accent font-medium">10 MB</span>
                 </div>
               </div>
 
               {isProcessing && (
-                <div className="flex items-center justify-center gap-2 p-3 bg-cyan-950/40 border border-cyan-800/60 rounded-xl text-cyan-300">
-                  <div className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs font-medium">{avt.processing}</span>
+                <div className="flex items-center justify-center gap-2 p-3 bg-panel border border-border rounded-[9px] text-text-primary">
+                  <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                  <span className="text-[13px] font-medium">{avt.processing}</span>
                 </div>
               )}
             </div>
@@ -481,7 +480,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
           {/* TAB 2: Presets Gallery */}
           {activeTab === "presets" && (
             <div className="space-y-3">
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 {avt.presetsDesc}
               </p>
 
@@ -496,27 +495,27 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
                         setSelectedAvatar(preset.url);
                         setErrorMsg(null);
                       }}
-                      className={`relative p-2 rounded-xl border text-left transition-all group ${
+                      className={`relative p-2 rounded-[9px] border text-left transition-colors group cursor-pointer ${
                         isChosen
-                          ? "bg-purple-950/40 border-purple-500 ring-2 ring-purple-500/40"
-                          : "bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900"
+                          ? "bg-accent-subtle border-accent"
+                          : "bg-panel border-border hover:border-border-strong"
                       }`}
                     >
                       <img
                         src={preset.url}
                         alt={preset.label}
-                        className="w-full h-24 object-cover rounded-lg mb-2 group-hover:scale-[1.02] transition-transform"
+                        className="w-full h-24 object-cover rounded-[6px] mb-2"
                       />
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-white truncate block text-[11px]">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-semibold text-text-primary truncate block text-[12px]">
                           {preset.label}
                         </span>
-                        <span className="text-[9px] font-mono text-purple-300 bg-purple-950 px-1.5 py-0.2 rounded border border-purple-800/50">
+                        <span className="text-[11px] font-mono text-text-secondary bg-elevated px-1.5 py-0.5 rounded-[4px] border border-border">
                           {preset.category}
                         </span>
                       </div>
                       {isChosen && (
-                        <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-purple-500 text-white flex items-center justify-center shadow">
+                        <div className="absolute top-3 right-3 w-5 h-5 rounded-full bg-accent text-accent-text flex items-center justify-center shadow-sm">
                           <Check className="w-3.5 h-3.5 stroke-[3]" />
                         </div>
                       )}
@@ -531,7 +530,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
           {activeTab === "url" && (
             <form onSubmit={handleApplyUrl} className="space-y-4">
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-200">
+                <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary">
                   {avt.urlLabel}
                 </label>
                 <div className="flex gap-2">
@@ -540,25 +539,25 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
                     placeholder={t.modals.avatarUrlPlaceholder}
                     value={customUrl}
                     onChange={(e) => setCustomUrl(e.target.value)}
-                    className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-cyan-500"
+                    className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-text-primary placeholder:text-text-muted text-[13px] focus:outline-none focus:border-border-strong"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-colors shrink-0"
+                    className="px-4 py-2 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] transition-colors shrink-0 cursor-pointer"
                   >
                     {avt.loadBtn}
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  GitHub: <span className="font-mono text-cyan-400">https://github.com/octocat.png</span>
+                <p className="text-[12px] text-text-secondary">
+                  GitHub: <span className="font-mono text-accent">https://github.com/octocat.png</span>
                 </p>
               </div>
 
               {/* Quick Preset for Github */}
-              <div className="p-3 bg-slate-900/50 border border-slate-800 rounded-xl flex items-center justify-between">
+              <div className="p-3 bg-panel border border-border rounded-[9px] flex items-center justify-between">
                 <div>
-                  <span className="text-white font-semibold block">{avt.ghPreset}</span>
-                  <span className="text-slate-400 text-[11px]">GitHub CDN</span>
+                  <span className="text-text-primary font-semibold block">{avt.ghPreset}</span>
+                  <span className="font-mono text-text-secondary text-[12px]">GitHub CDN</span>
                 </div>
                 <button
                   type="button"
@@ -567,7 +566,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
                     setCustomUrl(ghUrl);
                     setSelectedAvatar(ghUrl);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-slate-700"
+                  className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle text-text-primary text-[12px] font-semibold border border-border-strong cursor-pointer"
                 >
                   {avt.ghPresetBtn}
                 </button>
@@ -577,12 +576,12 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-900/80 flex items-center justify-end gap-3 shrink-0">
+        <div className="px-6 py-4 border-t border-border bg-panel flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors disabled:opacity-40"
+            className="px-4 py-2 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold transition-colors disabled:opacity-40 cursor-pointer"
           >
             {t.common.cancel}
           </button>
@@ -591,7 +590,7 @@ export const AvatarModal: React.FC<AvatarModalProps> = ({
             type="button"
             onClick={() => void handleSave()}
             disabled={isProcessing || isSaving}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20 transition-all active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
           >
             {isSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

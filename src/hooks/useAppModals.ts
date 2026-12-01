@@ -4,6 +4,7 @@ import {
   EntityRevision,
   ExperienceRevisionSnapshot,
   InboxAchievementDraft,
+  JobOffer,
   LogEntry,
   LogRevisionSnapshot,
   Product,
@@ -90,6 +91,8 @@ export const useAppModals = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isCvExportOpen, setIsCvExportOpen] = useState(false);
+  const [cvExportOffer, setCvExportOffer] = useState<JobOffer | null>(null);
 
   const historyTargetRef = useRef(historyTarget);
   historyTargetRef.current = historyTarget;
@@ -148,6 +151,16 @@ export const useAppModals = () => {
     setIsExperienceModalOpen(false);
     setEditingExperience(null);
     setRestoredExperienceDraft(null);
+  }, []);
+
+  const openCvExport = useCallback((offer?: JobOffer) => {
+    setCvExportOffer(offer || null);
+    setIsCvExportOpen(true);
+  }, []);
+
+  const closeCvExport = useCallback(() => {
+    setIsCvExportOpen(false);
+    setCvExportOffer(null);
   }, []);
 
   const openLogHistory = useCallback((log: LogEntry) => {
@@ -283,6 +296,8 @@ export const useAppModals = () => {
     setIsCareerGoalModalOpen(false);
     setIsAvatarModalOpen(false);
     setIsShareModalOpen(false);
+    setIsCvExportOpen(false);
+    setCvExportOffer(null);
     setEditingLog(null);
     setRestoredLogDraft(null);
     setEditingExperience(null);
@@ -334,6 +349,8 @@ export const useAppModals = () => {
         setIsProductModalOpen(false);
         setIsCertificationModalOpen(false);
         setIsCareerGoalModalOpen(false);
+        setIsCvExportOpen(false);
+        setCvExportOffer(null);
         setEditingLog(null);
         setRestoredLogDraft(null);
         setRestoredExperienceDraft(null);
@@ -392,6 +409,10 @@ export const useAppModals = () => {
     setIsAvatarModalOpen,
     isShareModalOpen,
     setIsShareModalOpen,
+    isCvExportOpen,
+    cvExportOffer,
+    openCvExport,
+    closeCvExport,
     openQuickLog,
     openEditLog,
     closeQuickLog,

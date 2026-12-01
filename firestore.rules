@@ -391,35 +391,94 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function hasNonEmptyOfferField(data, fieldName, maxLen) {
+      return (fieldName in data)
+        && data[fieldName] is string
+        && data[fieldName].size() > 0
+        && data[fieldName].size() <= maxLen
+        && data[fieldName].trim().size() > 0;
+    }
+
+    function hasMinimumOfferContent(data) {
+      return hasNonEmptyOfferField(data, 'description', 25000)
+        || hasNonEmptyOfferField(data, 'rawInput', 25000)
+        || hasNonEmptyOfferField(data, 'url', 1000)
+        || hasNonEmptyOfferField(data, 'role', 200)
+        || hasNonEmptyOfferField(data, 'company', 200);
+    }
+
     function isValidJobOffer(data, userId, offerId) {
       return data.keys().hasAll([
-        'id', 'userId', 'company', 'role', 'description',
-        'modality', 'contractType', 'status', 'createdAt', 'updatedAt'
+        'id', 'userId', 'status', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'id', 'userId', 'company', 'role', 'description', 'url', 'location',
+        'id', 'userId', 'schemaVersion', 'sourceType', 'rawInput',
+        'company', 'role', 'description', 'summary', 'url', 'location',
         'modality', 'contractType', 'salaryExpectation', 'extraConditions',
-        'status', 'atsAnalysis', 'tailoredCv', 'interviewPrep',
+        'status', 'requirements', 'honestAlignment', 'tailoredSelection',
+        'atsAnalysis', 'tailoredCv', 'interviewPrep',
         'appliedDate', 'notes', 'createdAt', 'updatedAt'
       ])
       && data.id == offerId
       && isValidId(data.id)
       && data.userId == userId
-      && isValidString(data.company, 1, 200)
-      && isValidString(data.role, 1, 200)
-      && isValidString(data.description, 0, 20000)
-      && data.modality in ['100% Remoto', 'Híbrido', 'Presencial']
-      && data.contractType in ['B2B / Contractor', 'Dependencia Directa', 'Freelance', 'Indefinido']
-      && data.status in ['saved', 'applied', 'interviewing', 'offered', 'rejected', 'accepted']
+      && hasMinimumOfferContent(data)
+      && data.status in ['saved', 'applied', 'interviewing', 'advanced', 'offered', 'rejected', 'accepted', 'archived']
+      && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10))
+      && (!('sourceType' in data) || data.sourceType in ['pasted_text', 'url', 'mixed', 'manual'])
+      && (!('rawInput' in data) || isValidString(data.rawInput, 0, 25000))
+      && (!('company' in data) || isValidString(data.company, 0, 200))
+      && (!('role' in data) || isValidString(data.role, 0, 200))
+      && (!('description' in data) || isValidString(data.description, 0, 25000))
+      && (!('summary' in data) || isValidString(data.summary, 0, 2000))
       && (!('url' in data) || isValidString(data.url, 0, 1000))
       && (!('location' in data) || isValidString(data.location, 0, 200))
+      && (!('modality' in data) || data.modality in ['100% Remoto', 'Híbrido', 'Presencial'])
+      && (!('contractType' in data) || data.contractType in ['B2B / Contractor', 'Dependencia Directa', 'Freelance', 'Indefinido'])
       && (!('salaryExpectation' in data) || data.salaryExpectation is map)
       && (!('extraConditions' in data) || isValidString(data.extraConditions, 0, 3000))
+      && (!('requirements' in data) || (
+        data.requirements is list
+        && data.requirements.size() <= 60
+        && (data.requirements.size() == 0 || data.requirements[0] is map)
+      ))
+      && (!('honestAlignment' in data) || data.honestAlignment is map)
+      && (!('tailoredSelection' in data) || data.tailoredSelection is map)
       && (!('atsAnalysis' in data) || data.atsAnalysis is map)
       && (!('tailoredCv' in data) || data.tailoredCv is map)
       && (!('interviewPrep' in data) || data.interviewPrep is map)
       && (!('appliedDate' in data) || isValidString(data.appliedDate, 0, 40))
       && (!('notes' in data) || isValidString(data.notes, 0, 6000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidQaEntry(data, userId, qaId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'question', 'normalizedQuestion', 'answer',
+        'usageCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'question', 'normalizedQuestion', 'answer',
+        'tags', 'sourceOfferId', 'sourceOfferTitle', 'usageCount',
+        'lastUsedAt', 'createdAt', 'updatedAt'
+      ])
+      && data.id == qaId
+      && isValidId(data.id)
+      && data.userId == userId
+      && isValidString(data.question, 1, 1000)
+      && data.question.trim().size() > 0
+      && isValidString(data.normalizedQuestion, 1, 1000)
+      && data.normalizedQuestion.trim().size() > 0
+      && isValidString(data.answer, 1, 10000)
+      && data.answer.trim().size() > 0
+      && (!('tags' in data) || isBoundedStringList(data.tags, 15))
+      && (!('sourceOfferId' in data) || isValidString(data.sourceOfferId, 1, 128))
+      && (!('sourceOfferTitle' in data) || isValidString(data.sourceOfferTitle, 1, 240))
+      && data.usageCount is int
+      && data.usageCount >= 0
+      && data.usageCount <= 1000000
+      && (!('lastUsedAt' in data) || isValidString(data.lastUsedAt, 10, 40))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -795,12 +854,49 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'company', 'role', 'description', 'url', 'location', 'modality',
+            'schemaVersion', 'sourceType', 'rawInput', 'company', 'role',
+            'description', 'summary', 'url', 'location', 'modality',
             'contractType', 'salaryExpectation', 'extraConditions', 'status',
-            'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes', 'updatedAt'
+            'requirements', 'honestAlignment', 'tailoredSelection',
+            'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes',
+            'updatedAt'
           ]);
 
         allow delete: if isOwner(userId) && isValidId(offerId) && hasParentUser(userId);
+      }
+
+      // Subcollection: Global Q&A Bank (/users/{userId}/qaBank/{qaId})
+      match /qaBank/{qaId} {
+        allow get: if isOwner(userId) && isValidId(qaId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(qaId)
+          && isValidQaEntry(incoming(), userId, qaId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserOrBatch(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(qaId)
+          && isValidQaEntry(incoming(), userId, qaId)
+          && hasParentUser(userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().updatedAt == request.time
+            || (
+              incoming().updatedAt == existing().updatedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['usageCount', 'lastUsedAt'])
+            )
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'question', 'normalizedQuestion', 'answer', 'tags',
+            'sourceOfferId', 'sourceOfferTitle', 'usageCount', 'lastUsedAt', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(qaId) && hasParentUser(userId);
       }
 
       // Subcollection: Inbox (/users/{userId}/inbox/{messageId})

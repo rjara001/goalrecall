@@ -87,53 +87,49 @@ export const LandingHeroPlayground: React.FC<LandingHeroPlaygroundProps> = ({
 
   return (
     <section className="relative overflow-hidden pt-4 sm:pt-10 pb-6 text-center lg:text-left">
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[380px] bg-[radial-gradient(ellipse_at_center,rgba(6,182,212,0.16)_0%,rgba(59,130,246,0.08)_45%,transparent_72%)] pointer-events-none" />
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
         <div className="lg:col-span-6 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-mono text-cyan-400 shadow-sm">
-            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+          <div className="inline-flex items-center gap-2 px-[9px] py-[3px] rounded-full bg-panel border border-border text-[12px] font-mono text-text-secondary">
+            <span className="w-2 h-2 rounded-full bg-accent" />
             <span>{t.landing.badge}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.08]">
+          <h1 className="font-heading text-[28px] sm:text-[36px] lg:text-[42px] font-semibold text-text-primary tracking-[-0.02em] leading-[1.2]">
             {t.landing.heroTitlePrefix}{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">
-              {t.landing.heroTitleHighlight}
-            </span>{" "}
+            <span className="text-accent">{t.landing.heroTitleHighlight}</span>{" "}
             {t.landing.heroTitleSuffix}
           </h1>
 
-          <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+          <p className="text-[14px] sm:text-[16px] text-text-secondary leading-[1.5] max-w-xl mx-auto lg:mx-0">
             {t.landing.heroDescription}
           </p>
 
           <div className="flex flex-col sm:flex-row items-center gap-3.5 pt-2">
             <button
               onClick={onOpenQuickLog || onEnterQuarters}
-              className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-slate-950 font-extrabold text-sm rounded-xl shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2.5 transition-all transform hover:-translate-y-0.5 active:scale-95 group"
+              className="w-full sm:w-auto px-6 py-3 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] flex items-center justify-center gap-2.5 transition-colors group"
             >
-              <Sparkles className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+              <Sparkles className="w-4 h-4" />
               <span>{t.landing.ctaPrimary}</span>
-              <span className="text-[11px] font-mono bg-cyan-950/40 text-slate-950 px-1.5 py-0.5 rounded font-bold">
+              <span className="text-[12px] font-mono bg-accent-text/20 text-accent-text px-1.5 py-0.5 rounded-[4px] font-medium">
                 {t.landing.stat3Value}
               </span>
             </button>
 
             <button
               onClick={onOpenAuth}
-              className="w-full sm:w-auto px-5 py-3.5 bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 hover:text-white font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm"
+              className="w-full sm:w-auto px-5 py-3 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] rounded-[6px] transition-colors flex items-center justify-center gap-2"
             >
-              <UserCheck className="w-4 h-4 text-cyan-400" />
+              <UserCheck className="w-4 h-4 text-accent" />
               <span>{t.nav.signIn}</span>
             </button>
 
             <button
               onClick={onOpenDocs}
-              className="w-full sm:w-auto px-4 py-3.5 bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/60 hover:border-cyan-500/40 text-cyan-300 hover:text-white font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-4 py-3 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] rounded-[6px] transition-colors flex items-center justify-center gap-2"
               title="Documentación Oficial y Guía de Usuario (/docs)"
             >
-              <BookOpen className="w-4 h-4 text-cyan-400" />
+              <BookOpen className="w-4 h-4 text-accent" />
               <span>{t.landing.ctaDocs}</span>
             </button>
           </div>
@@ -141,71 +137,71 @@ export const LandingHeroPlayground: React.FC<LandingHeroPlaygroundProps> = ({
           <div className="pt-1">
             <button
               onClick={onOpenQuickLog || onEnterQuarters}
-              className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-cyan-800/40 hover:border-cyan-400/80 text-xs font-mono text-cyan-300 hover:text-white transition-all group"
+              className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[6px] bg-panel border border-border hover:border-border-strong text-[12px] font-mono text-text-secondary hover:text-text-primary transition-colors group"
               title="Presiona este botón o usa el atajo ⌘K / Ctrl+K en tu teclado"
             >
               <span className="relative flex h-2 w-2">
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-400" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
               </span>
               <span>Presiona</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-cyan-300 font-bold group-hover:border-cyan-500">
+              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-elevated border border-border text-[12px] text-accent font-medium">
                 ⌘K
               </kbd>
               <span>en esta página para probar captura rápida</span>
-              <ChevronRight className="w-3.5 h-3.5 text-cyan-400 group-hover:translate-x-0.5 transition-transform" />
+              <ChevronRight className="w-3.5 h-3.5 text-accent group-hover:translate-x-0.5 transition-transform" />
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 pt-2 text-xs text-slate-400 font-mono">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-5 pt-2 text-[12px] text-text-secondary font-mono">
             <div className="flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-4 h-4 text-accent" />
               <span>{cloudSyncTrustLabel}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Lock className="w-4 h-4 text-cyan-400" />
+              <Lock className="w-4 h-4 text-accent" />
               <span>Aislamiento Seguro por Cuenta</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-blue-400" />
+              <Database className="w-4 h-4 text-accent" />
               <span>Respaldo Automático 24/7 & Export JSON</span>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-6">
-          <div className="bg-[#0B101B] border border-cyan-900/50 rounded-2xl p-4 sm:p-5 shadow-2xl shadow-cyan-950/40 space-y-4 font-sans relative overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+          <div className="bg-panel border border-border rounded-[9px] p-4 sm:p-5 shadow-md space-y-4 font-sans relative overflow-hidden text-left">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                <span className="text-xs font-mono font-bold text-white tracking-wider">
+                <div className="w-2.5 h-2.5 rounded-full bg-accent" />
+                <span className="text-[12px] font-mono font-medium uppercase tracking-[0.08em] text-text-secondary">
                   {t.landing.tryLiveBadge}
                 </span>
               </div>
-              <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/80 border border-cyan-800/60 px-2 py-0.5 rounded font-bold uppercase">
+              <span className="text-[12px] font-mono text-text-primary bg-border px-[9px] py-[3px] rounded-full font-medium">
                 {t.landing.tryLiveBadge}
               </span>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-mono text-slate-400 flex items-center justify-between">
+              <label className="text-[12px] font-mono text-text-secondary flex items-center justify-between">
                 <span>{t.landing.tryLiveSubtitle}</span>
-                <span className="text-cyan-400 text-[10px]">{t.common.status}: Pro</span>
+                <span className="text-accent text-[12px]">{t.common.status}: Pro</span>
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {demoPresets.map((preset) => (
                   <button
                     key={preset.id}
                     onClick={() => handleSelectPreset(preset)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-all border ${
+                    className={`px-2.5 py-2 rounded-[6px] text-left transition-colors border ${
                       selectedPresetId === preset.id
-                        ? "bg-cyan-950/60 border-cyan-500/80 text-white shadow-sm"
-                        : "bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                        ? "bg-accent-subtle border-border-strong text-accent"
+                        : "bg-canvas border-border text-text-secondary hover:text-text-primary hover:bg-accent-subtle/50"
                     }`}
                   >
-                    <div className="text-[10px] font-mono text-cyan-400/90 font-semibold">
+                    <div className="text-[12px] font-mono font-medium">
                       {preset.category}
                     </div>
-                    <div className="truncate text-[11px]">{preset.label}</div>
+                    <div className="truncate text-[13px] font-semibold text-text-primary">{preset.label}</div>
                   </button>
                 ))}
               </div>
@@ -218,11 +214,11 @@ export const LandingHeroPlayground: React.FC<LandingHeroPlaygroundProps> = ({
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
                   placeholder={t.landing.rawDraftPlaceholder}
-                  className="w-full bg-[#070A12] border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono pr-28"
+                  className="w-full bg-elevated border border-border rounded-[6px] px-3.5 py-2.5 text-[13px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong font-mono pr-28"
                 />
                 <button
                   onClick={handleTriggerSynthesis}
-                  className="absolute right-1.5 top-1.5 bottom-1.5 px-3 bg-gradient-to-r from-cyan-500 to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1 shadow-sm active:scale-95"
+                  className="absolute right-1.5 top-1.5 bottom-1.5 px-3 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[4px] transition-colors flex items-center gap-1"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
@@ -235,30 +231,28 @@ export const LandingHeroPlayground: React.FC<LandingHeroPlaygroundProps> = ({
             </div>
 
             <div
-              className={`p-4 rounded-xl border transition-all duration-300 space-y-3 ${
-                isSynthesizing
-                  ? "bg-slate-900/80 border-cyan-500 animate-pulse"
-                  : "bg-cyan-950/20 border-cyan-800/50 shadow-inner"
+              className={`p-4 rounded-[9px] border border-border transition-colors space-y-3 bg-elevated ${
+                isSynthesizing ? "opacity-75" : ""
               }`}
             >
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono text-[11px] font-bold text-cyan-400 flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-mono text-[12px] font-medium text-accent flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-accent" />
                   {t.landing.formatGoogleXyz}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold">
+                  <span className="text-[12px] font-mono bg-border text-text-primary px-[9px] py-[3px] rounded-full font-medium">
                     Score: {activePreset.score}/100
                   </span>
                   <button
                     onClick={handleCopyBullet}
-                    className="flex items-center gap-1 text-[11px] font-mono text-cyan-400 hover:text-white px-2 py-0.5 bg-slate-900 border border-slate-700 rounded transition-colors"
+                    className="flex items-center gap-1 text-[12px] font-mono text-text-primary hover:bg-accent-subtle px-2 py-0.5 bg-transparent border border-border-strong rounded-[4px] transition-colors"
                     title={t.common.copy}
                   >
                     {copied ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-400">{t.common.copied}</span>
+                        <Check className="w-3 h-3 text-accent" />
+                        <span className="text-accent">{t.common.copied}</span>
                       </>
                     ) : (
                       <>
@@ -270,47 +264,47 @@ export const LandingHeroPlayground: React.FC<LandingHeroPlaygroundProps> = ({
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-100 font-sans leading-relaxed">
+              <p className="text-[14px] text-text-primary font-sans leading-[1.5]">
                 "{fullSynthesizedBullet}"
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[10px] font-mono">
-                <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                  <span className="text-cyan-400 font-bold block">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[12px] font-mono">
+                <div className="p-2 rounded-[6px] bg-canvas border border-border">
+                  <span className="text-accent font-medium block">
                     {t.landing.metricAccomplished}:
                   </span>
-                  <span className="text-slate-300 line-clamp-1">{activePreset.xyzAccomplished}</span>
+                  <span className="text-text-secondary line-clamp-1">{activePreset.xyzAccomplished}</span>
                 </div>
-                <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                  <span className="text-emerald-400 font-bold block">
+                <div className="p-2 rounded-[6px] bg-canvas border border-border">
+                  <span className="text-accent font-medium block">
                     {t.landing.metricMeasured}:
                   </span>
-                  <span className="text-slate-300 line-clamp-1">{activePreset.xyzMeasured}</span>
+                  <span className="text-text-secondary line-clamp-1">{activePreset.xyzMeasured}</span>
                 </div>
-                <div className="p-2 rounded bg-slate-900/80 border border-slate-800">
-                  <span className="text-purple-400 font-bold block">
+                <div className="p-2 rounded-[6px] bg-canvas border border-border">
+                  <span className="text-accent font-medium block">
                     {t.landing.metricByDoing}:
                   </span>
-                  <span className="text-slate-300 line-clamp-1">{activePreset.xyzByDoing}</span>
+                  <span className="text-text-secondary line-clamp-1">{activePreset.xyzByDoing}</span>
                 </div>
               </div>
 
-              <div className="p-2 bg-slate-950/80 border border-emerald-900/50 rounded-lg flex items-center justify-between text-[11px] text-emerald-300 font-mono">
+              <div className="p-2.5 bg-canvas border border-border rounded-[6px] flex items-center justify-between text-[12px] text-text-primary font-mono">
                 <div className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
                   <span>{t.common.metrics}:</span>
                 </div>
-                <span className="font-bold">{activePreset.metricBadge}</span>
+                <span className="font-medium text-accent">{activePreset.metricBadge}</span>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs pt-1">
-              <span className="text-[11px] font-mono text-slate-400">
+            <div className="flex items-center justify-between text-[12px] pt-1">
+              <span className="font-mono text-text-secondary">
                 ⚡ Transforma notas sucias en bullets de CV en 1 clic
               </span>
               <button
                 onClick={onOpenQuickLog || onEnterQuarters}
-                className="text-xs text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1"
+                className="text-[13px] text-accent hover:text-accent-hover font-semibold flex items-center gap-1"
               >
                 <span>{ls.userBanner.openCapture}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

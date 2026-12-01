@@ -213,30 +213,30 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Search & Filter Bar */}
-      <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-3">
+      <div className="p-4 bg-panel border border-border rounded-[12px] shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <History className="w-4 h-4 text-amber-400" />
+            <h3 className="text-[22px] leading-[1.2] font-heading font-semibold text-text-primary flex items-center gap-2">
+              <History className="w-5 h-5 text-accent shrink-0" />
               <span>
                 {isEn
                   ? "Version History & Recovery"
                   : "Historial de Versiones y Recuperación"}
               </span>
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-sm text-text-secondary">
               {isEn
                 ? "Search deleted experiences or achievements to recover them, or inspect and compare saved versions across your timeline."
                 : "Busca experiencias o logros eliminados para recuperarlos, o abre el detalle de cualquier registro para buscar y comparar versiones."}
             </p>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none shrink-0 bg-slate-950/70 border border-slate-800 px-3 py-2 rounded-xl hover:border-slate-700 transition-colors">
+          <label className="inline-flex items-center gap-2 text-xs text-text-primary cursor-pointer select-none shrink-0 bg-canvas border border-border px-3 py-2 rounded-[9px] hover:border-border-strong transition-colors">
             <input
               type="checkbox"
               checked={onlyWithVersions}
               onChange={(e) => setOnlyWithVersions(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-cyan-500/30"
+              className="rounded border-border-strong bg-elevated text-accent focus:ring-accent/30"
             />
             <span>
               {isEn ? "Only with saved versions" : "Solo con versiones guardadas"}
@@ -246,7 +246,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
 
         <div className="flex flex-col lg:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -256,21 +256,21 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                   ? "Search deleted experiences, deleted achievements, company, role, tags..."
                   : "Buscar experiencias eliminadas, logros eliminados o historial de versiones..."
               }
-              className="w-full pl-9 pr-9 py-2.5 bg-slate-950 border border-slate-800 focus:border-cyan-500/60 rounded-xl text-xs text-slate-100 placeholder:text-slate-500 outline-none transition-colors"
+              className="w-full pl-9 pr-9 py-2 bg-elevated border border-border focus:border-border-strong rounded-[6px] text-sm text-text-primary placeholder:text-text-muted outline-none transition-colors"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label={isEn ? "Clear search" : "Limpiar búsqueda"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/80 border border-slate-800 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1.5 bg-canvas border border-border p-1 rounded-[9px]">
             {(
               [
                 { key: "all", label: isEn ? "All" : "Todo" },
@@ -288,12 +288,10 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                 key={btn.key}
                 type="button"
                 onClick={() => setFilterScope(btn.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3 py-1.5 rounded-[6px] text-[13px] font-semibold transition-colors ${
                   filterScope === btn.key
-                    ? btn.key === "deleted"
-                      ? "bg-amber-500 text-slate-950 font-bold"
-                      : "bg-cyan-500 text-slate-950 font-bold"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+                    ? "bg-accent-subtle text-accent border border-border-strong"
+                    : "text-text-secondary hover:text-text-primary hover:bg-panel/60 border border-transparent"
                 }`}
               >
                 {btn.label}
@@ -307,8 +305,8 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
       {(filterScope === "deleted" || filteredDeletedItems.length > 0 || totalDeletedCount > 0) && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-amber-300 font-bold flex items-center gap-2">
-              <Trash2 className="w-3.5 h-3.5" />
+            <h4 className="text-xs font-mono uppercase tracking-[0.08em] text-text-secondary font-medium flex items-center gap-2">
+              <Trash2 className="w-3.5 h-3.5 text-accent" />
               <span>
                 {isEn
                   ? `Deleted & Recoverable (${filteredDeletedItems.length})`
@@ -318,8 +316,8 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
           </div>
 
           {filteredDeletedItems.length === 0 ? (
-            <div className="p-6 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl text-center space-y-1.5">
-              <p className="text-xs font-medium text-slate-300">
+            <div className="p-6 bg-panel border border-dashed border-border-strong rounded-[12px] text-center space-y-1.5">
+              <p className="text-sm font-medium text-text-primary">
                 {totalDeletedCount === 0
                   ? isEn
                     ? "No deleted experiences or achievements right now."
@@ -328,7 +326,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                     ? "No deleted items match the current search or filter."
                     : "Ningún elemento eliminado coincide con tu búsqueda o filtro."}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-text-secondary">
                 {isEn
                   ? "When you delete an experience or achievement, it stays here with all its versions so you can recover it anytime."
                   : "Cuando elimines una experiencia o un logro, quedará aquí con todas sus versiones para recuperarlo cuando quieras."}
@@ -347,38 +345,38 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                   return (
                     <div
                       key={`deleted-exp-${exp.id}`}
-                      className="p-4 rounded-2xl bg-[#0D1322] border border-amber-800/50 hover:border-amber-600/60 transition-colors space-y-3"
+                      className="p-4 rounded-[12px] bg-panel border border-border-strong hover:border-accent transition-colors shadow-sm space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                         <div className="space-y-1.5 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                            <span className="px-[9px] py-[3px] rounded-full bg-accent-subtle border border-border-strong text-accent text-xs font-mono font-medium inline-flex items-center gap-1">
                               <Building className="w-3 h-3" />
                               {isEn ? "Deleted experience" : "Experiencia eliminada"}
                             </span>
                             {updatesCount > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-cyan-300 text-[10px] font-mono tabular-nums">
+                              <span className="px-2 py-0.5 rounded-[4px] bg-canvas border border-border text-text-secondary text-xs font-mono tabular-nums">
                                 {updatesCount} {updatesCount === 1 ? "cambio" : "cambios"} · v
                                 {updatesCount + 1}
                               </span>
                             )}
                             {relDeleted && (
                               <span
-                                className="text-[11px] text-slate-400 font-mono inline-flex items-center gap-1"
+                                className="text-xs text-text-secondary font-mono inline-flex items-center gap-1"
                                 title={absDeleted || undefined}
                               >
-                                <Clock className="w-3 h-3 text-slate-500" />
+                                <Clock className="w-3 h-3 text-text-muted" />
                                 {isEn ? `Deleted ${relDeleted}` : `Eliminado ${relDeleted}`}
                               </span>
                             )}
                           </div>
 
-                          <h5 className="text-sm font-bold text-white">
-                            {exp.role} <span className="text-slate-400 font-normal">@</span>{" "}
-                            <span className="text-cyan-300">{exp.company}</span>
+                          <h5 className="text-[16px] leading-[1.3] font-heading font-semibold text-text-primary">
+                            {exp.role} <span className="text-text-secondary font-normal">@</span>{" "}
+                            <span className="text-accent">{exp.company}</span>
                           </h5>
 
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs font-mono text-text-secondary">
                             {formatExperiencePeriod(exp, { language })}
                             {exp.location ? ` · ${exp.location}` : ""}
                             {(exp.bullets?.length || 0) > 0
@@ -393,7 +391,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                               type="button"
                               disabled={isRestoring}
                               onClick={() => void handleRestoreExperience(exp.id)}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                              className="px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                             >
                               {isRestoring ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -408,9 +406,9 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenExperienceHistory(exp)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                              className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                             >
-                              <History className="w-3.5 h-3.5 text-cyan-400" />
+                              <History className="w-3.5 h-3.5 text-accent" />
                               <span>{formatHistoryButtonLabel(exp.updatesCount, historyLang)}</span>
                             </button>
                           )}
@@ -419,7 +417,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                             <button
                               type="button"
                               onClick={() => onRequestPermanentDeleteExperience(exp)}
-                              className="px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-red-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                              className="px-2.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-accent text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                               title={
                                 isEn ? "Delete permanently" : "Eliminar definitivamente"
                               }
@@ -432,17 +430,17 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                       </div>
 
                       {exp.bullets && exp.bullets.length > 0 && (
-                        <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-1">
+                        <div className="p-3 rounded-[9px] bg-elevated border border-border space-y-1">
                           {exp.bullets.slice(0, 2).map((bullet, idx) => (
                             <p
                               key={idx}
-                              className="text-[11px] text-slate-300 line-clamp-1"
+                              className="text-xs text-text-secondary line-clamp-1"
                             >
                               • {bullet}
                             </p>
                           ))}
                           {exp.bullets.length > 2 && (
-                            <p className="text-[10px] text-slate-500 font-mono">
+                            <p className="text-xs text-text-muted font-mono">
                               +{exp.bullets.length - 2}{" "}
                               {isEn ? "more bullets stored" : "viñetas más guardadas"}
                             </p>
@@ -462,40 +460,40 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                 return (
                   <div
                     key={`deleted-log-${log.id}`}
-                    className="p-4 rounded-2xl bg-[#0D1322] border border-amber-800/50 hover:border-amber-600/60 transition-colors space-y-2.5"
+                    className="p-4 rounded-[12px] bg-panel border border-border-strong hover:border-accent transition-colors shadow-sm space-y-2.5"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                          <span className="px-[9px] py-[3px] rounded-full bg-accent-subtle border border-border-strong text-accent text-xs font-mono font-medium inline-flex items-center gap-1">
                             <Zap className="w-3 h-3" />
                             {isEn ? "Deleted achievement" : "Logro eliminado"}
                           </span>
-                          <span className="text-[11px] font-mono text-cyan-400">
+                          <span className="text-xs font-mono text-text-secondary">
                             {log.client} · {log.date}
                           </span>
                           {updatesCount > 0 && (
-                            <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-cyan-300 text-[10px] font-mono tabular-nums">
+                            <span className="px-2 py-0.5 rounded-[4px] bg-canvas border border-border text-text-secondary text-xs font-mono tabular-nums">
                               {updatesCount} {updatesCount === 1 ? "cambio" : "cambios"} · v
                               {updatesCount + 1}
                             </span>
                           )}
                           {relDeleted && (
                             <span
-                              className="text-[11px] text-slate-400 font-mono inline-flex items-center gap-1"
+                              className="text-xs text-text-secondary font-mono inline-flex items-center gap-1"
                               title={absDeleted || undefined}
                             >
-                              <Clock className="w-3 h-3 text-slate-500" />
+                              <Clock className="w-3 h-3 text-text-muted" />
                               {isEn ? `Deleted ${relDeleted}` : `Eliminado ${relDeleted}`}
                             </span>
                           )}
                         </div>
 
-                        <h5 className="text-sm font-bold text-white line-clamp-2 break-words">
+                        <h5 className="text-sm font-sans font-semibold text-text-primary line-clamp-2 break-words">
                           {log.title || log.impact}
                         </h5>
                         {log.impact && log.impact !== log.title && (
-                          <p className="text-xs text-slate-400 line-clamp-2">{log.impact}</p>
+                          <p className="text-xs text-text-secondary line-clamp-2">{log.impact}</p>
                         )}
                       </div>
 
@@ -505,7 +503,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                             type="button"
                             disabled={isRestoring}
                             onClick={() => void handleRestoreLog(log.id)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                            className="px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                           >
                             {isRestoring ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -520,9 +518,9 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenLogHistory(log)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                            className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                           >
-                            <History className="w-3.5 h-3.5 text-cyan-400" />
+                            <History className="w-3.5 h-3.5 text-accent" />
                             <span>{formatHistoryButtonLabel(log.updatesCount, historyLang)}</span>
                           </button>
                         )}
@@ -531,7 +529,7 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onRequestPermanentDeleteLog(log)}
-                            className="px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-red-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                            className="px-2.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-accent text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                             title={
                               isEn ? "Delete permanently" : "Eliminar definitivamente"
                             }
@@ -554,8 +552,8 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
       {filterScope !== "deleted" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-cyan-300 font-bold flex items-center gap-2">
-              <History className="w-3.5 h-3.5" />
+            <h4 className="text-xs font-mono uppercase tracking-[0.08em] text-text-secondary font-medium flex items-center gap-2">
+              <History className="w-3.5 h-3.5 text-accent" />
               <span>
                 {isEn
                   ? `Active Timeline Versions (${filteredActiveItems.length})`
@@ -565,8 +563,8 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
           </div>
 
           {filteredActiveItems.length === 0 ? (
-            <div className="p-6 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl text-center space-y-1.5">
-              <p className="text-xs font-medium text-slate-300">
+            <div className="p-6 bg-panel border border-dashed border-border-strong rounded-[12px] text-center space-y-1.5">
+              <p className="text-sm font-medium text-text-primary">
                 {isEn
                   ? "No active records match your search or filter."
                   : "Ningún registro activo coincide con tu búsqueda o filtro."}
@@ -582,15 +580,15 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                   return (
                     <div
                       key={`active-exp-${exp.id}`}
-                      className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-slate-700 transition-colors flex flex-col justify-between gap-3"
+                      className="p-4 rounded-[12px] bg-panel border border-border hover:border-border-strong transition-colors shadow-sm flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-800/60 text-cyan-300 text-[10px] font-mono font-semibold inline-flex items-center gap-1">
+                          <span className="px-[9px] py-[3px] rounded-full bg-accent-subtle border border-border-strong text-accent text-xs font-mono font-medium inline-flex items-center gap-1">
                             <Building className="w-3 h-3" />
                             {isEn ? "Experience" : "Experiencia"}
                           </span>
-                          <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                          <span className="text-xs font-mono tabular-nums text-text-secondary">
                             {item.updatesCount > 0
                               ? `${item.updatesCount} ${item.updatesCount === 1 ? "cambio" : "cambios"} · v${item.updatesCount + 1}`
                               : isEn
@@ -599,18 +597,18 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                           </span>
                         </div>
 
-                        <h5 className="text-sm font-bold text-white line-clamp-1">
+                        <h5 className="text-[16px] leading-[1.3] font-heading font-semibold text-text-primary line-clamp-1">
                           {exp.role} @ {exp.company}
                         </h5>
-                        <p className="text-xs text-slate-400 line-clamp-2">
+                        <p className="text-xs text-text-secondary line-clamp-2">
                           {exp.summary ||
                             (exp.bullets && exp.bullets[0]) ||
                             formatExperiencePeriod(exp, { language })}
                         </p>
                       </div>
 
-                      <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-slate-500 font-mono">
+                      <div className="pt-2.5 border-t border-border flex items-center justify-between gap-2">
+                        <span className="text-xs text-text-muted font-mono">
                           {relUpdated
                             ? isEn
                               ? `Updated ${relUpdated}`
@@ -622,9 +620,9 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenExperienceHistory(exp)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                            className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                           >
-                            <History className="w-3.5 h-3.5 text-cyan-400" />
+                            <History className="w-3.5 h-3.5 text-accent" />
                             <span>
                               {item.updatesCount > 0
                                 ? formatHistoryButtonLabel(exp.updatesCount, historyLang)
@@ -645,15 +643,15 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                 return (
                   <div
                     key={`active-log-${log.id}`}
-                    className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-slate-700 transition-colors flex flex-col justify-between gap-3"
+                    className="p-4 rounded-[12px] bg-panel border border-border hover:border-border-strong transition-colors shadow-sm flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded bg-purple-950/70 border border-purple-800/60 text-purple-300 text-[10px] font-mono font-semibold inline-flex items-center gap-1">
-                          <Zap className="w-3 h-3" />
+                        <span className="px-[9px] py-[3px] rounded-full bg-canvas border border-border text-text-secondary text-xs font-mono font-medium inline-flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-accent" />
                           {isEn ? "Achievement" : "Logro"}
                         </span>
-                        <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                        <span className="text-xs font-mono tabular-nums text-text-secondary">
                           {item.updatesCount > 0
                             ? `${item.updatesCount} ${item.updatesCount === 1 ? "cambio" : "cambios"} · v${item.updatesCount + 1}`
                             : isEn
@@ -662,16 +660,16 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                         </span>
                       </div>
 
-                      <h5 className="text-sm font-bold text-white line-clamp-2 break-words">
+                      <h5 className="text-sm font-sans font-semibold text-text-primary line-clamp-2 break-words">
                         {log.title || log.impact}
                       </h5>
-                      <p className="text-[11px] text-slate-400 line-clamp-1">
+                      <p className="text-xs font-mono text-text-secondary line-clamp-1">
                         {log.client} · {log.date}
                       </p>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-slate-500 font-mono">
+                    <div className="pt-2.5 border-t border-border flex items-center justify-between gap-2">
+                      <span className="text-xs text-text-muted font-mono">
                         {relUpdated
                           ? isEn
                             ? `Updated ${relUpdated}`
@@ -683,9 +681,9 @@ export const TimelineHistoryTab: React.FC<TimelineHistoryTabProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenLogHistory(log)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                         >
-                          <History className="w-3.5 h-3.5 text-cyan-400" />
+                          <History className="w-3.5 h-3.5 text-accent" />
                           <span>
                             {item.updatesCount > 0
                               ? formatHistoryButtonLabel(log.updatesCount, historyLang)

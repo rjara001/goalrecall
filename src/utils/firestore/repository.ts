@@ -27,6 +27,7 @@ import {
   LogRevision,
   LogRevisionSnapshot,
   Product,
+  QaEntry,
   RevisionEntityType,
   RevisionSource,
   TechnicalCertification,
@@ -73,6 +74,7 @@ import {
   docToLogEntry,
   docToLogRevision,
   docToProduct,
+  docToQaEntry,
   docToStoredCv,
   docToUserProfile,
   docToWorkExperience,
@@ -111,6 +113,7 @@ export interface FirestoreWorkspaceData {
   products: Product[];
   certifications: TechnicalCertification[];
   careerGoals: CareerGoal[];
+  qaBank: QaEntry[];
   aiQuota: AiUsageRecord | null;
 }
 
@@ -281,6 +284,7 @@ export async function loadWorkspaceFromFirestore(
     products,
     certifications,
     careerGoals,
+    qaBank,
   ] = await Promise.all([
     getDoc(doc(firestore, "users", uid, "cv", "current")).catch((err) =>
       handleFirestoreError(err, OperationType.GET, cvPath)
@@ -295,6 +299,7 @@ export async function loadWorkspaceFromFirestore(
     listUserSubcollection(uid, "products", docToProduct),
     listUserSubcollection(uid, "certifications", docToCertification),
     listUserSubcollection(uid, "careerGoals", docToCareerGoal),
+    listUserSubcollection(uid, "qaBank", docToQaEntry),
   ]);
 
   const now = new Date();
@@ -317,6 +322,7 @@ export async function loadWorkspaceFromFirestore(
   certifications.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   careerGoals.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   jobOffers.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  qaBank.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
   products.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   inbox.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
 
@@ -334,6 +340,7 @@ export async function loadWorkspaceFromFirestore(
     products,
     certifications,
     careerGoals,
+    qaBank,
     aiQuota: quotaSnap.exists()
       ? docToAiQuota(quotaSnap.data() as Record<string, unknown>, monthKey)
       : null,
@@ -2107,17 +2114,19 @@ export async function createJobOfferFirestore(
   const path = `users/${uid}/offers/${offerId}`;
   const created: JobOffer = {
     ...offer,
+    status: offer.status || "saved",
+    schemaVersion: offer.schemaVersion ?? 2,
+    description: offer.description ?? "",
     id: offerId,
     userId: uid,
     createdAt: now,
     updatedAt: now,
   };
 
+  const payload = buildJobOfferCreatePayload(created, uid, offerId);
+
   try {
-    await setDoc(
-      doc(firestore, "users", uid, "offers", offerId),
-      buildJobOfferCreatePayload(created, uid, offerId)
-    );
+    await setDoc(doc(firestore, "users", uid, "offers", offerId), payload);
     return created;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);

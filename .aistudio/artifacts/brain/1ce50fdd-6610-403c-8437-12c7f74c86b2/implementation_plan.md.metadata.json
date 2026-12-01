@@ -1,0 +1,6 @@
+{
+  "summary": "Plan actualizado incorporando la semántica estricta de v1 como estado inicial y v2 como primer cambio, además de normalización canónica de textos y arrays antes de comparar para evitar versiones fantasma.",
+  "updatedAt": "2026-11-23T20:59:37.243439318Z",
+  "requestFeedback": true,
+  "userFacing": true
+}

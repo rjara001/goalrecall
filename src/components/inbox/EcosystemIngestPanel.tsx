@@ -142,14 +142,14 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
   };
 
   return (
-    <section className="p-5 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-4">
+    <section className="p-5 bg-panel border border-border rounded-[9px] shadow-sm space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-cyan-400 uppercase tracking-wider">
-            <GitPullRequest className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-2 text-[12px] font-mono font-medium text-text-secondary uppercase tracking-[0.08em]">
+            <GitPullRequest className="w-3.5 h-3.5 text-accent" />
             <span>Ingesta Automática Git &amp; Jira</span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-[14px] text-text-secondary mt-1 leading-[1.5]">
             Convierte PRs/MRs mergeados y tickets resueltos en borradores Google XYZ y STAR listos para tu bitácora.
           </p>
         </div>
@@ -158,26 +158,26 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
           type="button"
           onClick={handleDemoIngest}
           disabled={isLoading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+          <Sparkles className="w-3.5 h-3.5 text-accent" />
           <span>Probar con muestra PR + Jira</span>
         </button>
       </div>
 
       {/* Provider Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-        <div className="inline-flex items-center p-1 bg-[#080C14] border border-slate-800 rounded-lg text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="inline-flex items-center p-1 bg-canvas border border-border rounded-[9px] text-[13px]">
           <button
             type="button"
             onClick={() => {
               setProvider("github");
               setErrorMsg(null);
             }}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               provider === "github"
-                ? "bg-slate-800 text-white font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary font-medium"
             }`}
           >
             <GitPullRequest className="w-3.5 h-3.5" />
@@ -189,10 +189,10 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               setProvider("gitlab");
               setErrorMsg(null);
             }}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               provider === "gitlab"
-                ? "bg-slate-800 text-white font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary font-medium"
             }`}
           >
             <GitBranch className="w-3.5 h-3.5" />
@@ -204,10 +204,10 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               setProvider("jira");
               setErrorMsg(null);
             }}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               provider === "jira"
-                ? "bg-slate-800 text-white font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary font-medium"
             }`}
           >
             <Ticket className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
         <button
           type="button"
           onClick={() => setShowAuth((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-text-secondary hover:text-text-primary transition-colors whitespace-nowrap shrink-0"
         >
           <KeyRound className="w-3.5 h-3.5" />
           <span>{provider === "jira" ? "Credenciales de sesión" : "Token opcional (repos privados)"}</span>
@@ -237,7 +237,7 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               value={githubMode}
               onChange={(e) => setGithubMode(e.target.value as "repo" | "user")}
               aria-label="Modo de búsqueda en GitHub"
-              className="px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/60"
+              className="px-3 py-2 rounded-[6px] bg-elevated border border-border text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
             >
               <option value="repo">Repositorio (owner/repo)</option>
               <option value="user">Actividad de Usuario</option>
@@ -253,12 +253,12 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               placeholder={
                 githubMode === "repo" ? "Ej: vercel/next.js" : "Ej: octocat"
               }
-              className="flex-1 px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="flex-1 px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <button
               type="submit"
               disabled={isLoading}
-              className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
               <span>Sincronizar PRs</span>
@@ -273,19 +273,19 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               value={gitlabProject}
               onChange={(e) => setGitlabProject(e.target.value)}
               placeholder="Proyecto GitLab (ej: gitlab-org/gitlab)"
-              className="flex-1 px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="flex-1 px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <input
               type="url"
               value={gitlabBaseUrl}
               onChange={(e) => setGitlabBaseUrl(e.target.value)}
               placeholder="https://gitlab.com"
-              className="sm:w-48 px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="sm:w-48 px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <button
               type="submit"
               disabled={isLoading}
-              className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
               <span>Sincronizar MRs</span>
@@ -300,19 +300,19 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
               value={jiraBaseUrl}
               onChange={(e) => setJiraBaseUrl(e.target.value)}
               placeholder="https://tu-org.atlassian.net"
-              className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="sm:col-span-2 px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <input
               type="text"
               value={jiraProjectKey}
               onChange={(e) => setJiraProjectKey(e.target.value)}
               placeholder="Proyecto (opcional, ej: CORE)"
-              className="px-3 py-2 rounded-lg bg-[#080C14] border border-slate-700/80 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             <button
               type="submit"
               disabled={isLoading}
-              className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
               <span>Traer Done</span>
@@ -321,7 +321,7 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
         )}
 
         {(showAuth || provider === "jira") && (
-          <div className="pt-2 border-t border-slate-800/70 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {provider === "jira" ? (
               <>
                 <input
@@ -329,14 +329,14 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
                   value={jiraEmail}
                   onChange={(e) => setJiraEmail(e.target.value)}
                   placeholder="Email de cuenta Atlassian"
-                  className="px-3 py-2 rounded-lg bg-[#080C14] border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                  className="px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
                 />
                 <input
                   type="password"
                   value={jiraToken}
                   onChange={(e) => setJiraToken(e.target.value)}
                   placeholder="Jira API Token (solo sesión actual)"
-                  className="px-3 py-2 rounded-lg bg-[#080C14] border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                  className="px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
                 />
               </>
             ) : (
@@ -349,21 +349,21 @@ export const EcosystemIngestPanel: React.FC<EcosystemIngestPanelProps> = ({
                     ? "Token personal de GitHub opcional (solo para esta consulta)"
                     : "GitLab Personal Access Token opcional"
                 }
-                className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#080C14] border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                className="sm:col-span-2 px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             )}
           </div>
         )}
 
         {errorMsg && (
-          <div className="flex items-center gap-2 text-xs text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded-lg px-3 py-2">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <div className="flex items-center gap-2 text-[13px] text-text-primary bg-accent-subtle border border-border-strong rounded-[6px] px-3 py-2">
+            <AlertCircle className="w-3.5 h-3.5 text-accent shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {lastSyncNote && !errorMsg && (
-          <p className="text-[11px] font-mono text-emerald-400">{lastSyncNote}</p>
+          <p className="text-[12px] font-mono text-text-secondary">{lastSyncNote}</p>
         )}
       </form>
     </section>

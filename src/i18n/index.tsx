@@ -119,22 +119,26 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "n
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-medium transition-all shadow-sm"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-medium transition-colors shadow-sm"
         title="Cambiar idioma / Change language"
         aria-label="Language selector"
       >
         <span className="text-sm select-none">{currentLanguageInfo.flag}</span>
-        <span className="font-semibold tracking-wide uppercase text-[11px] text-slate-300">
+        <span className="font-mono font-medium tracking-[0.04em] uppercase text-[12px] text-text-primary">
           {currentLanguageInfo.code}
         </span>
-        <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+        <ChevronDown
+          className={`w-3 h-3 text-text-secondary transition-transform duration-200 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-48 rounded-xl bg-[#0B101D] border border-slate-800 shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="px-3 py-1.5 border-b border-slate-800/80">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Globe className="w-3 h-3 text-blue-400" />
+        <div className="absolute right-0 mt-2 w-48 rounded-[12px] bg-elevated border border-border shadow-lg py-1.5 z-50">
+          <div className="px-3 py-1.5 border-b border-border">
+            <span className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-text-secondary flex items-center gap-1.5">
+              <Globe className="w-3 h-3 text-accent" />
               Idioma / Language
             </span>
           </div>
@@ -150,20 +154,20 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "n
                     setLanguage(lang.code);
                     setIsOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between transition-colors ${
+                  className={`w-full text-left px-3 py-2 text-[13px] flex items-center justify-between transition-colors ${
                     isSelected
-                      ? "bg-blue-600/15 text-blue-400 font-semibold"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      ? "bg-accent-subtle text-accent font-semibold"
+                      : "text-text-primary hover:bg-accent-subtle"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="text-base">{lang.flag}</span>
                     <div className="flex flex-col">
                       <span>{lang.nativeName}</span>
-                      <span className="text-[10px] text-slate-400">{lang.name}</span>
+                      <span className="font-mono text-[12px] text-text-secondary">{lang.name}</span>
                     </div>
                   </div>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
+                  {isSelected && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
                 </button>
               );
             })}

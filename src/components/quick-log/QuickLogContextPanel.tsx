@@ -112,40 +112,40 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
         <button
           type="button"
           onClick={() => setIsContextVisible(true)}
-          className="w-full text-left py-2.5 px-3.5 rounded-lg border border-dashed border-slate-700/80 hover:border-slate-600 hover:bg-slate-800/40 text-slate-300 transition-all flex items-center justify-between group"
+          className="w-full text-left py-2.5 px-3.5 rounded-[6px] border border-dashed border-border-strong bg-panel hover:bg-accent-subtle text-text-primary transition-colors flex items-center justify-between group"
         >
-          <div className="flex items-center gap-2 overflow-hidden text-xs">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-400 transition-colors shrink-0" />
-            <span className="font-medium underline decoration-slate-600 underline-offset-4 group-hover:decoration-slate-400">
+          <div className="flex items-center gap-2 overflow-hidden text-[13px]">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-accent shrink-0" />
+            <span className="font-semibold underline decoration-border-strong underline-offset-4 group-hover:decoration-accent">
               {closedTitle}
             </span>
             <div className="hidden sm:flex items-center gap-1.5 ml-2 truncate">
-              <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono border border-slate-700/60">
+              <span className="text-[12px] px-2 py-0.5 rounded-full bg-elevated text-text-secondary font-mono border border-border">
                 🏢 {companyLabel}
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono border border-slate-700/60">
+              <span className="text-[12px] px-2 py-0.5 rounded-full bg-elevated text-text-secondary font-mono border border-border">
                 {category}
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono border border-slate-700/60">
+              <span className="text-[12px] px-2 py-0.5 rounded-full bg-elevated text-text-secondary font-mono border border-border">
                 📅 {date}
               </span>
             </div>
           </div>
-          <span className="text-[11px] font-mono text-slate-400 group-hover:text-white shrink-0 ml-2">
+          <span className="text-[12px] font-mono text-text-secondary group-hover:text-accent shrink-0 ml-2">
             Ajustar ▾
           </span>
         </button>
       ) : (
-        <div className="p-4 border border-slate-800 rounded-xl bg-slate-900/60 space-y-4 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-            <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
+        <div className="p-4 border border-border rounded-[9px] bg-panel shadow-sm space-y-4 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between pb-2 border-b border-border">
+            <span className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
               {openTitle}
             </span>
             <button
               type="button"
               onClick={() => setIsContextVisible(false)}
-              className="text-[10px] font-mono text-slate-400 hover:text-slate-200 transition-colors"
+              className="text-[12px] font-mono text-text-secondary hover:text-text-primary transition-colors"
             >
               Ocultar
             </button>
@@ -153,8 +153,8 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
-                <Calendar className="w-3 h-3 text-cyan-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                <Calendar className="w-3 h-3 text-accent" />
                 Fecha del Hito
               </label>
               <input
@@ -162,20 +162,20 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 required
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong font-mono"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-[11px] font-semibold text-slate-300 flex items-center gap-1.5">
-                  <Building className="w-3 h-3 text-cyan-400" />
+                <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                  <Building className="w-3 h-3 text-accent" />
                   Empresa Asignada
                 </label>
                 <button
                   type="button"
                   onClick={() => setIsCreatingNewExp(!isCreatingNewExp)}
-                  className="text-[10px] text-cyan-400 hover:text-cyan-300 font-mono"
+                  className="text-[12px] text-accent hover:text-accent-hover font-mono"
                 >
                   {isCreatingNewExp ? "← Existente" : "+ Nueva"}
                 </button>
@@ -191,14 +191,14 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                       setClient(e.target.value);
                     }}
                     placeholder="Empresa (ej. Stripe)"
-                    className="w-full bg-slate-900 border border-cyan-500/80 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
+                    className="w-full bg-elevated border border-border-strong rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
                   />
                   <input
                     type="text"
                     value={newExpRole}
                     onChange={(e) => setNewExpRole(e.target.value)}
                     placeholder="Cargo (ej. Senior Backend)"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-slate-300 focus:outline-none"
+                    className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
                   />
                 </div>
               ) : (
@@ -211,7 +211,7 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                       setClient(selected.company);
                     }
                   }}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
                 >
                   {experiencesList.map((exp) => (
                     <option key={exp.id} value={exp.id}>
@@ -223,8 +223,8 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
-                <FolderGit2 className="w-3 h-3 text-cyan-400" />
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+                <FolderGit2 className="w-3 h-3 text-accent" />
                 Proyecto / Módulo
               </label>
               <input
@@ -233,7 +233,7 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
                 placeholder="ej. Core Submissions"
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
               <datalist id="project-suggestions">
                 {existingProjects.map((p) => (
@@ -245,10 +245,10 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
 
           <div>
             <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
-              <label className="block text-[11px] font-semibold text-slate-300">
+              <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary">
                 Categoría del Logro
               </label>
-              <div className="flex items-center gap-1 text-[10px]">
+              <div className="flex items-center gap-1 text-[12px] font-mono">
                 {(
                   [
                     { id: "all", label: "Todas" },
@@ -258,14 +258,14 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                   ] as const
                 ).map((tab, idx) => (
                   <React.Fragment key={tab.id}>
-                    {idx > 0 && <span>·</span>}
+                    {idx > 0 && <span className="text-border-strong">·</span>}
                     <button
                       type="button"
                       onClick={() => setCategoryFilterTab(tab.id)}
-                      className={`px-1.5 py-0.5 rounded transition-colors ${
+                      className={`px-2 py-0.5 rounded-[4px] transition-colors ${
                         categoryFilterTab === tab.id
-                          ? "bg-cyan-500/20 text-cyan-300 font-bold"
-                          : "text-slate-400 hover:text-white"
+                          ? "bg-accent-subtle text-accent font-medium border border-border-strong"
+                          : "text-text-secondary hover:text-text-primary"
                       }`}
                     >
                       {tab.label}
@@ -281,14 +281,14 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setCategory(cat)}
-                  className={`px-2.5 py-1.5 text-xs rounded-lg border text-left flex items-center justify-between transition-all ${
+                  className={`px-2.5 py-1.5 text-[13px] rounded-[6px] border text-left flex items-center justify-between transition-colors ${
                     category === cat
-                      ? "bg-cyan-500/15 border-cyan-500/80 text-cyan-300 font-semibold"
-                      : "bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                      ? "bg-accent-subtle border-border-strong text-accent font-semibold"
+                      : "bg-elevated border-border text-text-secondary hover:border-border-strong hover:text-text-primary"
                   }`}
                 >
                   <span className="truncate">{cat}</span>
-                  {category === cat && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0 ml-1" />}
+                  {category === cat && <Check className="w-3.5 h-3.5 text-accent shrink-0 ml-1" />}
                 </button>
               ))}
             </div>
@@ -305,35 +305,35 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                   }
                 }}
                 placeholder="+ Escribe otra categoría (ej. Social Media 📱, Finanzas 💳)..."
-                className="flex-1 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="flex-1 bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
               <button
                 type="button"
                 onClick={onAddCustomCategory}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shrink-0 border border-slate-700"
+                className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle text-text-primary rounded-[6px] text-[13px] font-semibold transition-colors flex items-center gap-1 shrink-0 border border-border-strong"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Crear</span>
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1 flex items-center gap-1.5">
-              <Tag className="w-3 h-3 text-cyan-400" />
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1 flex items-center gap-1.5">
+              <Tag className="w-3 h-3 text-accent" />
               Etiquetas / Tags (Herramientas, Canales o Competencias)
             </label>
-            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-slate-900 border border-slate-700 rounded-lg min-h-[38px]">
+            <div className="flex flex-wrap items-center gap-1.5 p-2 bg-elevated border border-border rounded-[6px] min-h-[38px]">
               {tags.map((tag) => (
                 <span
                   key={tag}
-                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-800/40 text-cyan-300 font-mono"
+                  className="inline-flex items-center gap-1 text-[12px] px-2.5 py-0.5 rounded-full bg-panel border border-border text-text-primary font-mono"
                 >
                   {tag}
                   <button
                     type="button"
                     onClick={() => onRemoveTag(tag)}
-                    className="hover:text-red-400 ml-0.5"
+                    className="text-text-muted hover:text-accent ml-0.5 transition-colors"
                   >
                     ×
                   </button>
@@ -345,7 +345,7 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={onAddTag}
                 placeholder={tags.length === 0 ? "ej. #Kafka, #Go, #PostgreSQL..." : "Añadir..."}
-                className="bg-transparent text-xs text-slate-200 focus:outline-none min-w-[100px] flex-1 px-1"
+                className="bg-transparent text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none min-w-[100px] flex-1 px-1"
               />
             </div>
           </div>

@@ -40,23 +40,23 @@ const VALIDITY_META: Record<
 > = {
   active: {
     label: "Vigente",
-    className: "text-emerald-300 border-emerald-800/70 bg-emerald-950/60",
-    icon: <CheckCircle2 className="w-3 h-3 text-emerald-400" />,
+    className: "text-accent border-border-strong bg-accent-subtle",
+    icon: <CheckCircle2 className="w-3 h-3 text-accent" />,
   },
   expiring_soon: {
     label: "Por vencer",
-    className: "text-amber-300 border-amber-800/70 bg-amber-950/60",
-    icon: <Clock className="w-3 h-3 text-amber-400" />,
+    className: "text-text-primary border-border-strong bg-border/60",
+    icon: <Clock className="w-3 h-3 text-accent" />,
   },
   expired: {
     label: "Vencida",
-    className: "text-rose-300 border-rose-800/70 bg-rose-950/60",
-    icon: <AlertTriangle className="w-3 h-3 text-rose-400" />,
+    className: "text-text-secondary border-border-strong bg-canvas",
+    icon: <AlertTriangle className="w-3 h-3 text-text-secondary" />,
   },
   no_expiration: {
     label: "Sin vencimiento",
-    className: "text-cyan-300 border-cyan-800/70 bg-cyan-950/60",
-    icon: <CheckCircle2 className="w-3 h-3 text-cyan-400" />,
+    className: "text-text-secondary border-border bg-canvas",
+    icon: <CheckCircle2 className="w-3 h-3 text-text-secondary" />,
   },
 };
 
@@ -98,33 +98,33 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
 
   return (
     <div className="space-y-4">
-      <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="p-4 bg-panel border border-border rounded-[12px] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <Award className="w-4 h-4 text-amber-400" />
+          <h3 className="text-[22px] leading-[1.2] font-heading font-semibold text-text-primary flex items-center gap-2">
+            <Award className="w-5 h-5 text-accent shrink-0" />
             <span>Certificaciones Técnicas & Credenciales Oficiales</span>
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-sm text-text-secondary mt-1">
             Valida conocimientos especializados con enlaces verificables y vigencias controladas.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar certificación, emisor o skill..."
-              className="bg-[#080C14] border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 w-60"
+              className="bg-elevated border border-border rounded-[6px] pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong w-60"
             />
           </div>
 
           <select
             value={filter}
             onChange={(e) => setFilter(e.target.value as CertFilter)}
-            className="bg-[#080C14] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+            className="bg-elevated border border-border rounded-[6px] px-3 py-1.5 text-xs text-text-primary focus:outline-none focus:border-border-strong"
           >
             <option value="all">Todas ({certifications.length})</option>
             <option value="active">Vigentes</option>
@@ -138,7 +138,7 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
             <button
               type="button"
               onClick={onOpenNewCertification}
-              className="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0"
+              className="px-3.5 py-1.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[9px] flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nueva Certificación</span>
@@ -148,15 +148,15 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
       </div>
 
       {filteredCertifications.length === 0 ? (
-        <div className="p-10 text-center border border-dashed border-slate-800 rounded-xl bg-slate-900/20 space-y-3">
-          <Award className="w-8 h-8 text-amber-400/80 mx-auto" />
+        <div className="p-10 text-center border border-dashed border-border-strong rounded-[12px] bg-panel space-y-3">
+          <Award className="w-8 h-8 text-accent mx-auto" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-slate-200">
+            <p className="text-[16px] font-heading font-semibold text-text-primary">
               {certifications.length === 0
                 ? "Aún no has registrado certificaciones técnicas"
                 : "No hay certificaciones que coincidan con el filtro"}
             </p>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
+            <p className="text-sm text-text-secondary max-w-md mx-auto leading-[1.5]">
               Registra tus credenciales de AWS, GCP, CNCF, seguridad o especializaciones con URL oficial para destacarlas en tu Public Deck.
             </p>
           </div>
@@ -164,7 +164,7 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
             <button
               type="button"
               onClick={onOpenNewCertification}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-xl transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[9px] transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Registrar Primera Certificación</span>
@@ -179,38 +179,38 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
             return (
               <div
                 key={cert.id}
-                className="p-5 bg-slate-900/70 border border-slate-800 hover:border-slate-700 rounded-xl flex flex-col justify-between gap-4 transition-colors"
+                className="p-5 bg-panel border border-border hover:border-border-strong rounded-[12px] shadow-sm flex flex-col justify-between gap-4 transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border whitespace-nowrap ${meta.className}`}
+                          className={`inline-flex items-center gap-1 text-xs font-mono font-medium px-[9px] py-[3px] rounded-full border whitespace-nowrap ${meta.className}`}
                         >
                           {meta.icon}
                           <span>{meta.label}</span>
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border whitespace-nowrap ${
+                          className={`inline-flex items-center gap-1 text-xs font-mono font-medium px-[9px] py-[3px] rounded-full border whitespace-nowrap ${
                             cert.isPublic
-                              ? "text-emerald-300 border-emerald-800/60 bg-emerald-950/60"
-                              : "text-slate-300 border-slate-700 bg-slate-800/80"
+                              ? "text-accent border-border-strong bg-accent-subtle"
+                              : "text-text-secondary border-border bg-canvas"
                           }`}
                         >
                           {cert.isPublic ? (
-                            <Eye className="w-3 h-3 text-emerald-400" />
+                            <Eye className="w-3 h-3 text-accent" />
                           ) : (
-                            <EyeOff className="w-3 h-3 text-slate-400" />
+                            <EyeOff className="w-3 h-3 text-text-secondary" />
                           )}
                           <span>{cert.isPublic ? "Pública" : "Privada"}</span>
                         </span>
                       </div>
 
-                      <h4 className="text-sm font-bold text-white leading-snug">
+                      <h4 className="text-[16px] leading-[1.3] font-heading font-semibold text-text-primary pt-0.5">
                         {cert.name}
                       </h4>
-                      <p className="text-xs text-amber-300/90 font-medium">{cert.issuer}</p>
+                      <p className="text-xs text-accent font-semibold">{cert.issuer}</p>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
@@ -219,10 +219,10 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
                           type="button"
                           onClick={() => onToggleCertificationPublic(cert.id)}
                           title={cert.isPublic ? "Ocultar de Public Deck" : "Mostrar en Public Deck"}
-                          className="p-1.5 text-slate-400 hover:text-emerald-300 rounded-lg hover:bg-slate-800 transition-colors"
+                          className="p-1.5 text-text-secondary hover:text-accent rounded-[6px] hover:bg-canvas transition-colors"
                         >
                           {cert.isPublic ? (
-                            <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                            <Eye className="w-3.5 h-3.5 text-accent" />
                           ) : (
                             <EyeOff className="w-3.5 h-3.5" />
                           )}
@@ -233,7 +233,7 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
                           type="button"
                           onClick={() => onEditCertification(cert)}
                           title="Editar certificación"
-                          className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+                          className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-canvas transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -243,7 +243,7 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
                           type="button"
                           onClick={() => onDeleteCertification(cert.id)}
                           title="Eliminar certificación"
-                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
+                          className="p-1.5 text-text-secondary hover:text-accent rounded-[6px] hover:bg-accent-subtle transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -251,25 +251,25 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono tabular-nums text-text-secondary">
                     <span>Emitida: {cert.issueDate}</span>
                     {cert.expirationDate && <span>· Expira: {cert.expirationDate}</span>}
                     {cert.credentialId && <span>· ID: {cert.credentialId}</span>}
                   </div>
 
                   {cert.summary && (
-                    <p className="text-xs text-slate-300 leading-relaxed">{cert.summary}</p>
+                    <p className="text-sm text-text-secondary leading-[1.5]">{cert.summary}</p>
                   )}
 
                   {cert.skills && cert.skills.length > 0 && (
-                    <p className="text-[11px] font-mono text-slate-400 leading-relaxed">
+                    <p className="text-xs font-mono text-text-secondary leading-[1.5]">
                       {cert.skills.join(" · ")}
                     </p>
                   )}
                 </div>
 
                 {cert.credentialUrl && (
-                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-end">
+                  <div className="pt-3 border-t border-border flex items-center justify-end">
                     <a
                       href={
                         cert.credentialUrl.startsWith("http")
@@ -278,9 +278,9 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
                       }
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-xs font-semibold whitespace-nowrap transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] text-[13px] font-semibold whitespace-nowrap transition-colors"
                     >
-                      <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                      <ExternalLink className="w-3.5 h-3.5 text-accent" />
                       <span>Verificar credencial</span>
                     </a>
                   </div>

@@ -118,19 +118,19 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-5 bg-black/85 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-5 bg-[#2B1810]/60 backdrop-blur-sm animate-in fade-in duration-200"
       onKeyDown={handleKeyDown}
     >
       <div
-        className="w-full max-w-2xl bg-[#0B0F19] border border-slate-700/80 rounded-2xl shadow-2xl shadow-cyan-950/30 overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-2xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-900/70">
+        <div className="flex items-center justify-between px-6 py-3.5 border-b border-border bg-panel">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <h2 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+            <h2 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary flex items-center gap-2">
               {initialData ? t.modals.quickLogEditTitle : t.modals.quickLogTitle}
             </h2>
           </div>
@@ -140,10 +140,10 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 type="button"
                 disabled={form.isSaving}
                 onClick={onOpenHistory}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium tabular-nums inline-flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                className="px-2.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[12px] font-mono tabular-nums inline-flex items-center gap-1.5 transition-colors disabled:opacity-40"
                 title="Ver historial de cambios de este logro"
               >
-                <History className="w-3.5 h-3.5 text-cyan-400" />
+                <History className="w-3.5 h-3.5 text-accent" />
                 <span>{formatHistoryButtonLabel(initialData.updatesCount, "es")}</span>
               </button>
             )}
@@ -152,29 +152,29 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
               disabled={form.isSaving}
               onClick={onClose}
               aria-label={t.common.close}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+              className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="px-6 py-2 bg-slate-900/50 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+        <div className="px-6 py-2.5 bg-panel border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[13px]">
           <div className="flex items-center justify-between gap-3 flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <div
-                className={`p-1 rounded-md shrink-0 ${
+                className={`p-1 rounded-[6px] shrink-0 border ${
                   form.includeInCv
-                    ? "bg-cyan-500/15 text-cyan-400 border border-cyan-500/30"
-                    : "bg-slate-800/80 text-slate-400 border border-slate-700/60"
+                    ? "bg-accent-subtle text-accent border-border-strong"
+                    : "bg-elevated text-text-secondary border-border"
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
               </div>
               <div className="truncate">
                 <span
-                  className={`text-xs font-semibold ${
-                    form.includeInCv ? "text-cyan-300" : "text-slate-300"
+                  className={`text-[13px] font-semibold ${
+                    form.includeInCv ? "text-text-primary" : "text-text-secondary"
                   }`}
                 >
                   {form.includeInCv ? "Viñeta activa en Experiencia / CV" : "Solo en Bitácora"}
@@ -196,27 +196,27 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 onChange={(e) => form.setIncludeInCv(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-8 h-4 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-cyan-500" />
+              <div className="w-8 h-4 bg-elevated border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-elevated after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-text-secondary peer-checked:after:bg-elevated after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-accent peer-checked:border-accent" />
             </label>
           </div>
 
-          <span className="hidden sm:inline text-slate-700">·</span>
+          <span className="hidden sm:inline text-border-strong">·</span>
 
           <div className="flex items-center justify-between gap-3 flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <div
-                className={`p-1 rounded-md shrink-0 ${
+                className={`p-1 rounded-[6px] shrink-0 border ${
                   form.isPublic
-                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                    : "bg-slate-800/80 text-slate-400 border border-slate-700/60"
+                    ? "bg-accent-subtle text-accent border-border-strong"
+                    : "bg-elevated text-text-secondary border-border"
                 }`}
               >
                 {form.isPublic ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
               </div>
               <div className="truncate">
                 <span
-                  className={`text-xs font-semibold ${
-                    form.isPublic ? "text-emerald-300" : "text-slate-300"
+                  className={`text-[13px] font-semibold ${
+                    form.isPublic ? "text-text-primary" : "text-text-secondary"
                   }`}
                 >
                   {form.isPublic ? "Visible en Vitrina Pública" : "Bóveda Privada"}
@@ -236,7 +236,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 onChange={(e) => form.setIsPublic(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-8 h-4 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-500" />
+              <div className="w-8 h-4 bg-elevated border border-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-elevated after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-text-secondary peer-checked:after:bg-elevated after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-accent peer-checked:border-accent" />
             </label>
           </div>
         </div>
@@ -245,9 +245,9 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
           {restoredDraft && (
             <div
               role="status"
-              className="p-3 rounded-xl bg-cyan-950/45 border border-cyan-700/60 text-cyan-100 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <RotateCcw className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              <RotateCcw className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>
                 Borrador restaurado desde{" "}
                 <strong className="font-mono">v{restoredDraft.versionNumber}</strong>.
@@ -259,9 +259,9 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
           {(form.saveError || deleteError) && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{deleteError || form.saveError}</span>
             </div>
           )}
@@ -339,7 +339,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
             onRemoveTag={form.removeTag}
           />
 
-          <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800">
+          <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border">
             <div className="flex items-center gap-2">
               {initialData?.id && onDelete ? (
                 confirmDelete ? (
@@ -363,7 +363,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                           setIsDeleting(false);
                         }
                       }}
-                      className="px-3 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-500 rounded-lg transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-3 py-1.5 text-[13px] font-semibold text-text-inverse bg-text-primary hover:bg-accent-hover rounded-[6px] transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
                     >
                       {isDeleting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -384,7 +384,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                       type="button"
                       disabled={isDeleting}
                       onClick={() => setConfirmDelete(false)}
-                      className="px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+                      className="px-2.5 py-1.5 text-[13px] font-semibold text-text-primary bg-transparent hover:bg-accent-subtle border border-border-strong rounded-[6px] transition-colors disabled:opacity-40"
                     >
                       {t.common.cancel}
                     </button>
@@ -394,7 +394,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                     type="button"
                     disabled={form.isSaving || isDeleting}
                     onClick={() => setConfirmDelete(true)}
-                    className="px-3 py-1.5 text-xs font-medium text-red-300 hover:text-red-200 bg-red-950/30 hover:bg-red-950/60 border border-red-800/50 rounded-lg transition-colors inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="px-3 py-1.5 text-[13px] font-semibold text-text-primary bg-transparent hover:bg-accent-subtle border border-border-strong rounded-[6px] transition-colors inline-flex items-center gap-1.5 disabled:opacity-40"
                     title={tl.deleteLogTooltip}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -402,12 +402,12 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   </button>
                 )
               ) : (
-                <span className="text-[11px] font-mono text-slate-500 hidden sm:inline">
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 text-[10px]">
+                <span className="text-[12px] font-mono text-text-muted hidden sm:inline">
+                  <kbd className="px-1.5 py-0.5 rounded-[4px] bg-panel text-text-secondary border border-border text-[11px]">
                     Ctrl / ⌘
                   </kbd>{" "}
                   +{" "}
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 text-[10px]">
+                  <kbd className="px-1.5 py-0.5 rounded-[4px] bg-panel text-text-secondary border border-border text-[11px]">
                     Enter
                   </kbd>{" "}
                   para guardar rápido
@@ -420,14 +420,14 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                 type="button"
                 disabled={form.isSaving || isDeleting}
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+                className="px-4 py-2 text-[13px] font-semibold text-text-primary bg-transparent hover:bg-accent-subtle border border-border-strong rounded-[6px] transition-colors disabled:opacity-40"
               >
                 {t.common.cancel}
               </button>
               <button
                 type="submit"
                 disabled={!form.title.trim() || form.isSaving || isDeleting}
-                className="px-5 py-2 text-xs font-bold text-slate-950 bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 rounded-lg shadow-sm shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-1.5"
+                className="px-5 py-2 text-[13px] font-semibold text-accent-text bg-accent hover:bg-accent-hover rounded-[6px] shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
               >
                 {form.isSaving ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

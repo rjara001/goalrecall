@@ -139,23 +139,23 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="bg-[#0B111E] border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+        className="bg-canvas border border-border rounded-[12px] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-lg overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="career-goal-modal-title"
       >
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-panel">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <div className="w-9 h-9 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               <Target className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="career-goal-modal-title" className="text-base font-bold text-white">
+              <h2 id="career-goal-modal-title" className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {goal ? "Editar Objetivo de Carrera" : "Nuevo Objetivo de Carrera"}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-[13px] text-text-secondary">
                 Meta privada de crecimiento técnico, certificación, estudio o rol objetivo
               </p>
             </div>
@@ -165,24 +165,24 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
             disabled={isSaving}
             onClick={onClose}
             aria-label="Cerrar"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+            className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5 text-[13px]">
           {saveError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{saveError}</span>
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Meta u objetivo profesional *
             </label>
             <input
@@ -191,17 +191,17 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ej: Certificarme en CKA (Certified Kubernetes Administrator)"
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold block">Categoría</label>
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">Categoría</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as CareerGoalCategory)}
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
               >
                 {CATEGORY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -212,11 +212,11 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold block">Estado en hoja de ruta</label>
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">Estado en hoja de ruta</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as CareerGoalStatus)}
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
               >
                 {STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -227,7 +227,7 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-300 font-semibold block">
+              <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
                 Horizonte / Fecha objetivo
               </label>
               <input
@@ -235,13 +235,13 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
                 placeholder="Ej: 2026-Q3 o 2027"
-                className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white font-mono placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary font-mono placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               ¿Por qué este hito es estratégico para tu carrera?
             </label>
             <textarea
@@ -249,12 +249,12 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
               value={whyImportant}
               onChange={(e) => setWhyImportant(e.target.value)}
               placeholder="Ej: Valida operación productiva de clústeres para roles Staff Infrastructure / Platform Engineering."
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 resize-none"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong resize-none"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Checklist de hitos intermedios
             </label>
             <div className="flex gap-2">
@@ -269,14 +269,14 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
                   }
                 }}
                 placeholder="Ej: Completar simulacros de Killer.sh con >80%"
-                className="flex-1 bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
               />
               <button
                 type="button"
                 onClick={handleAddActionItem}
-                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg font-semibold flex items-center gap-1 whitespace-nowrap"
+                className="px-3.5 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] font-semibold text-[13px] flex items-center gap-1 whitespace-nowrap cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Añadir hito</span>
               </button>
             </div>
@@ -286,21 +286,21 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
                 {actionItems.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-950/70 border border-slate-800 rounded-lg"
+                    className="flex items-center justify-between gap-2 px-3 py-2 bg-panel border border-border rounded-[6px]"
                   >
                     <button
                       type="button"
                       onClick={() => handleToggleItem(item.id)}
-                      className="flex items-center gap-2 text-left flex-1 min-w-0"
+                      className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"
                     >
                       {item.done ? (
-                        <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <CheckSquare className="w-4 h-4 text-accent shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-slate-500 shrink-0" />
+                        <Square className="w-4 h-4 text-text-muted shrink-0" />
                       )}
                       <span
-                        className={`truncate ${
-                          item.done ? "line-through text-slate-500" : "text-slate-200"
+                        className={`truncate text-[13px] ${
+                          item.done ? "line-through text-text-muted" : "text-text-primary"
                         }`}
                       >
                         {item.text}
@@ -309,7 +309,7 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(item.id)}
-                      className="p-1 text-slate-500 hover:text-rose-400 transition-colors shrink-0"
+                      className="p-1 text-text-secondary hover:text-accent transition-colors shrink-0 cursor-pointer"
                       aria-label="Eliminar hito"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -321,7 +321,7 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-300 font-semibold block">
+            <label className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary block">
               Recursos, enlaces a temarios o notas privadas (Opcional)
             </label>
             <textarea
@@ -329,23 +329,23 @@ export const CareerGoalModal: React.FC<CareerGoalModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ej: Temario oficial, repositorio de labs, libros de referencia..."
-              className="w-full bg-[#080C14] border border-slate-700 rounded-lg px-3 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 resize-none"
+              className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong resize-none"
             />
           </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-xl transition-colors disabled:opacity-40"
+              className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors disabled:opacity-40 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 disabled:opacity-50 text-slate-950 font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5"
+              className="px-5 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text text-[13px] font-semibold rounded-[6px] shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>

@@ -48,22 +48,22 @@ function getStatusBadge(status: RevisionFieldDiff["status"]): {
     case "added":
       return {
         label: "Añadido",
-        classes: "bg-emerald-950/70 border-emerald-700/60 text-emerald-300",
+        classes: "bg-accent-subtle border-border-strong text-accent",
       };
     case "removed":
       return {
         label: "Eliminado",
-        classes: "bg-rose-950/70 border-rose-700/60 text-rose-300",
+        classes: "bg-panel border-border-strong text-text-primary",
       };
     case "modified":
       return {
         label: "Modificado",
-        classes: "bg-amber-950/60 border-amber-700/60 text-amber-300",
+        classes: "bg-accent-subtle border-border-strong text-text-primary",
       };
     default:
       return {
         label: "Sin cambios",
-        classes: "bg-slate-900 border-slate-800 text-slate-500",
+        classes: "bg-elevated border-border text-text-muted",
       };
   }
 }
@@ -73,19 +73,19 @@ const renderWordSegments = (
   emptyFallback: string
 ) => {
   if (segments.length === 0) {
-    return <span className="italic text-slate-500">{emptyFallback}</span>;
+    return <span className="italic text-text-muted">{emptyFallback}</span>;
   }
 
   return (
-    <span className="whitespace-pre-wrap break-words leading-relaxed">
+    <span className="whitespace-pre-wrap break-words leading-[1.5]">
       {segments.map((seg, idx) => {
         if (seg.type === "added") {
           return (
             <ins
               key={idx}
-              className="no-underline bg-emerald-950/80 text-emerald-200 border border-emerald-700/50 rounded-sm px-1 py-0.5 mx-0.5"
+              className="no-underline bg-accent-subtle text-text-primary border border-border-strong rounded-[4px] px-1 py-0.5 mx-0.5"
             >
-              <span className="select-none font-mono text-[10px] text-emerald-400 mr-0.5">
+              <span className="select-none font-mono text-[11px] text-accent mr-0.5">
                 +
               </span>
               {seg.text}
@@ -96,9 +96,9 @@ const renderWordSegments = (
           return (
             <del
               key={idx}
-              className="line-through decoration-rose-400/80 bg-rose-950/80 text-rose-200 border border-rose-700/50 rounded-sm px-1 py-0.5 mx-0.5"
+              className="line-through decoration-text-secondary bg-panel text-text-secondary border border-border rounded-[4px] px-1 py-0.5 mx-0.5"
             >
-              <span className="select-none font-mono text-[10px] text-rose-400 mr-0.5 no-underline inline-block">
+              <span className="select-none font-mono text-[11px] text-text-secondary mr-0.5 no-underline inline-block">
                 −
               </span>
               {seg.text}
@@ -106,7 +106,7 @@ const renderWordSegments = (
           );
         }
         return (
-          <span key={idx} className="text-slate-200">
+          <span key={idx} className="text-text-primary">
             {seg.text}
           </span>
         );
@@ -179,20 +179,20 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[75] isolate bg-black/85 flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[75] isolate bg-[#2B1810]/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="revision-diff-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[92vh] bg-[#0B101D] border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-5xl max-h-[92vh] bg-canvas border border-border rounded-[12px] shadow-lg flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-[#0D1323] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-border bg-panel flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-cyan-400 text-[11px] font-mono uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-accent text-[12px] font-mono uppercase tracking-[0.08em]">
               <GitCompare className="w-3.5 h-3.5 shrink-0" />
               <span>
                 Comparación Visual ·{" "}
@@ -201,7 +201,7 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
             </div>
             <h3
               id="revision-diff-title"
-              className="text-sm sm:text-base font-bold text-white mt-0.5 truncate"
+              className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary mt-0.5 truncate"
             >
               {state.entityTitle}
             </h3>
@@ -211,26 +211,26 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
             <button
               type="button"
               onClick={() => onRestoreRevision(baseRev)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
               title={`Precargar v${baseRev.versionNumber} en el editor sin guardar`}
             >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
+              <RotateCcw className="w-3.5 h-3.5 text-text-secondary" />
               <span>Restaurar v{baseRev.versionNumber}</span>
             </button>
             <button
               type="button"
               onClick={() => onRestoreRevision(targetRev)}
-              className="px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-800/70 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors shadow-sm"
               title={`Precargar v${targetRev.versionNumber} en el editor sin guardar`}
             >
-              <RotateCcw className="w-3.5 h-3.5 text-cyan-300" />
+              <RotateCcw className="w-3.5 h-3.5" />
               <span>Restaurar v{targetRev.versionNumber}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Cerrar comparador"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1.5 rounded-[6px] text-text-secondary hover:text-text-primary hover:bg-accent-subtle transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -238,17 +238,17 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
         </div>
 
         {/* Version Selectors & View Controls */}
-        <div className="px-5 py-3 border-b border-slate-800/80 bg-[#080C14] flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-3 border-b border-border bg-canvas flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs">
-              <span className="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-amber-200 font-mono font-bold text-[11px]">
+            <label className="flex items-center gap-1.5 text-[13px]">
+              <span className="px-2 py-0.5 rounded-[4px] bg-panel border border-border-strong text-text-secondary font-mono font-medium text-[12px]">
                 A
               </span>
               <select
                 value={baseRev.id}
                 onChange={(e) => setBaseId(e.target.value)}
                 aria-label="Versión A base"
-                className="bg-[#0B101D] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono tabular-nums focus:outline-none focus:border-cyan-500"
+                className="bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[12px] text-text-primary font-mono tabular-nums focus:outline-none focus:border-border-strong"
               >
                 {state.revisions.map((rev) => (
                   <option key={rev.id} value={rev.id}>
@@ -263,20 +263,20 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
               type="button"
               onClick={handleSwapVersions}
               title="Intercambiar Versión A y Versión B"
-              className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-cyan-300 transition-colors"
+              className="p-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary hover:text-accent transition-colors"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
             </button>
 
-            <label className="flex items-center gap-1.5 text-xs">
-              <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-200 font-mono font-bold text-[11px]">
+            <label className="flex items-center gap-1.5 text-[13px]">
+              <span className="px-2 py-0.5 rounded-[4px] bg-accent-subtle border border-border-strong text-accent font-mono font-medium text-[12px]">
                 B
               </span>
               <select
                 value={targetRev.id}
                 onChange={(e) => setTargetId(e.target.value)}
                 aria-label="Versión B comparada"
-                className="bg-[#0B101D] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono tabular-nums focus:outline-none focus:border-cyan-500"
+                className="bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[12px] text-text-primary font-mono tabular-nums focus:outline-none focus:border-border-strong"
               >
                 {state.revisions.map((rev) => (
                   <option key={rev.id} value={rev.id}>
@@ -289,38 +289,38 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-mono tabular-nums text-slate-400 mr-1">
+            <span className="text-[12px] font-mono tabular-nums text-text-secondary mr-1">
               {changedCount}{" "}
               {changedCount === 1 ? "campo cambiado" : "campos cambiados"}
             </span>
 
             <div
-              className="inline-flex items-center p-0.5 rounded-lg bg-[#0B101D] border border-slate-800"
+              className="inline-flex items-center p-0.5 rounded-[6px] bg-panel border border-border"
               role="group"
               aria-label="Modo de visualización"
             >
               <button
                 type="button"
                 onClick={() => setLayoutMode("side_by_side")}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                className={`px-2.5 py-1 rounded-[4px] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   layoutMode === "side_by_side"
-                    ? "bg-slate-800 text-white border border-slate-700"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-elevated text-text-primary border border-border-strong shadow-sm"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                <Columns2 className="w-3.5 h-3.5 text-cyan-400" />
+                <Columns2 className="w-3.5 h-3.5 text-accent" />
                 <span>Lado a Lado</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode("unified")}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                className={`px-2.5 py-1 rounded-[4px] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
                   layoutMode === "unified"
-                    ? "bg-slate-800 text-white border border-slate-700"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-elevated text-text-primary border border-border-strong shadow-sm"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
-                <Rows3 className="w-3.5 h-3.5 text-cyan-400" />
+                <Rows3 className="w-3.5 h-3.5 text-accent" />
                 <span>Unificada</span>
               </button>
             </div>
@@ -328,20 +328,20 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
             <button
               type="button"
               onClick={() => setHideUnchanged((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+              className={`px-2.5 py-1.5 rounded-[6px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
                 hideUnchanged
-                  ? "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
-                  : "bg-cyan-950/60 border-cyan-800/60 text-cyan-200 hover:bg-cyan-950"
+                  ? "bg-transparent border-border-strong text-text-primary hover:bg-accent-subtle"
+                  : "bg-accent-subtle border-border-strong text-accent"
               }`}
             >
               {hideUnchanged ? (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                  <Eye className="w-3.5 h-3.5 text-accent" />
                   <span>Mostrar sin cambios</span>
                 </>
               ) : (
                 <>
-                  <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                  <EyeOff className="w-3.5 h-3.5 text-accent" />
                   <span>Ocultar sin cambios</span>
                 </>
               )}
@@ -351,8 +351,8 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
 
         {/* Changed Fields Quick Index */}
         {changedCount > 0 && (
-          <div className="px-5 py-2 border-b border-slate-800/70 bg-[#090E18] flex flex-wrap items-center gap-1.5 shrink-0">
-            <span className="text-[11px] font-mono text-slate-400 mr-1">
+          <div className="px-5 py-2 border-b border-border bg-panel flex flex-wrap items-center gap-1.5 shrink-0">
+            <span className="text-[12px] font-mono text-text-secondary mr-1">
               {state.entityType === "log"
                 ? "Partes del logro modificadas:"
                 : "Secciones de experiencia modificadas:"}
@@ -363,10 +363,10 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                 <a
                   key={f.field}
                   href={`#diff-field-${f.field}`}
-                  className="px-2 py-0.5 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] text-cyan-300 hover:text-cyan-200 transition-colors"
+                  className="px-2 py-0.5 rounded-[4px] bg-elevated hover:bg-accent-subtle border border-border text-[12px] font-mono text-accent transition-colors"
                 >
-                  <span className="text-slate-400">{f.section} · </span>
-                  <span className="font-semibold">{f.label}</span>
+                  <span className="text-text-secondary">{f.section} · </span>
+                  <span className="font-medium">{f.label}</span>
                 </a>
               ))}
           </div>
@@ -375,12 +375,12 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
         {/* Field-by-field Diff Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
           {visibleDiffs.length === 0 ? (
-            <div className="p-8 rounded-xl bg-[#080C14] border border-slate-800 text-center space-y-3">
-              <p className="text-sm font-semibold text-slate-200">
+            <div className="p-8 rounded-[9px] bg-panel border border-border text-center space-y-3">
+              <p className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary">
                 No hay diferencias entre v{baseRev.versionNumber} y v
                 {targetRev.versionNumber}
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-[14px] text-text-secondary">
                 Todos los campos normalizados coinciden entre las dos versiones
                 seleccionadas.
               </p>
@@ -388,7 +388,7 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setHideUnchanged(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 transition-colors"
+                  className="px-3.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-[13px] font-semibold text-text-primary transition-colors"
                 >
                   Mostrar los {fieldDiffs.length} campos de todas formas
                 </button>
@@ -403,22 +403,22 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                 <section
                   id={`diff-field-${field.field}`}
                   key={field.field}
-                  className="rounded-xl bg-[#080C14] border border-slate-800"
+                  className="rounded-[9px] bg-elevated border border-border shadow-sm"
                 >
-                  <div className="sticky top-0 z-10 px-4 py-2.5 bg-[#101829] border-b border-slate-800 rounded-t-xl flex items-start justify-between gap-3">
+                  <div className="sticky top-0 z-10 px-4 py-2.5 bg-panel border-b border-border rounded-t-[9px] flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400">
+                      <div className="text-[12px] font-mono uppercase tracking-[0.08em] text-text-secondary">
                         {state.entityType === "log" ? "Propiedad del logro" : "Sección de experiencia"} · {field.section}
                       </div>
-                      <h4 className="text-xs sm:text-sm font-bold text-white tracking-tight mt-0.5">
+                      <h4 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary mt-0.5">
                         {field.propertyLabel}
                       </h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[13px] text-text-secondary mt-0.5">
                         {field.hint}
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold shrink-0 mt-0.5 ${badge.classes}`}
+                      className={`px-[9px] py-[3px] rounded-full border font-mono text-[12px] font-medium shrink-0 mt-0.5 ${badge.classes}`}
                     >
                       {badge.label}
                     </span>
@@ -426,28 +426,28 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
 
                   {isList && field.listLines ? (
                     layoutMode === "unified" ? (
-                      <div className="p-3.5 space-y-1.5 text-xs">
+                      <div className="p-3.5 space-y-1.5 text-[14px]">
                         {field.listLines.length === 0 ? (
-                          <span className="italic text-slate-500">(lista vacía)</span>
+                          <span className="italic text-text-muted">(lista vacía)</span>
                         ) : (
                           field.listLines.map((line, idx) => (
                             <div
                               key={idx}
-                              className={`px-2.5 py-1.5 rounded-lg border flex items-start gap-2 leading-relaxed ${
+                              className={`px-2.5 py-1.5 rounded-[6px] border flex items-start gap-2 leading-[1.5] ${
                                 line.type === "added"
-                                  ? "bg-emerald-950/45 border-emerald-800/50 text-emerald-200"
+                                  ? "bg-accent-subtle border-border-strong text-text-primary"
                                   : line.type === "removed"
-                                    ? "bg-rose-950/45 border-rose-800/50 text-rose-200 line-through decoration-rose-400/80"
-                                    : "bg-slate-900/40 border-slate-800/70 text-slate-300"
+                                    ? "bg-panel border-border text-text-secondary line-through decoration-text-secondary"
+                                    : "bg-canvas border-border text-text-primary"
                               }`}
                             >
                               <span
-                                className={`font-mono font-bold select-none shrink-0 ${
+                                className={`font-mono font-medium select-none shrink-0 ${
                                   line.type === "added"
-                                    ? "text-emerald-400"
+                                    ? "text-accent"
                                     : line.type === "removed"
-                                      ? "text-rose-400"
-                                      : "text-slate-500"
+                                      ? "text-text-secondary"
+                                      : "text-text-muted"
                                 }`}
                               >
                                 {line.type === "added"
@@ -462,30 +462,30 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                         )}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800/80 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border text-[14px]">
                         <div className="p-3.5 space-y-1.5">
-                          <p className="text-[10px] font-mono uppercase tracking-wider text-amber-300/90 mb-2">
+                          <p className="text-[12px] font-mono uppercase tracking-[0.08em] text-text-secondary mb-2">
                             Versión A · v{baseRev.versionNumber}
                           </p>
                           {field.listLines.filter((l) => l.type !== "added").length === 0 ? (
-                            <span className="italic text-slate-500">(sin elementos)</span>
+                            <span className="italic text-text-muted">(sin elementos)</span>
                           ) : (
                             field.listLines
                               .filter((l) => l.type !== "added")
                               .map((line, idx) => (
                                 <div
                                   key={idx}
-                                  className={`px-2.5 py-1.5 rounded-lg border flex items-start gap-2 leading-relaxed ${
+                                  className={`px-2.5 py-1.5 rounded-[6px] border flex items-start gap-2 leading-[1.5] ${
                                     line.type === "removed"
-                                      ? "bg-rose-950/45 border-rose-800/50 text-rose-200 line-through decoration-rose-400/80"
-                                      : "bg-slate-900/40 border-slate-800/70 text-slate-300"
+                                      ? "bg-panel border-border-strong text-text-secondary line-through decoration-text-secondary"
+                                      : "bg-canvas border-border text-text-primary"
                                   }`}
                                 >
                                   <span
-                                    className={`font-mono font-bold select-none shrink-0 ${
+                                    className={`font-mono font-medium select-none shrink-0 ${
                                       line.type === "removed"
-                                        ? "text-rose-400"
-                                        : "text-slate-500"
+                                        ? "text-text-secondary"
+                                        : "text-text-muted"
                                     }`}
                                   >
                                     {line.type === "removed" ? "−" : "•"}
@@ -497,28 +497,28 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                         </div>
 
                         <div className="p-3.5 space-y-1.5">
-                          <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-300/90 mb-2">
+                          <p className="text-[12px] font-mono uppercase tracking-[0.08em] text-accent mb-2">
                             Versión B · v{targetRev.versionNumber}
                           </p>
                           {field.listLines.filter((l) => l.type !== "removed").length === 0 ? (
-                            <span className="italic text-slate-500">(sin elementos)</span>
+                            <span className="italic text-text-muted">(sin elementos)</span>
                           ) : (
                             field.listLines
                               .filter((l) => l.type !== "removed")
                               .map((line, idx) => (
                                 <div
                                   key={idx}
-                                  className={`px-2.5 py-1.5 rounded-lg border flex items-start gap-2 leading-relaxed ${
+                                  className={`px-2.5 py-1.5 rounded-[6px] border flex items-start gap-2 leading-[1.5] ${
                                     line.type === "added"
-                                      ? "bg-emerald-950/45 border-emerald-800/50 text-emerald-200"
-                                      : "bg-slate-900/40 border-slate-800/70 text-slate-300"
+                                      ? "bg-accent-subtle border-border-strong text-text-primary"
+                                      : "bg-canvas border-border text-text-primary"
                                   }`}
                                 >
                                   <span
-                                    className={`font-mono font-bold select-none shrink-0 ${
+                                    className={`font-mono font-medium select-none shrink-0 ${
                                       line.type === "added"
-                                        ? "text-emerald-400"
-                                        : "text-slate-500"
+                                        ? "text-accent"
+                                        : "text-text-muted"
                                     }`}
                                   >
                                     {line.type === "added" ? "+" : "•"}
@@ -531,13 +531,13 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                       </div>
                     )
                   ) : layoutMode === "unified" ? (
-                    <div className="p-3.5 text-xs">
+                    <div className="p-3.5 text-[14px]">
                       {renderWordSegments(field.unifiedSegments, "(vacío)")}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800/80 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border text-[14px]">
                       <div className="p-3.5 space-y-1.5">
-                        <p className="text-[10px] font-mono uppercase tracking-wider text-amber-300/90">
+                        <p className="text-[12px] font-mono uppercase tracking-[0.08em] text-text-secondary">
                           Versión A · v{baseRev.versionNumber}
                         </p>
                         <div>
@@ -545,7 +545,7 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
                         </div>
                       </div>
                       <div className="p-3.5 space-y-1.5">
-                        <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-300/90">
+                        <p className="text-[12px] font-mono uppercase tracking-[0.08em] text-accent">
                           Versión B · v{targetRev.versionNumber}
                         </p>
                         <div>

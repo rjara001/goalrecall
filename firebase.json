@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181",
     "rules": "firestore.rules"
   },
   "functions": [

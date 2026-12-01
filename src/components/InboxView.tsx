@@ -101,56 +101,60 @@ export const InboxView: React.FC<InboxViewProps> = ({
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Inbox Header */}
-      <div className="p-6 bg-slate-900/80 border border-slate-800 rounded-2xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <div className="p-6 bg-panel border border-border rounded-[9px] shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
+          <span className="text-[12px] font-mono font-medium text-text-secondary uppercase tracking-[0.08em]">
             {t.inbox.title}
           </span>
-          <h2 className="text-xl font-bold text-white tracking-tight mt-0.5">{t.inbox.title}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">{t.inbox.subtitle}</p>
+          <h2 className="font-heading text-[28px] leading-[1.2] tracking-[-0.02em] font-semibold text-text-primary mt-0.5">
+            {t.inbox.title}
+          </h2>
+          <p className="text-[14px] leading-[1.5] text-text-secondary mt-1">{t.inbox.subtitle}</p>
         </div>
 
         {/* Filter Tabs */}
-        <div className="flex flex-wrap items-center p-1 bg-[#080C14] border border-slate-700/80 rounded-lg text-xs font-medium shrink-0 gap-0.5">
+        <div className="flex flex-wrap items-center p-1 bg-canvas border border-border rounded-[9px] text-[13px] font-medium shrink-0 gap-0.5">
           <button
             onClick={() => setFilter("all")}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-              filter === "all" ? "bg-slate-800 text-white font-semibold" : "text-slate-400 hover:text-white"
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+              filter === "all"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary"
             }`}
           >
             {t.common.all} ({messages.length})
           </button>
           <button
             onClick={() => setFilter("ecosystem")}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 tabular-nums ${
               filter === "ecosystem"
-                ? "bg-slate-800 text-cyan-300 font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary"
             }`}
           >
             Git / Jira ({ecosystemCount})
           </button>
           <button
             onClick={() => setFilter("visitors")}
-            className={`px-3 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors whitespace-nowrap shrink-0 tabular-nums ${
               filter === "visitors"
-                ? "bg-slate-800 text-white font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary"
             }`}
           >
             Reclutadores ({visitorCount})
           </button>
           <button
             onClick={() => setFilter("unread")}
-            className={`px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums ${
+            className={`px-3 py-1.5 rounded-[6px] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums ${
               filter === "unread"
-                ? "bg-slate-800 text-cyan-300 font-semibold"
-                : "text-slate-400 hover:text-white"
+                ? "bg-accent-subtle text-accent font-semibold"
+                : "text-text-secondary hover:text-text-primary"
             }`}
           >
             <span>Sin leer</span>
             {unreadCount > 0 && (
-              <span className="px-1.5 py-0.5 bg-red-500 text-white rounded-full text-[10px] font-mono font-bold tabular-nums">
+              <span className="px-[9px] py-[2px] bg-accent text-accent-text rounded-full text-[12px] font-mono font-medium tabular-nums">
                 {unreadCount}
               </span>
             )}
@@ -169,16 +173,16 @@ export const InboxView: React.FC<InboxViewProps> = ({
       {actionError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-center justify-between gap-3"
+          className="p-3.5 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-center justify-between gap-3"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
             <span>{actionError}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="text-[11px] font-semibold text-red-300 hover:text-white shrink-0"
+            className="text-[12px] font-semibold text-text-secondary hover:text-text-primary shrink-0"
           >
             Ocultar
           </button>
@@ -187,12 +191,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
       {/* Messages List */}
       {filteredMessages.length === 0 ? (
-        <div className="text-center py-16 px-4 border border-dashed border-slate-800 rounded-2xl bg-slate-900/20">
-          <div className="w-12 h-12 rounded-full bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <div className="text-center py-16 px-4 border border-dashed border-border-strong rounded-[9px] bg-panel">
+          <div className="w-12 h-12 rounded-full bg-elevated border border-border text-text-secondary flex items-center justify-center mx-auto mb-3">
             <Inbox className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-white mb-1">{t.inbox.emptyTitle}</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">{t.inbox.emptyDesc}</p>
+          <h3 className="font-heading text-[18px] font-semibold text-text-primary mb-1">
+            {t.inbox.emptyTitle}
+          </h3>
+          <p className="text-[14px] text-text-secondary max-w-sm mx-auto">{t.inbox.emptyDesc}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -204,44 +210,46 @@ export const InboxView: React.FC<InboxViewProps> = ({
             return (
               <article
                 key={msg.id}
-                className={`p-5 rounded-xl border transition-all ${
+                className={`p-5 rounded-[9px] border transition-all shadow-sm ${
                   msg.read
-                    ? "bg-slate-900/40 border-slate-800/80 text-slate-300"
-                    : "bg-slate-900/90 border-cyan-500/40 shadow-sm shadow-cyan-950/20"
+                    ? "bg-panel border-border text-text-secondary"
+                    : "bg-elevated border-border-strong text-text-primary"
                 }`}
               >
                 {/* Top Row: Source / Sender & Date */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold font-mono shrink-0 border ${
                         msg.read
-                          ? "bg-slate-800 text-slate-400"
-                          : "bg-cyan-500/20 text-cyan-400 border border-cyan-500/40"
+                          ? "bg-elevated border-border text-text-secondary"
+                          : "bg-accent-subtle text-accent border-border-strong"
                       }`}
                     >
                       {renderItemIcon(msg)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-white truncate">{msg.name}</h4>
+                        <h4 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary truncate">
+                          {msg.name}
+                        </h4>
                         {msg.convertedLogId && (
-                          <span className="text-[11px] font-mono text-emerald-400 flex items-center gap-1 whitespace-nowrap shrink-0">
+                          <span className="text-[12px] font-mono text-accent flex items-center gap-1 whitespace-nowrap shrink-0">
                             <Check className="w-3 h-3" />
                             <span>Convertido a Logro</span>
                           </span>
                         )}
                       </div>
                       {msg.organization && (
-                        <p className="text-xs text-slate-400 flex items-center gap-1 truncate">
-                          <Building className="w-3 h-3 text-slate-500 shrink-0" />
+                        <p className="text-[12px] font-mono text-text-secondary flex items-center gap-1 truncate">
+                          <Building className="w-3 h-3 text-text-muted shrink-0" />
                           <span className="truncate">{msg.organization}</span>
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-slate-500 font-mono tabular-nums shrink-0">
+                  <div className="flex items-center gap-3 text-[12px] text-text-secondary font-mono tabular-nums shrink-0">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       {msg.date}
@@ -250,25 +258,25 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 </div>
 
                 {/* Body */}
-                <div className="py-3 border-t border-b border-slate-800/70 space-y-2.5 mb-3">
-                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
+                <div className="py-3 border-t border-b border-border space-y-2.5 mb-3">
+                  <p className="text-[14px] text-text-primary leading-[1.5] whitespace-pre-wrap">
                     {msg.message}
                   </p>
 
                   {isEco && draft && (
-                    <div className="pt-2 space-y-1.5 text-xs">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-cyan-300/90">
-                        <span>{draft.category}</span>
-                        <span className="text-slate-600">·</span>
+                    <div className="pt-2 space-y-1.5 text-[13px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-mono text-text-secondary">
+                        <span className="text-text-primary font-medium">{draft.category}</span>
+                        <span className="text-text-muted">·</span>
                         <span>{draft.project}</span>
                         {draft.tags.slice(0, 3).map((tag) => (
-                          <span key={tag} className="text-slate-400">
+                          <span key={tag} className="text-text-secondary">
                             {tag}
                           </span>
                         ))}
                       </div>
-                      <p className="text-slate-300">
-                        <span className="font-semibold text-white">Borrador XYZ:</span> {draft.impact}
+                      <p className="text-text-secondary">
+                        <span className="font-semibold text-text-primary">Borrador XYZ:</span> {draft.impact}
                       </p>
 
                       {draft.starDraft && (
@@ -276,7 +284,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           <button
                             type="button"
                             onClick={() => toggleStarPreview(msg.id)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400 hover:text-cyan-300 transition-colors"
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent hover:text-accent-hover transition-colors"
                           >
                             <span>{isStarExpanded ? "Ocultar formato STAR" : "Ver borrador STAR"}</span>
                             {isStarExpanded ? (
@@ -287,22 +295,30 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           </button>
 
                           {isStarExpanded && (
-                            <dl className="mt-2 pt-2 border-t border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
+                            <dl className="mt-2 pt-2 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2 text-[13px] text-text-secondary">
                               <div>
-                                <dt className="font-mono text-slate-500 uppercase">Situación</dt>
-                                <dd className="mt-0.5">{draft.starDraft.situation}</dd>
+                                <dt className="font-mono text-[12px] text-text-secondary uppercase tracking-[0.08em]">
+                                  Situación
+                                </dt>
+                                <dd className="mt-0.5 text-text-primary">{draft.starDraft.situation}</dd>
                               </div>
                               <div>
-                                <dt className="font-mono text-slate-500 uppercase">Tarea</dt>
-                                <dd className="mt-0.5">{draft.starDraft.task}</dd>
+                                <dt className="font-mono text-[12px] text-text-secondary uppercase tracking-[0.08em]">
+                                  Tarea
+                                </dt>
+                                <dd className="mt-0.5 text-text-primary">{draft.starDraft.task}</dd>
                               </div>
                               <div>
-                                <dt className="font-mono text-slate-500 uppercase">Acción</dt>
-                                <dd className="mt-0.5">{draft.starDraft.action}</dd>
+                                <dt className="font-mono text-[12px] text-text-secondary uppercase tracking-[0.08em]">
+                                  Acción
+                                </dt>
+                                <dd className="mt-0.5 text-text-primary">{draft.starDraft.action}</dd>
                               </div>
                               <div>
-                                <dt className="font-mono text-slate-500 uppercase">Resultado</dt>
-                                <dd className="mt-0.5 text-emerald-300">{draft.starDraft.result}</dd>
+                                <dt className="font-mono text-[12px] text-text-secondary uppercase tracking-[0.08em]">
+                                  Resultado
+                                </dt>
+                                <dd className="mt-0.5 text-text-primary font-medium">{draft.starDraft.result}</dd>
                               </div>
                             </dl>
                           )}
@@ -313,14 +329,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 </div>
 
                 {/* Actions Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   {isEco ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {onConvertSuggestionToLog && (
                         <button
                           type="button"
                           onClick={() => onConvertSuggestionToLog(msg)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors whitespace-nowrap shrink-0"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
@@ -339,12 +355,12 @@ export const InboxView: React.FC<InboxViewProps> = ({
                               "No se pudo guardar la sugerencia."
                             )
                           }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle text-text-primary font-semibold text-[13px] border border-border-strong transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
                         >
                           {busyMessageId === msg.id ? (
-                            <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+                            <Loader2 className="w-3.5 h-3.5 text-accent animate-spin" />
                           ) : (
-                            <Zap className="w-3.5 h-3.5 text-amber-400" />
+                            <Zap className="w-3.5 h-3.5 text-accent" />
                           )}
                           <span>{busyMessageId === msg.id ? "Guardando..." : "Guardar 1-clic"}</span>
                         </button>
@@ -354,7 +370,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           href={msg.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-slate-400 hover:text-white px-2 py-1 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary px-2 py-1 whitespace-nowrap shrink-0 font-medium"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Ver fuente</span>
@@ -363,21 +379,21 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <span className="text-slate-400 font-mono">{msg.email}</span>
+                      <span className="text-text-secondary font-mono text-[12px]">{msg.email}</span>
                       <button
                         onClick={() => handleCopyEmail(msg.email, msg.id)}
-                        className="p-1 hover:text-white text-slate-400 transition-colors"
+                        className="p-1 hover:text-text-primary text-text-secondary transition-colors"
                         title={il.copyEmailTooltip}
                       >
                         {copiedEmailId === msg.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <Check className="w-3.5 h-3.5 text-accent" />
                         ) : (
                           <Copy className="w-3.5 h-3.5" />
                         )}
                       </button>
                       <a
                         href={`mailto:${msg.email}?subject=Re:%20Captain's%20Log%20Inquiry`}
-                        className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 ml-2 font-medium whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 text-accent hover:text-accent-hover ml-2 font-semibold whitespace-nowrap shrink-0"
                       >
                         <Send className="w-3 h-3" />
                         <span>{t.publicDeck.contactDirectly}</span>
@@ -397,7 +413,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                             "No se pudo marcar como leído."
                           )
                         }
-                        className="px-2.5 py-1 text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 rounded transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+                        className="px-2.5 py-1 text-[13px] font-semibold bg-transparent hover:bg-accent-subtle text-text-primary border border-border-strong rounded-[6px] transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
                       >
                         {il.markAsRead}
                       </button>
@@ -412,7 +428,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                           "No se pudo eliminar el mensaje."
                         )
                       }
-                      className="p-1.5 text-slate-500 hover:text-red-400 transition-colors disabled:opacity-50"
+                      className="p-1.5 text-text-muted hover:text-accent transition-colors disabled:opacity-50"
                       title={isEco ? "Descartar sugerencia" : t.common.delete}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

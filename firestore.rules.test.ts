@@ -30,6 +30,7 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
       "match /certifications/{certificationId}",
       "match /careerGoals/{goalId}",
       "match /offers/{offerId}",
+      "match /qaBank/{qaId}",
       "match /inbox/{messageId}",
       "match /quotas/{quotaId}",
       "match /publicShowcases/{username}",
@@ -38,7 +39,7 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
     for (const m of requiredMatches) {
       expect(rulesText).toContain(m);
     }
-    expect(Object.keys(blueprint.firestore)).toHaveLength(14);
+    expect(Object.keys(blueprint.firestore)).toHaveLength(15);
   });
 
   it("prevents collection listing on users, publicShowcases, and proWaitlist", () => {
@@ -77,6 +78,7 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
       "isValidCertification(",
       "isValidCareerGoal(",
       "isValidJobOffer(",
+      "isValidQaEntry(",
       "isValidInboxMessage(",
       "isValidAiQuota(",
       "isValidPublicShowcase(",
@@ -88,5 +90,28 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
     expect(rulesText).toContain("incoming().createdAt == request.time");
     expect(rulesText).toContain("incoming().updatedAt == request.time");
     expect(rulesText).toContain("affectedKeys().hasOnly(");
+  });
+
+  it("allows optional metadata on JobOffer while enforcing non-empty content and anti-shadow fields", () => {
+    const offerValidatorBlock = rulesText.slice(
+      rulesText.indexOf("function isValidJobOffer"),
+      rulesText.indexOf("function isValidInboxMessage")
+    );
+    expect(rulesText).toContain("function hasMinimumOfferContent(data)");
+    expect(rulesText).toContain("data[fieldName].trim().size() > 0");
+    expect(rulesText).not.toContain("matches('.*[^ \\\\t\\\\r\\\\n].*')");
+    expect(offerValidatorBlock).toContain("hasMinimumOfferContent(data)");
+    expect(offerValidatorBlock).toContain("'honestAlignment'");
+    expect(offerValidatorBlock).toContain("'tailoredSelection'");
+    expect(offerValidatorBlock).toContain("'requirements'");
+    expect(offerValidatorBlock).toContain("'advanced'");
+    expect(offerValidatorBlock).toContain("'archived'");
+    expect(blueprint.entities.JobOfferDoc.required).toEqual([
+      "id",
+      "userId",
+      "status",
+      "createdAt",
+      "updatedAt",
+    ]);
   });
 });

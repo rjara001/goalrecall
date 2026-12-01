@@ -254,27 +254,27 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#2B1810]/60 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="exp-json-editor-title"
     >
-      <div className="w-full max-w-4xl bg-[#0B101D] border border-slate-800 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="w-full max-w-4xl bg-elevated border border-border rounded-[12px] shadow-lg flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h3
               id="exp-json-editor-title"
-              className="text-base sm:text-lg font-bold text-white flex items-center gap-2 truncate"
+              className="text-[18px] leading-[1.2] font-heading font-semibold text-text-primary flex items-center gap-2 truncate"
             >
-              <Braces className="w-4 h-4 text-cyan-400 shrink-0" />
+              <Braces className="w-4 h-4 text-accent shrink-0" />
               <span className="truncate">
                 {isEn
                   ? `Edit JSON · ${experience.company}`
                   : `Editar JSON · ${experience.company}`}
               </span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">
+            <p className="text-xs text-text-secondary mt-0.5 line-clamp-2">
               {isEn
                 ? "Replaces this experience's achievement set with the JSON below (IDs, userId and audit timestamps are protected; omitted achievements will be removed)."
                 : "Reemplaza el conjunto de logros de esta experiencia con este JSON (IDs, usuario y fechas de auditoría están protegidos; los logros omitidos se eliminarán)."}
@@ -285,31 +285,31 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
             disabled={isSaving}
             onClick={onClose}
             aria-label={isEn ? "Close" : "Cerrar"}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0 disabled:opacity-40"
+            className="p-1.5 rounded-[6px] text-text-secondary hover:text-text-primary hover:bg-panel transition-colors shrink-0 disabled:opacity-40"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Editor Toolbar */}
-        <div className="px-5 py-2.5 border-b border-slate-800/80 bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-2.5 border-b border-border bg-panel flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={!validation.valid || isSaving}
               onClick={handleFormatJson}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 bg-transparent hover:bg-accent-subtle disabled:opacity-40 text-text-primary text-xs font-semibold rounded-[6px] border border-border-strong flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <Wand2 className="w-3.5 h-3.5 text-cyan-400" />
+              <Wand2 className="w-3.5 h-3.5 text-accent" />
               <span>{isEn ? "Format JSON" : "Formatear"}</span>
             </button>
             <button
               type="button"
               disabled={!isDirty || isSaving}
               onClick={handleResetToOriginal}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 bg-transparent hover:bg-accent-subtle disabled:opacity-40 text-text-primary text-xs font-semibold rounded-[6px] border border-border-strong flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
+              <RotateCcw className="w-3.5 h-3.5 text-text-secondary" />
               <span>{isEn ? "Restore Original" : "Restaurar original"}</span>
             </button>
             {onOpenHistory && (
@@ -317,14 +317,14 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
                 type="button"
                 disabled={isSaving}
                 onClick={() => onOpenHistory(experience)}
-                className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium tabular-nums rounded-lg border border-slate-700 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                className="px-2.5 py-1.5 bg-transparent hover:bg-accent-subtle disabled:opacity-40 text-text-primary text-xs font-mono font-medium tabular-nums rounded-[6px] border border-border-strong flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 title={
                   isEn
                     ? "View revision history for this experience"
                     : "Ver historial de revisiones de esta experiencia"
                 }
               >
-                <History className="w-3.5 h-3.5 text-cyan-400" />
+                <History className="w-3.5 h-3.5 text-accent" />
                 <span>
                   {formatHistoryButtonLabel(
                     experience.updatesCount,
@@ -339,16 +339,16 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
             type="button"
             disabled={isSaving}
             onClick={triggerPreviousVersionDownload}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-[6px] border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
               hasDownloadedBackup
-                ? "bg-emerald-950/60 border-emerald-700/60 text-emerald-200 hover:bg-emerald-950/80"
-                : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                ? "bg-accent-subtle border-border-strong text-accent hover:bg-panel"
+                : "bg-transparent border-border-strong text-text-primary hover:bg-accent-subtle"
             }`}
           >
             {hasDownloadedBackup ? (
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-accent" />
             ) : (
-              <Download className="w-3.5 h-3.5 text-cyan-400" />
+              <Download className="w-3.5 h-3.5 text-accent" />
             )}
             <span>
               {hasDownloadedBackup
@@ -375,32 +375,32 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
             onKeyDown={handleTextareaKeyDown}
             spellCheck={false}
             aria-label={isEn ? "Experience JSON editor" : "Editor JSON de experiencia"}
-            className="w-full flex-1 min-h-[180px] sm:min-h-[220px] bg-[#080C14] border border-slate-800 focus:border-cyan-500 rounded-xl p-3.5 text-xs font-mono tabular-nums text-slate-100 leading-relaxed focus:outline-none resize-none"
+            className="w-full flex-1 min-h-[180px] sm:min-h-[220px] bg-canvas border border-border focus:border-border-strong rounded-[9px] p-3.5 text-xs font-mono tabular-nums text-text-primary leading-[1.5] focus:outline-none resize-none"
           />
 
           {/* Validation / Diff Summary Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1 shrink-0">
             {!validation.valid ? (
-              <div className="flex items-start gap-2 text-red-300" role="alert">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 text-accent font-medium" role="alert">
+                <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                 <span>{validation.error}</span>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-2 text-slate-300">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="font-medium text-emerald-300">
+              <div className="flex flex-wrap items-center gap-2 text-text-primary">
+                <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
+                <span className="font-semibold text-accent">
                   {isEn ? "Valid JSON" : "JSON válido"}
                 </span>
-                <span aria-hidden="true" className="text-slate-600">
+                <span aria-hidden="true" className="text-text-muted">
                   ·
                 </span>
-                <span className="text-slate-400 tabular-nums">
+                <span className="text-text-secondary tabular-nums font-mono">
                   {diffSummaryParts.join(" · ")}
                 </span>
               </div>
             )}
 
-            <span className="text-[11px] font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-text-secondary">
               {draftJson.split("\n").length} {isEn ? "lines" : "líneas"} ·{" "}
               {Math.max(1, Math.round(draftJson.length / 1024))} KB
             </span>
@@ -409,9 +409,9 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
           {saveError && (
             <div
               role="alert"
-              className="px-3 py-2 rounded-lg bg-red-950/70 border border-red-800/70 text-red-200 text-xs flex items-center gap-2 shrink-0"
+              className="px-3 py-2 rounded-[6px] bg-accent-subtle border border-border-strong text-text-primary text-xs flex items-center gap-2 shrink-0"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0" />
               <span>{saveError}</span>
             </div>
           )}
@@ -420,17 +420,17 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
           {showPreSaveBackupPrompt && validation.valid && (
             <div
               ref={preSavePromptRef}
-              className="p-3.5 rounded-xl bg-amber-950/35 border border-amber-700/50 space-y-2.5 shrink-0"
+              className="p-3.5 rounded-[9px] bg-panel border border-border-strong space-y-2.5 shrink-0"
             >
               <div className="flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                 <div className="space-y-0.5 text-xs">
-                  <p className="font-semibold text-amber-100">
+                  <p className="font-semibold text-text-primary">
                     {isEn
                       ? "Download a backup of the previous version before saving?"
                       : "¿Descargar respaldo de la versión anterior antes de guardar?"}
                   </p>
-                  <p className="text-amber-200/80">
+                  <p className="text-text-secondary">
                     {isEn
                       ? `Pending changes: ${diffSummaryParts.join(", ")}.`
                       : `Cambios a aplicar: ${diffSummaryParts.join(", ")}.`}
@@ -442,7 +442,7 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
                   type="button"
                   disabled={isSaving}
                   onClick={() => setShowPreSaveBackupPrompt(false)}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg border border-slate-700 transition-colors whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle text-text-primary text-[13px] font-semibold rounded-[6px] border border-border-strong transition-colors whitespace-nowrap shrink-0"
                 >
                   {isEn ? "Back to editing" : "Volver a editar"}
                 </button>
@@ -450,7 +450,7 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
                   type="button"
                   disabled={isSaving}
                   onClick={() => void commitSave(false)}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle text-text-primary text-[13px] font-semibold rounded-[6px] border border-border-strong transition-colors whitespace-nowrap shrink-0"
                 >
                   {isEn ? "Save without backup" : "Guardar sin descargar"}
                 </button>
@@ -458,7 +458,7 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
                   type="button"
                   disabled={isSaving}
                   onClick={() => void commitSave(true)}
-                  className="px-3.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-3.5 py-1.5 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text text-[13px] font-semibold rounded-[6px] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   {isSaving ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -477,12 +477,12 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-slate-800 flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-5 py-3.5 border-t border-border bg-panel flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg transition-colors text-xs disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold rounded-[6px] transition-colors text-[13px] disabled:opacity-40 whitespace-nowrap shrink-0"
           >
             {isEn ? "Cancel" : "Cancelar"}
           </button>
@@ -490,7 +490,7 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
             type="button"
             disabled={!validation.valid || isSaving || !validation.reconciled.hasChanges}
             onClick={handleRequestSave}
-            className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-bold rounded-lg transition-colors text-xs flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-45 disabled:cursor-not-allowed text-accent-text font-semibold rounded-[6px] transition-colors text-[13px] flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             {isSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

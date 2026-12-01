@@ -280,22 +280,22 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div
-        className="w-full max-w-xl bg-[#0D121F] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="w-full max-w-xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 pt-5 pb-3 border-b border-slate-800 bg-slate-900/70 shrink-0">
+        <div className="px-6 pt-5 pb-3 border-b border-border bg-panel shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+              <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
                 <Briefcase className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary flex items-center gap-2">
                   {st.headerTitle}
                 </h3>
-                <p className="text-[11px] text-slate-400">{st.headerSubtitle}</p>
+                <p className="text-[13px] text-text-secondary">{st.headerSubtitle}</p>
               </div>
             </div>
 
@@ -303,7 +303,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               type="button"
               disabled={isSavingSocial || isImporting}
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+              className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40"
             >
               <X className="w-4 h-4" />
             </button>
@@ -313,10 +313,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("social")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] text-[13px] font-semibold transition-colors border ${
                 activeTab === "social"
-                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                  ? "bg-accent-subtle text-accent border-border-strong shadow-sm"
+                  : "text-text-secondary border-transparent hover:text-text-primary hover:bg-accent-subtle"
               }`}
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -326,10 +326,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("backup")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] text-[13px] font-semibold transition-colors border ${
                 activeTab === "backup"
-                  ? "bg-purple-500/20 text-purple-300 border border-purple-500/40 shadow-sm"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                  ? "bg-accent-subtle text-accent border-border-strong shadow-sm"
+                  : "text-text-secondary border-transparent hover:text-text-primary hover:bg-accent-subtle"
               }`}
             >
               <Database className="w-3.5 h-3.5" />
@@ -339,10 +339,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab("language")}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] text-[13px] font-semibold transition-colors border ${
                 activeTab === "language"
-                  ? "bg-blue-500/20 text-blue-300 border border-blue-500/40 shadow-sm"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
+                  ? "bg-accent-subtle text-accent border-border-strong shadow-sm"
+                  : "text-text-secondary border-transparent hover:text-text-primary hover:bg-accent-subtle"
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
@@ -354,7 +354,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           </div>
         </div>
 
-        <div className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+        <div className="p-6 space-y-4 text-[14px] overflow-y-auto flex-1">
           {activeTab === "social" ? (
             <SettingsSocialTab
               st={st}
@@ -388,12 +388,12 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-3 border-t border-slate-800/80 bg-slate-900/40 flex items-center justify-between">
-          <p className="text-[11px] text-slate-500">{st.footerNotice}</p>
+        <div className="px-6 py-3 border-t border-border bg-panel flex items-center justify-between">
+          <p className="text-[12px] font-mono text-text-secondary">{st.footerNotice}</p>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+            className="px-4 py-1.5 text-[13px] font-semibold bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] transition-colors"
           >
             {st.closeBtn}
           </button>

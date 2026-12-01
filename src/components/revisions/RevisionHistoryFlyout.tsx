@@ -227,20 +227,20 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] isolate flex justify-end bg-black/80"
+      className="fixed inset-0 z-[70] isolate flex justify-end bg-[#2B1810]/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="revision-flyout-title"
       onClick={onClose}
     >
       <aside
-        className="w-full max-w-md h-full bg-[#0B101D] border-l border-slate-800 shadow-2xl flex flex-col"
+        className="w-full max-w-md h-full bg-canvas border-l border-border shadow-lg flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-800 bg-[#0D1323] flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-border bg-panel flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-cyan-400 text-[11px] font-mono uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-accent text-[12px] font-mono uppercase tracking-[0.08em]">
               <History className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {target.entityType === "log"
@@ -250,11 +250,11 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
             </div>
             <h3
               id="revision-flyout-title"
-              className="text-sm font-bold text-white mt-1 line-clamp-2 leading-snug"
+              className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary mt-1 line-clamp-2"
             >
               {target.title}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+            <p className="text-[12px] font-mono text-text-secondary mt-0.5 tabular-nums">
               Carga bajo demanda · Retención máx. {MAX_REVISIONS_PER_ENTITY} versiones
             </p>
           </div>
@@ -262,17 +262,17 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar historial"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+            className="p-1.5 rounded-[6px] text-text-secondary hover:text-text-primary hover:bg-accent-subtle transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {target.isDeleted && (
-          <div className="px-5 py-3 border-b border-amber-800/60 bg-amber-950/30 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-5 py-3 border-b border-border-strong bg-panel flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-start gap-2 min-w-0">
-              <Trash2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-[11px] text-amber-200 leading-snug">
+              <Trash2 className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+              <p className="text-[13px] text-text-primary leading-[1.4]">
                 Este registro está eliminado. Puedes revisar sus versiones o recuperarlo.
               </p>
             </div>
@@ -281,7 +281,7 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                 type="button"
                 disabled={isRecovering}
                 onClick={() => void handleRecoverClick()}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
+                className="px-2.5 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
               >
                 {isRecovering ? (
                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -296,22 +296,22 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
 
         {/* Search & Selection Toolbar for A vs B */}
         {!isLoading && !error && revisions.length > 0 && (
-          <div className="px-5 py-3 border-b border-slate-800/90 bg-[#080C14] flex flex-col gap-2.5 shrink-0">
+          <div className="px-5 py-3 border-b border-border bg-canvas flex flex-col gap-2.5 shrink-0">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={versionSearch}
                 onChange={(e) => setVersionSearch(e.target.value)}
                 placeholder="Buscar versión, campo o texto..."
-                className="w-full pl-8 pr-7 py-1.5 bg-slate-900/90 border border-slate-800 focus:border-cyan-500/60 rounded-lg text-xs text-slate-200 placeholder:text-slate-500 outline-none transition-colors"
+                className="w-full pl-8 pr-7 py-1.5 bg-elevated border border-border focus:border-border-strong rounded-[6px] text-[13px] text-text-primary placeholder:text-text-muted outline-none transition-colors"
               />
               {versionSearch && (
                 <button
                   type="button"
                   onClick={() => setVersionSearch("")}
                   aria-label="Limpiar búsqueda de versiones"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -320,18 +320,18 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
 
             {revisions.length >= 2 && (
               <>
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-slate-400">
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-text-secondary">
                     Seleccionadas:{" "}
-                    <strong className="font-mono tabular-nums text-amber-300">
+                    <strong className="font-mono tabular-nums text-text-primary">
                       A = v{selectedBase?.versionNumber ?? "—"}
                     </strong>{" "}
                     vs{" "}
-                    <strong className="font-mono tabular-nums text-emerald-300">
+                    <strong className="font-mono tabular-nums text-accent">
                       B = v{selectedTarget?.versionNumber ?? "—"}
                     </strong>
                   </span>
-                  <span className="font-mono tabular-nums text-slate-500">
+                  <span className="font-mono tabular-nums text-text-muted">
                     {filteredRevisions.length}
                     {versionSearch ? `/${revisions.length}` : ""}{" "}
                     {revisions.length === 1 ? "versión" : "versiones"}
@@ -351,7 +351,7 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                         });
                       }
                     }}
-                    className="flex-1 px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    className="flex-1 px-3 py-2 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-45 disabled:cursor-not-allowed text-accent-text font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                   >
                     <GitCompare className="w-3.5 h-3.5" />
                     <span>
@@ -374,25 +374,25 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
               {[0, 1, 2].map((idx) => (
                 <div
                   key={idx}
-                  className="p-3.5 rounded-xl bg-[#080C14] border border-slate-800 space-y-2.5"
+                  className="p-3.5 rounded-[9px] bg-panel border border-border space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="h-4 w-24 rounded bg-slate-800" />
-                    <div className="h-3.5 w-28 rounded bg-slate-800" />
+                    <div className="h-4 w-24 rounded-[4px] bg-accent-subtle" />
+                    <div className="h-3.5 w-28 rounded-[4px] bg-accent-subtle" />
                   </div>
-                  <div className="h-3 w-3/4 rounded bg-slate-800/80" />
-                  <div className="h-7 w-40 rounded bg-slate-800/60" />
+                  <div className="h-3 w-3/4 rounded-[4px] bg-accent-subtle" />
+                  <div className="h-7 w-40 rounded-[4px] bg-accent-subtle" />
                 </div>
               ))}
             </div>
           ) : error ? (
             <div
               role="alert"
-              className="p-4 rounded-xl bg-red-950/60 border border-red-800/70 text-red-200 text-xs space-y-3"
+              className="p-4 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] space-y-3"
             >
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <p className="leading-relaxed">{error}</p>
+                <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                <p className="leading-[1.5]">{error}</p>
               </div>
               <button
                 type="button"
@@ -400,52 +400,52 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                   setReloadNonce((n) => n + 1);
                   void loadRevisions();
                 }}
-                className="px-3 py-1.5 rounded-lg bg-red-900/60 hover:bg-red-800/70 border border-red-700/60 text-red-100 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] inline-flex items-center gap-1.5 transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5 text-accent" />
                 <span>Reintentar carga</span>
               </button>
             </div>
           ) : revisions.length === 0 ? (
             <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-[#080C14] border border-slate-800 space-y-2.5">
+              <div className="p-4 rounded-[9px] bg-panel border border-border space-y-2.5 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800/70 text-cyan-300 font-mono text-[11px] font-semibold">
+                  <span className="px-[9px] py-[3px] rounded-full bg-accent-subtle border border-border-strong text-accent font-mono text-[12px] font-medium">
                     vActual
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400">
+                  <span className="text-[12px] font-mono text-text-secondary">
                     Estado actual sin cambios registrados
                   </span>
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed line-clamp-3">
+                <p className="text-[14px] text-text-primary leading-[1.5] line-clamp-3">
                   {currentSummaryPreview}
                 </p>
-                <p className="text-[11px] text-slate-400 leading-relaxed pt-2 border-t border-slate-800/80">
+                <p className="text-[13px] text-text-secondary leading-[1.5] pt-2 border-t border-border">
                   Este registro fue creado antes del historial de versiones. Al guardar un
                   cambio real en formulario o JSON se capturará automáticamente{" "}
-                  <strong className="text-slate-200">v1</strong> (estado previo) y{" "}
-                  <strong className="text-slate-200">v2</strong> (primer cambio).
+                  <strong className="text-text-primary">v1</strong> (estado previo) y{" "}
+                  <strong className="text-text-primary">v2</strong> (primer cambio).
                 </p>
               </div>
             </div>
           ) : (
             <div className="space-y-2.5">
               {revisions.length === 1 && (
-                <div className="px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] text-slate-400">
+                <div className="px-3 py-2 rounded-[6px] bg-panel border border-border text-[13px] text-text-secondary">
                   Solo existe la versión inicial registrada. Guarda una nueva edición para
                   habilitar la comparación visual entre versiones.
                 </div>
               )}
 
               {filteredRevisions.length === 0 ? (
-                <div className="p-4 rounded-xl bg-[#080C14] border border-slate-800 text-center space-y-2">
-                  <p className="text-xs text-slate-300">
+                <div className="p-4 rounded-[9px] bg-panel border border-border text-center space-y-2">
+                  <p className="text-[13px] text-text-primary">
                     No se encontraron versiones que coincidan con "{versionSearch}".
                   </p>
                   <button
                     type="button"
                     onClick={() => setVersionSearch("")}
-                    className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-medium"
+                    className="px-3 py-1 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-[13px] text-text-primary font-semibold"
                   >
                     Mostrar todas las versiones
                   </button>
@@ -467,41 +467,41 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                   return (
                     <div
                       key={rev.id}
-                      className={`p-3.5 rounded-xl border transition-colors space-y-2.5 ${
+                      className={`p-3.5 rounded-[9px] border transition-colors space-y-2.5 shadow-sm ${
                         isCurrentLatest
-                          ? "bg-[#080C14] border-cyan-500/40"
-                          : "bg-[#080C14] border-slate-800 hover:border-slate-700"
+                          ? "bg-elevated border-border-strong"
+                          : "bg-panel border-border hover:border-border-strong"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold tabular-nums border ${
+                            className={`px-[9px] py-[3px] rounded-full font-mono text-[12px] font-medium tabular-nums border ${
                               isCurrentLatest
-                                ? "bg-cyan-950/90 border-cyan-700/70 text-cyan-300"
-                                : "bg-slate-900 border-slate-700 text-slate-200"
+                                ? "bg-accent-subtle border-border-strong text-accent"
+                                : "bg-elevated border-border text-text-primary"
                             }`}
                           >
                             {isCurrentLatest
                               ? `vActual (v${rev.versionNumber})`
                               : `v${rev.versionNumber}`}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] font-mono">
+                          <span className="px-2 py-0.5 rounded-full bg-elevated border border-border text-text-secondary text-[12px] font-mono">
                             {formatRevisionOriginLabel(rev.source)}
                           </span>
                         </div>
 
-                        <span className="text-[11px] text-slate-400 font-mono tabular-nums flex items-center gap-1 shrink-0">
-                          <Clock className="w-3 h-3 text-slate-500" />
+                        <span className="text-[12px] text-text-secondary font-mono tabular-nums flex items-center gap-1 shrink-0">
+                          <Clock className="w-3 h-3 text-text-muted" />
                           {formatRevisionTimestamp(rev.createdAt)}
                         </span>
                       </div>
 
-                      <p className="text-xs text-slate-300 leading-relaxed">
+                      <p className="text-[14px] text-text-secondary leading-[1.5]">
                         {summaryText}
                       </p>
 
-                      <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
                         {revisions.length >= 2 ? (
                           <div
                             className="flex items-center gap-1"
@@ -511,10 +511,10 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedBaseId(rev.id)}
-                              className={`px-2 py-1 rounded text-[11px] font-mono font-bold border transition-colors ${
+                              className={`px-2 py-1 rounded-[4px] text-[12px] font-mono font-medium border transition-colors ${
                                 isSelectedA
-                                  ? "bg-amber-950/80 border-amber-500/70 text-amber-200"
-                                  : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                                  ? "bg-accent-subtle border-border-strong text-accent"
+                                  : "bg-elevated border-border text-text-secondary hover:text-text-primary hover:border-border-strong"
                               }`}
                               title="Marcar como Versión A (base)"
                             >
@@ -523,10 +523,10 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                             <button
                               type="button"
                               onClick={() => setSelectedTargetId(rev.id)}
-                              className={`px-2 py-1 rounded text-[11px] font-mono font-bold border transition-colors ${
+                              className={`px-2 py-1 rounded-[4px] text-[12px] font-mono font-medium border transition-colors ${
                                 isSelectedB
-                                  ? "bg-emerald-950/80 border-emerald-500/70 text-emerald-200"
-                                  : "bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                                  ? "bg-accent text-accent-text border-accent"
+                                  : "bg-elevated border-border text-text-secondary hover:text-text-primary hover:border-border-strong"
                               }`}
                               title="Marcar como Versión B (objetivo)"
                             >
@@ -548,10 +548,10 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                                   revisions,
                                 })
                               }
-                              className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                              className="px-2.5 py-1 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
                               title={`Comparar v${previousRev.versionNumber} vs v${rev.versionNumber}`}
                             >
-                              <GitCompare className="w-3 h-3 text-cyan-400" />
+                              <GitCompare className="w-3 h-3 text-accent" />
                               <span>Comparar</span>
                             </button>
                           )}
@@ -559,14 +559,14 @@ export const RevisionHistoryFlyout: React.FC<RevisionHistoryFlyoutProps> = ({
                           <button
                             type="button"
                             onClick={() => onRestore(rev)}
-                            className="px-2.5 py-1 rounded-md bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-800/70 text-cyan-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[12px] font-semibold inline-flex items-center gap-1 transition-colors"
                             title={
                               target.isDeleted
                                 ? `Recuperar este registro y precargar v${rev.versionNumber} en el editor`
                                 : `Precargar v${rev.versionNumber} en el editor sin guardar hasta confirmar`
                             }
                           >
-                            <RotateCcw className="w-3 h-3" />
+                            <RotateCcw className="w-3 h-3 text-accent" />
                             <span>
                               {target.isDeleted ? "Recuperar esta versión" : "Restaurar"}
                             </span>

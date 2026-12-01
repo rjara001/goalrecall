@@ -65,17 +65,26 @@ import {
   AiUsageRecord,
   CareerGoal,
   CareerGoalStatus,
+  CreateQaEntryInput,
   ExtractedCvData,
   JobOffer,
   LogEntry,
   Product,
+  QaEntry,
   RevisionEntityType,
   RevisionSource,
   TechnicalCertification,
+  UpdateQaEntryInput,
   UserProfile,
   VisitorMessage,
   WorkExperience,
 } from "../types";
+import {
+  createQaEntry,
+  deleteQaEntry,
+  incrementQaUsage,
+  updateQaEntry,
+} from "../services/qaBankService";
 import { useI18n } from "../i18n";
 import { ToastType } from "./useToast";
 
@@ -117,6 +126,7 @@ export const useWorkspaceData = ({
   const [products, setProducts] = useState<Product[]>([]);
   const [certifications, setCertifications] = useState<TechnicalCertification[]>([]);
   const [careerGoals, setCareerGoals] = useState<CareerGoal[]>([]);
+  const [qaBank, setQaBank] = useState<QaEntry[]>([]);
 
   const hydratedUidRef = useRef<string | null>(null);
   const hydratingPromiseRef = useRef<Promise<void> | null>(null);
@@ -132,6 +142,7 @@ export const useWorkspaceData = ({
     products,
     certifications,
     careerGoals,
+    qaBank,
   });
   stateRef.current = {
     user,
@@ -144,6 +155,7 @@ export const useWorkspaceData = ({
     products,
     certifications,
     careerGoals,
+    qaBank,
   };
 
   const resetLocalState = useCallback(() => {
@@ -160,6 +172,7 @@ export const useWorkspaceData = ({
     setProducts([]);
     setCertifications([]);
     setCareerGoals([]);
+    setQaBank([]);
   }, []);
 
   const syncShowcaseIfPublished = useCallback(
@@ -227,6 +240,7 @@ export const useWorkspaceData = ({
           setProducts(workspace.products);
           setCertifications(workspace.certifications);
           setCareerGoals(workspace.careerGoals);
+          setQaBank(workspace.qaBank);
 
           if (options?.showToastMessage) {
             showToastRef.current(`${workspace.user.name} · Google ✨`, "success");
@@ -1508,7 +1522,8 @@ export const useWorkspaceData = ({
       try {
         const saved = await updateJobOfferFirestore(updated);
         setJobOffers((prev) => prev.map((o) => (o.id === saved.id ? saved : o)));
-        showToastRef.current(`${saved.company}: ${t.toasts.offerSaved} ✨`, "success");
+        const label = saved.company || saved.role || "Oferta";
+        showToastRef.current(`${label}: ${t.toasts.offerSaved} ✨`, "success");
       } catch (err) {
         const msg = formatFirestoreUiError(err, "No se pudo actualizar la postulación.");
         throw new Error(msg);
@@ -1522,7 +1537,8 @@ export const useWorkspaceData = ({
       try {
         const created = await createJobOfferFirestore(offer);
         setJobOffers((prev) => [created, ...prev]);
-        showToastRef.current(`${created.company}: ${t.toasts.offerSaved} 🎯`, "success");
+        const label = created.company || created.role || "Oferta";
+        showToastRef.current(`${label}: ${t.toasts.offerSaved} 🎯`, "success");
       } catch (err) {
         const msg = formatFirestoreUiError(err, "No se pudo registrar la postulación.");
         throw new Error(msg);
@@ -1545,6 +1561,80 @@ export const useWorkspaceData = ({
     },
     [t.toasts.offerDeleted]
   );
+
+  // Global Q&A Bank Actions
+  const handleCreateQaEntry = useCallback(async (input: CreateQaEntryInput): Promise<QaEntry> => {
+    try {
+      const created = await createQaEntry(input);
+      setQaBank((prev) => [created, ...prev]);
+      showToastRef.current("Pregunta guardada en tu Banco Q&A.", "success");
+      return created;
+    } catch (err) {
+      const msg = formatFirestoreUiError(err, "No se pudo guardar la pregunta en el Banco Q&A.");
+      throw new Error(msg);
+    }
+  }, []);
+
+  const handleUpdateQaEntry = useCallback(
+    async (entryId: string, patch: UpdateQaEntryInput): Promise<QaEntry> => {
+      try {
+        const existing = stateRef.current.qaBank.find((item) => item.id === entryId);
+        const updated = await updateQaEntry(entryId, patch, undefined, existing);
+        setQaBank((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+        showToastRef.current("Respuesta actualizada en tu Banco Q&A.", "success");
+        return updated;
+      } catch (err) {
+        const msg = formatFirestoreUiError(err, "No se pudo actualizar la entrada Q&A.");
+        throw new Error(msg);
+      }
+    },
+    []
+  );
+
+  const handleDeleteQaEntry = useCallback(async (entryId: string): Promise<void> => {
+    try {
+      await deleteQaEntry(entryId);
+      setQaBank((prev) => prev.filter((item) => item.id !== entryId));
+      showToastRef.current("Pregunta eliminada del Banco Q&A.", "info");
+    } catch (err) {
+      const msg = formatFirestoreUiError(err, "No se pudo eliminar la entrada Q&A.");
+      showToastRef.current(msg, "error");
+      throw new Error(msg);
+    }
+  }, []);
+
+  const handleIncrementQaUsage = useCallback(async (entryId: string): Promise<void> => {
+    const existing = stateRef.current.qaBank.find((item) => item.id === entryId);
+    const prevCount = existing?.usageCount || 0;
+    const optimisticLastUsedAt = new Date().toISOString();
+    setQaBank((prev) =>
+      prev.map((item) =>
+        item.id === entryId
+          ? {
+              ...item,
+              usageCount: prevCount + 1,
+              lastUsedAt: optimisticLastUsedAt,
+            }
+          : item
+      )
+    );
+    try {
+      const result = await incrementQaUsage(entryId, prevCount);
+      setQaBank((prev) =>
+        prev.map((item) =>
+          item.id === entryId
+            ? {
+                ...item,
+                usageCount: result.usageCount,
+                lastUsedAt: result.lastUsedAt,
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      console.warn("[Q&A Bank] Usage increment failed:", err);
+    }
+  }, []);
 
   // Product Actions
   const handleSaveProduct = useCallback(
@@ -1923,6 +2013,7 @@ export const useWorkspaceData = ({
     products,
     certifications,
     careerGoals,
+    qaBank,
     unreadInboxCount,
     publicLogsCount,
     handleCvAppliedState,
@@ -1956,6 +2047,10 @@ export const useWorkspaceData = ({
     handleSaveJobOffer,
     handleAddJobOffer,
     handleDeleteJobOffer,
+    handleCreateQaEntry,
+    handleUpdateQaEntry,
+    handleDeleteQaEntry,
+    handleIncrementQaUsage,
     handleSaveProduct,
     handleDeleteProduct,
     handleToggleProductPublic,

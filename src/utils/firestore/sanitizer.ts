@@ -14,6 +14,9 @@ import {
   LogRevision,
   LogRevisionSnapshot,
   Product,
+  QaEntry,
+  CreateQaEntryInput,
+  UpdateQaEntryInput,
   RevisionSource,
   TechnicalCertification,
   UserProfile,
@@ -25,6 +28,7 @@ import {
   buildLogRevisionSnapshot,
 } from "../revisions/snapshot";
 import { normalizeExperiencePeriod } from "../experienceDateUtils";
+import { normalizeQuestion } from "../../services/qaBankMatcher";
 
 export const RESERVED_USERNAMES = new Set([
   "admin", "root", "api", "docs", "features", "offers", "public", "quarters",
@@ -72,10 +76,13 @@ const VALID_OFFER_STATUSES = new Set<JobOfferStatus>([
   "saved",
   "applied",
   "interviewing",
+  "advanced",
   "offered",
   "rejected",
   "accepted",
+  "archived",
 ]);
+const VALID_OFFER_SOURCE_TYPES = new Set(["pasted_text", "url", "mixed", "manual"]);
 
 const VALID_INBOX_SOURCES = new Set([
   "visitor_message",
@@ -1056,34 +1063,106 @@ export function docToCareerGoal(raw: Record<string, unknown>, id: string): Caree
 // ---------------------------------------------------------------------------
 // 8. JobOffer (/users/{uid}/offers/{offerId})
 // ---------------------------------------------------------------------------
-function buildJobOfferFields(offer: Partial<JobOffer>) {
-  const modality = VALID_OFFER_MODALITIES.has(String(offer.modality))
-    ? (offer.modality as JobOffer["modality"])
-    : "100% Remoto";
-  const contractType = VALID_CONTRACT_TYPES.has(String(offer.contractType))
-    ? (offer.contractType as JobOffer["contractType"])
-    : "B2B / Contractor";
-  const status = VALID_OFFER_STATUSES.has(offer.status as JobOfferStatus)
+function optionalTrimmedString(value: unknown, maxLen: number): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = clampString(value, maxLen).trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function hasMinimumOfferContentPayload(offer: Partial<JobOffer>): boolean {
+  return Boolean(
+    optionalTrimmedString(offer.description, 25000) ||
+      optionalTrimmedString(offer.rawInput, 25000) ||
+      optionalTrimmedString(offer.url, 1000) ||
+      optionalTrimmedString(offer.role, 200) ||
+      optionalTrimmedString(offer.company, 200)
+  );
+}
+
+function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
+  const status: JobOfferStatus = VALID_OFFER_STATUSES.has(offer.status as JobOfferStatus)
     ? (offer.status as JobOfferStatus)
     : "saved";
 
   const out: Record<string, unknown> = {
-    company: nonEmptyString(offer.company, 200, "Empresa"),
-    role: nonEmptyString(offer.role, 200, "Rol"),
-    description: clampString(offer.description, 20000),
-    modality,
-    contractType,
+    schemaVersion:
+      typeof offer.schemaVersion === "number" && Number.isFinite(offer.schemaVersion)
+        ? Math.max(1, Math.min(10, Math.trunc(offer.schemaVersion)))
+        : 2,
+    description: clampString(offer.description, 25000),
     status,
   };
 
-  if (typeof offer.url === "string") out.url = clampString(offer.url, 1000);
-  if (typeof offer.location === "string") out.location = clampString(offer.location, 200);
+  if (VALID_OFFER_SOURCE_TYPES.has(String(offer.sourceType))) {
+    out.sourceType = offer.sourceType;
+  } else if (isUpdate && offer.sourceType === undefined) {
+    out.sourceType = deleteField();
+  }
+
+  const rawInput = optionalTrimmedString(offer.rawInput, 25000);
+  if (rawInput) out.rawInput = rawInput;
+  else if (isUpdate) out.rawInput = deleteField();
+
+  const company = optionalTrimmedString(offer.company, 200);
+  if (company) out.company = company;
+  else if (isUpdate) out.company = deleteField();
+
+  const role = optionalTrimmedString(offer.role, 200);
+  if (role) out.role = role;
+  else if (isUpdate) out.role = deleteField();
+
+  const summary = optionalTrimmedString(offer.summary, 2000);
+  if (summary) out.summary = summary;
+  else if (isUpdate) out.summary = deleteField();
+
+  const url = optionalTrimmedString(offer.url, 1000);
+  if (url) out.url = url;
+  else if (isUpdate) out.url = deleteField();
+
+  const location = optionalTrimmedString(offer.location, 200);
+  if (location) out.location = location;
+  else if (isUpdate) out.location = deleteField();
+
+  if (VALID_OFFER_MODALITIES.has(String(offer.modality))) {
+    out.modality = offer.modality;
+  } else if (isUpdate) {
+    out.modality = deleteField();
+  }
+
+  if (VALID_CONTRACT_TYPES.has(String(offer.contractType))) {
+    out.contractType = offer.contractType;
+  } else if (isUpdate) {
+    out.contractType = deleteField();
+  }
+
   if (offer.salaryExpectation && typeof offer.salaryExpectation === "object") {
     out.salaryExpectation = stripUndefinedDeep(offer.salaryExpectation);
+  } else if (isUpdate) {
+    out.salaryExpectation = deleteField();
   }
-  if (typeof offer.extraConditions === "string") {
-    out.extraConditions = clampString(offer.extraConditions, 3000);
+
+  const extraConditions = optionalTrimmedString(offer.extraConditions, 3000);
+  if (extraConditions) out.extraConditions = extraConditions;
+  else if (isUpdate) out.extraConditions = deleteField();
+
+  if (Array.isArray(offer.requirements)) {
+    out.requirements = stripUndefinedDeep(offer.requirements.slice(0, 60));
+  } else if (isUpdate) {
+    out.requirements = deleteField();
   }
+
+  if (offer.honestAlignment && typeof offer.honestAlignment === "object") {
+    out.honestAlignment = stripUndefinedDeep(offer.honestAlignment);
+  } else if (isUpdate) {
+    out.honestAlignment = deleteField();
+  }
+
+  if (offer.tailoredSelection && typeof offer.tailoredSelection === "object") {
+    out.tailoredSelection = stripUndefinedDeep(offer.tailoredSelection);
+  } else if (isUpdate) {
+    out.tailoredSelection = deleteField();
+  }
+
   if (offer.atsAnalysis && typeof offer.atsAnalysis === "object") {
     out.atsAnalysis = stripUndefinedDeep(offer.atsAnalysis);
   }
@@ -1093,12 +1172,14 @@ function buildJobOfferFields(offer: Partial<JobOffer>) {
   if (offer.interviewPrep && typeof offer.interviewPrep === "object") {
     out.interviewPrep = stripUndefinedDeep(offer.interviewPrep);
   }
-  if (typeof offer.appliedDate === "string") {
-    out.appliedDate = clampString(offer.appliedDate, 40);
-  }
-  if (typeof offer.notes === "string") {
-    out.notes = clampString(offer.notes, 6000);
-  }
+
+  const appliedDate = optionalTrimmedString(offer.appliedDate, 40);
+  if (appliedDate) out.appliedDate = appliedDate;
+  else if (isUpdate) out.appliedDate = deleteField();
+
+  const notes = optionalTrimmedString(offer.notes, 6000);
+  if (notes) out.notes = notes;
+  else if (isUpdate) out.notes = deleteField();
 
   return out;
 }
@@ -1108,18 +1189,24 @@ export function buildJobOfferCreatePayload(
   uid: string,
   offerId: string
 ) {
+  if (!hasMinimumOfferContentPayload(offer)) {
+    throw new Error("No se puede guardar una oferta completamente vacía.");
+  }
   return {
     id: offerId,
     userId: uid,
-    ...buildJobOfferFields(offer),
+    ...buildJobOfferFields(offer, false),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 }
 
 export function buildJobOfferUpdatePayload(offer: Partial<JobOffer>) {
+  if (!hasMinimumOfferContentPayload(offer)) {
+    throw new Error("No se puede dejar una oferta completamente vacía.");
+  }
   return {
-    ...buildJobOfferFields(offer),
+    ...buildJobOfferFields(offer, true),
     updatedAt: serverTimestamp(),
   };
 }
@@ -1127,31 +1214,50 @@ export function buildJobOfferUpdatePayload(offer: Partial<JobOffer>) {
 export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffer {
   const modality = VALID_OFFER_MODALITIES.has(String(raw.modality))
     ? (raw.modality as JobOffer["modality"])
-    : "100% Remoto";
+    : undefined;
   const contractType = VALID_CONTRACT_TYPES.has(String(raw.contractType))
     ? (raw.contractType as JobOffer["contractType"])
-    : "B2B / Contractor";
-  const status = VALID_OFFER_STATUSES.has(raw.status as JobOfferStatus)
+    : undefined;
+  const rawStatus = VALID_OFFER_STATUSES.has(raw.status as JobOfferStatus)
     ? (raw.status as JobOfferStatus)
     : "saved";
+  const status: JobOfferStatus =
+    rawStatus === "offered" || rawStatus === "accepted" ? "advanced" : rawStatus;
+  const sourceType = VALID_OFFER_SOURCE_TYPES.has(String(raw.sourceType))
+    ? (raw.sourceType as JobOffer["sourceType"])
+    : undefined;
 
   return {
     id,
     userId: typeof raw.userId === "string" ? raw.userId : undefined,
-    company: nonEmptyString(raw.company, 200, "Empresa"),
-    role: nonEmptyString(raw.role, 200, "Rol"),
-    description: clampString(raw.description, 20000),
-    url: typeof raw.url === "string" ? raw.url : undefined,
-    location: typeof raw.location === "string" ? raw.location : undefined,
+    schemaVersion: typeof raw.schemaVersion === "number" ? raw.schemaVersion : 1,
+    sourceType,
+    rawInput: optionalTrimmedString(raw.rawInput, 25000),
+    company: optionalTrimmedString(raw.company, 200),
+    role: optionalTrimmedString(raw.role, 200),
+    description: clampString(raw.description, 25000),
+    summary: optionalTrimmedString(raw.summary, 2000),
+    url: optionalTrimmedString(raw.url, 1000),
+    location: optionalTrimmedString(raw.location, 200),
     modality,
     contractType,
     salaryExpectation:
       raw.salaryExpectation && typeof raw.salaryExpectation === "object"
         ? (raw.salaryExpectation as JobOffer["salaryExpectation"])
         : undefined,
-    extraConditions:
-      typeof raw.extraConditions === "string" ? raw.extraConditions : undefined,
+    extraConditions: optionalTrimmedString(raw.extraConditions, 3000),
     status,
+    requirements: Array.isArray(raw.requirements)
+      ? (raw.requirements as JobOffer["requirements"])
+      : undefined,
+    honestAlignment:
+      raw.honestAlignment && typeof raw.honestAlignment === "object"
+        ? (raw.honestAlignment as JobOffer["honestAlignment"])
+        : undefined,
+    tailoredSelection:
+      raw.tailoredSelection && typeof raw.tailoredSelection === "object"
+        ? (raw.tailoredSelection as JobOffer["tailoredSelection"])
+        : undefined,
     atsAnalysis:
       raw.atsAnalysis && typeof raw.atsAnalysis === "object"
         ? (raw.atsAnalysis as JobOffer["atsAnalysis"])
@@ -1164,8 +1270,8 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
       raw.interviewPrep && typeof raw.interviewPrep === "object"
         ? (raw.interviewPrep as JobOffer["interviewPrep"])
         : undefined,
-    appliedDate: typeof raw.appliedDate === "string" ? raw.appliedDate : undefined,
-    notes: typeof raw.notes === "string" ? raw.notes : undefined,
+    appliedDate: optionalTrimmedString(raw.appliedDate, 40),
+    notes: optionalTrimmedString(raw.notes, 6000),
     createdAt: timestampToMillis(raw.createdAt, 0),
     updatedAt: timestampToMillis(raw.updatedAt, timestampToMillis(raw.createdAt, 0)),
   };
@@ -1645,5 +1751,160 @@ export function docToExperienceRevision(
       isPersonalProjects: Boolean(snapRaw.isPersonalProjects),
     }),
     createdAt: timestampToMillis(raw.createdAt, 0),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 11. Global Q&A Bank (/users/{uid}/qaBank/{qaId})
+// ---------------------------------------------------------------------------
+function sanitizeQaTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of tags) {
+    if (typeof item !== "string") continue;
+    const cleaned = clampString(item, 60).trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= 15) break;
+  }
+  return out;
+}
+
+export function buildQaEntryCreatePayload(
+  input: CreateQaEntryInput,
+  uid: string,
+  qaId: string
+) {
+  const question = optionalTrimmedString(input.question, 1000);
+  const answer = optionalTrimmedString(input.answer, 10000);
+  if (!question) {
+    throw new Error("La pregunta es obligatoria.");
+  }
+  if (!answer) {
+    throw new Error("La respuesta es obligatoria.");
+  }
+
+  const normalizedQuestion =
+    optionalTrimmedString(normalizeQuestion(question), 1000) ||
+    question.toLowerCase();
+
+  const payload: Record<string, unknown> = {
+    id: qaId,
+    userId: uid,
+    question,
+    normalizedQuestion,
+    answer,
+    usageCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const tags = sanitizeQaTags(input.tags);
+  if (tags.length > 0) {
+    payload.tags = tags;
+  }
+
+  const sourceOfferId = optionalTrimmedString(input.sourceOfferId, 128);
+  if (sourceOfferId) {
+    payload.sourceOfferId = sourceOfferId;
+  }
+
+  const sourceOfferTitle = optionalTrimmedString(input.sourceOfferTitle, 240);
+  if (sourceOfferTitle) {
+    payload.sourceOfferTitle = sourceOfferTitle;
+  }
+
+  return payload;
+}
+
+export function buildQaEntryUpdatePayload(patch: UpdateQaEntryInput) {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (patch.question !== undefined) {
+    const question = optionalTrimmedString(patch.question, 1000);
+    if (!question) {
+      throw new Error("La pregunta no puede quedar vacía.");
+    }
+    const normalizedQuestion =
+      optionalTrimmedString(normalizeQuestion(question), 1000) ||
+      question.toLowerCase();
+    payload.question = question;
+    payload.normalizedQuestion = normalizedQuestion;
+  }
+
+  if (patch.answer !== undefined) {
+    const answer = optionalTrimmedString(patch.answer, 10000);
+    if (!answer) {
+      throw new Error("La respuesta no puede quedar vacía.");
+    }
+    payload.answer = answer;
+  }
+
+  if (patch.tags !== undefined) {
+    const tags = sanitizeQaTags(patch.tags);
+    payload.tags = tags.length > 0 ? tags : deleteField();
+  }
+
+  if ("sourceOfferId" in patch) {
+    const sourceOfferId = optionalTrimmedString(patch.sourceOfferId, 128);
+    payload.sourceOfferId = sourceOfferId || deleteField();
+  }
+
+  if ("sourceOfferTitle" in patch) {
+    const sourceOfferTitle = optionalTrimmedString(patch.sourceOfferTitle, 240);
+    payload.sourceOfferTitle = sourceOfferTitle || deleteField();
+  }
+
+  return payload;
+}
+
+export function buildQaUsageIncrementPayload(
+  nextUsageCount: number,
+  lastUsedAtIso: string
+) {
+  const clampedCount =
+    typeof nextUsageCount === "number" && Number.isFinite(nextUsageCount)
+      ? Math.max(0, Math.min(1000000, Math.trunc(nextUsageCount)))
+      : 1;
+  return {
+    usageCount: clampedCount,
+    lastUsedAt: clampString(lastUsedAtIso, 40),
+  };
+}
+
+export function docToQaEntry(raw: Record<string, unknown>, id: string): QaEntry {
+  const question = nonEmptyString(raw.question, 1000, "Pregunta");
+  const normalizedQuestion =
+    optionalTrimmedString(raw.normalizedQuestion, 1000) ||
+    normalizeQuestion(question) ||
+    question.toLowerCase();
+  const tags = sanitizeQaTags(raw.tags);
+  const sourceOfferId = optionalTrimmedString(raw.sourceOfferId, 128);
+  const sourceOfferTitle = optionalTrimmedString(raw.sourceOfferTitle, 240);
+  const lastUsedAt = optionalTrimmedString(raw.lastUsedAt, 40);
+  const usageCount =
+    typeof raw.usageCount === "number" && Number.isFinite(raw.usageCount)
+      ? Math.max(0, Math.min(1000000, Math.trunc(raw.usageCount)))
+      : 0;
+
+  return {
+    id,
+    userId: typeof raw.userId === "string" ? raw.userId : undefined,
+    question,
+    normalizedQuestion,
+    answer: nonEmptyString(raw.answer, 10000, ""),
+    tags: tags.length > 0 ? tags : undefined,
+    sourceOfferId,
+    sourceOfferTitle,
+    usageCount,
+    createdAt: timestampToIso(raw.createdAt),
+    updatedAt: timestampToIso(raw.updatedAt),
+    lastUsedAt,
   };
 }

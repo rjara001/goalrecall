@@ -38,32 +38,44 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] isolate flex items-center justify-center p-4 bg-black/85 animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-[#0B0F19] border border-purple-500/50 rounded-2xl p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+    <div className="fixed inset-0 z-[70] isolate flex items-center justify-center p-4 bg-[#2B1810]/60 backdrop-blur-sm">
+      <div className="w-full max-w-lg bg-canvas border border-border rounded-[12px] p-6 shadow-lg space-y-5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
-              <Crown className="w-4 h-4 text-amber-400" />
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+              <Crown className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">Plan Pro · Acceso Ilimitado & Suite de Carrera</h3>
-              <p className="text-[11px] text-slate-400">Para desarrolladores en búsqueda activa o en fase de optimización de perfil.</p>
+              <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
+                Plan Pro · Acceso Ilimitado & Suite de Carrera
+              </h3>
+              <p className="text-[12px] text-text-secondary">
+                Para desarrolladores en búsqueda activa o en fase de optimización de perfil.
+              </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white p-1"><X className="w-4 h-4" /></button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-text-secondary hover:text-text-primary p-1.5 rounded-[6px] hover:bg-accent-subtle cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         <div className="space-y-3">
-          <div className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2 text-xs">
-            <div className="font-semibold text-white flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+          <div className="p-3.5 rounded-[9px] bg-panel border border-border space-y-2 text-[13px]">
+            <div className="font-semibold text-text-primary flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-accent" />
               ¿Qué incluye el Plan Pro?
             </div>
-            <ul className="space-y-1.5 text-slate-300 text-[11px]">
+            <ul className="space-y-1.5 text-text-secondary text-[13px]">
               {PRO_FEATURES.map((f) => (
                 <li key={f.title} className="flex items-start gap-2">
-                  <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
-                  <span><strong>{f.title}</strong> {f.detail}</span>
+                  <Check className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-text-primary">{f.title}</strong> {f.detail}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -74,26 +86,28 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               type="button"
               onClick={handleCheckout}
               disabled={isUpgrading}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-2.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
-              <Crown className="w-4 h-4 text-amber-300" />
+              <Crown className="w-4 h-4" />
               {isUpgrading ? "Redirigiendo a pago..." : "Actualizar a Plan Pro"}
             </button>
           )}
 
-          <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-3">
-            <div className="text-xs text-purple-200">
-              <p className="font-semibold text-white mb-0.5">Únete a la lista de espera con 50% de descuento:</p>
-              <p className="text-[11px] text-slate-300">Déjanos tu correo para notificarte el lanzamiento y recibir tu descuento preferencial.</p>
+          <div className="p-4 rounded-[9px] bg-panel border border-border-strong space-y-3">
+            <div className="text-[13px] text-text-primary">
+              <p className="font-semibold mb-0.5">Únete a la lista de espera con 50% de descuento:</p>
+              <p className="text-[12px] text-text-secondary">
+                Déjanos tu correo para notificarte el lanzamiento y recibir tu descuento preferencial.
+              </p>
             </div>
             {proEmailError && (
-              <div className="p-2.5 rounded-lg bg-red-950/70 border border-red-700/70 text-red-200 text-xs">
+              <div className="p-2.5 rounded-[6px] bg-elevated border border-border-strong text-text-primary text-[12px]">
                 {proEmailError}
               </div>
             )}
             {proEmailSaved ? (
-              <div className="p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <div className="p-3 rounded-[6px] bg-elevated border border-border text-text-primary text-[13px] flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-accent flex-shrink-0" />
                 <span>¡Listo! Registramos tu correo con prioridad de acceso.</span>
               </div>
             ) : (
@@ -115,14 +129,14 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   value={proEmail}
                   onChange={(e) => onProEmailChange(e.target.value)}
                   placeholder="tu-correo@ejemplo.com"
-                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                  className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
                 />
                 <button
                   type="submit"
                   disabled={isSavingEmail}
-                  className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer shadow-md shadow-purple-900/30"
+                  className="px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text font-semibold text-[13px] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
-                  <Crown className="w-3.5 h-3.5 text-amber-300" />
+                  <Crown className="w-3.5 h-3.5" />
                   {isSavingEmail ? "Guardando..." : "Anotarme"}
                 </button>
               </form>
@@ -130,12 +144,14 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800">
-          <span className="text-[11px] text-slate-500">Tu cuenta actual sigue funcionando al 100% sin costo alguno.</span>
+        <div className="flex items-center justify-between pt-2 border-t border-border">
+          <span className="text-[12px] text-text-secondary">
+            Tu cuenta actual sigue funcionando al 100% sin costo alguno.
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-[6px] text-[13px] font-semibold text-text-primary bg-transparent hover:bg-accent-subtle border border-border-strong transition-colors cursor-pointer"
           >
             Cerrar
           </button>

@@ -201,21 +201,21 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      <div className="p-4 bg-slate-900/80 border border-slate-800 rounded-xl space-y-3">
+      <div className="p-4 bg-panel border border-border rounded-[9px] shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tl.searchPlaceholder}
-              className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+              className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3.5 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-primary"
               >
                 ×
               </button>
@@ -226,7 +226,7 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             <select
               value={selectedClient}
               onChange={(e) => setSelectedClient(e.target.value)}
-              className="bg-[#080C14] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500"
+              className="bg-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-border-strong"
             >
               <option value="all">{tl.allCompanies}</option>
               {experiences.map((exp) => (
@@ -246,7 +246,7 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             <select
               value={selectedVisibility}
               onChange={(e) => setSelectedVisibility(e.target.value as any)}
-              className="bg-[#080C14] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500"
+              className="bg-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-border-strong"
             >
               <option value="all">Toda Visibilidad</option>
               <option value="private_only">{tl.vaultPrivateOnly}</option>
@@ -256,7 +256,7 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             <select
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value as any)}
-              className="bg-[#080C14] border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-cyan-500"
+              className="bg-elevated border border-border rounded-[6px] px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-border-strong"
             >
               <option value="all">Cualquier fecha</option>
               <option value="7d">{tl.time7d}</option>
@@ -280,10 +280,10 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-2.5 py-1 text-xs rounded-md whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 text-xs rounded-[6px] whitespace-nowrap transition-colors ${
                 selectedCategory === cat
-                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 font-semibold"
-                  : "bg-slate-800/60 text-slate-400 hover:text-slate-200 border border-transparent"
+                  ? "bg-accent-subtle text-accent border border-border-strong font-semibold"
+                  : "bg-canvas text-text-secondary hover:text-text-primary border border-border"
               }`}
             >
               {cat}
@@ -292,12 +292,12 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
         </div>
 
         {allTags.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-slate-800/60">
-            <span className="text-[11px] text-slate-500 font-mono shrink-0">Tags:</span>
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-border">
+            <span className="text-xs text-text-secondary font-mono shrink-0">Tags:</span>
             {selectedTag !== "all" && (
               <button
                 onClick={() => setSelectedTag("all")}
-                className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 hover:text-white"
+                className="text-xs px-2 py-0.5 rounded-[4px] bg-accent-subtle text-accent border border-border-strong hover:bg-panel"
               >
                 Limpiar tag ({selectedTag}) ×
               </button>
@@ -306,10 +306,10 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
               <button
                 key={tag}
                 onClick={() => setSelectedTag(selectedTag === tag ? "all" : tag)}
-                className={`text-[11px] font-mono px-2 py-0.5 rounded transition-colors shrink-0 ${
+                className={`text-xs font-mono px-2 py-0.5 rounded-[4px] transition-colors shrink-0 ${
                   selectedTag === tag
-                    ? "bg-cyan-950 text-cyan-300 border border-cyan-800"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                    ? "bg-accent-subtle text-accent border border-border-strong"
+                    : "text-text-secondary hover:text-text-primary hover:bg-canvas border border-transparent"
                 }`}
               >
                 {tag}
@@ -320,19 +320,19 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
       </div>
 
       {logs.length === 0 ? (
-        <div className="text-center py-12 px-6 border border-dashed border-slate-800 rounded-2xl bg-gradient-to-b from-slate-900/60 to-slate-950/60 space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400 mx-auto">
+        <div className="text-center py-12 px-6 border border-dashed border-border-strong rounded-[12px] bg-panel space-y-4">
+          <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent mx-auto">
             <Zap className="w-6 h-6" />
           </div>
           <div className="max-w-md mx-auto space-y-1">
-            <h3 className="text-lg font-bold text-white">{tl.emptyLogsTitle}</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">{tl.emptyLogsDesc}</p>
+            <h3 className="text-[22px] leading-[1.2] font-heading font-semibold text-text-primary">{tl.emptyLogsTitle}</h3>
+            <p className="text-sm text-text-secondary leading-[1.5]">{tl.emptyLogsDesc}</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={onGoToExperiencesTab}
-              className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-cyan-600 hover:from-cyan-400 hover:to-cyan-500 text-slate-950 text-xs font-bold rounded-xl shadow-lg shadow-cyan-950/40 flex items-center gap-2 transition-all active:scale-95"
+              className="px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold rounded-[9px] shadow-sm flex items-center gap-2 transition-colors"
             >
               <Building className="w-4 h-4" />
               <span>{tl.goToExperienceTabBtn}</span>
@@ -340,19 +340,19 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             <button
               type="button"
               onClick={onOpenQuickLog}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-2 transition-all"
+              className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[9px] flex items-center gap-2 transition-colors"
             >
-              <Plus className="w-4 h-4 text-cyan-400" />
+              <Plus className="w-4 h-4 text-accent" />
               <span>{tl.logManualBtn}</span>
             </button>
           </div>
         </div>
       ) : filteredLogs.length === 0 ? (
-        <div className="p-10 border border-slate-800/80 rounded-2xl text-center bg-slate-900/40">
-          <p className="text-sm font-semibold text-slate-300">{tl.noLogsFiltered}</p>
+        <div className="p-10 border border-border rounded-[12px] text-center bg-panel">
+          <p className="text-sm font-semibold text-text-primary">{tl.noLogsFiltered}</p>
           <button
             onClick={handleResetFilters}
-            className="mt-3 text-xs text-cyan-400 hover:underline font-semibold"
+            className="mt-3 text-[13px] text-accent hover:underline font-semibold"
           >
             Restablecer Filtros
           </button>
@@ -364,17 +364,11 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             .map(({ experience: exp, logs: expLogs }) => (
               <div
                 key={exp.id}
-                className="bg-slate-900/70 border border-slate-800/90 rounded-2xl overflow-hidden hover:border-slate-700/80 transition-all shadow-xl"
+                className="bg-panel border border-border rounded-[12px] overflow-hidden hover:border-border-strong transition-colors shadow-sm"
               >
-                <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-slate-900/95 to-slate-800/40 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 sm:p-5 bg-panel border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                        exp.isPersonalProjects
-                          ? "bg-purple-950/40 border-purple-500/40 text-purple-400"
-                          : "bg-cyan-950/40 border-cyan-500/40 text-cyan-400"
-                      }`}
-                    >
+                    <div className="w-10 h-10 rounded-[9px] flex items-center justify-center shrink-0 border bg-canvas border-border text-accent">
                       {exp.isPersonalProjects ? (
                         <FolderGit2 className="w-5 h-5" />
                       ) : (
@@ -383,14 +377,14 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-bold text-white tracking-tight">
+                        <h3 className="text-[16px] leading-[1.3] font-heading font-semibold text-text-primary">
                           {exp.role} @ {exp.company}
                         </h3>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
+                        <span className="text-xs font-mono px-[9px] py-[3px] rounded-full bg-canvas text-text-secondary border border-border">
                           {tl.logsCountBadge(expLogs.length)}
                         </span>
                       </div>
-                      <p className="text-xs font-mono text-slate-400 mt-0.5">
+                      <p className="text-xs font-mono text-text-secondary mt-0.5">
                         {formatExperiencePeriod(exp, { language })}
                       </p>
                     </div>
@@ -400,18 +394,18 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                     <button
                       type="button"
                       onClick={() => onAddLogToExperience(exp.id)}
-                      className="px-2.5 py-1 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-semibold rounded-md flex items-center gap-1 transition-colors"
+                      className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] flex items-center gap-1.5 transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 text-accent" />
                       <span>{tl.addLogQuickBtn}</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="p-4 sm:p-5 space-y-3 bg-[#080C14]/40">
+                <div className="p-4 sm:p-5 space-y-3 bg-canvas/60">
                   {onReorderLogs && expLogs.length > 1 && (
-                    <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                      <GripVertical className="w-3.5 h-3.5 text-slate-500" />
+                    <p className="text-xs text-text-secondary flex items-center gap-1.5">
+                      <GripVertical className="w-3.5 h-3.5 text-text-muted" />
                       <span>
                         Arrastra cualquier logro con el mouse para subirlo o bajarlo en esta experiencia y en tu CV
                       </span>
@@ -458,15 +452,15 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
             ))}
 
           {experienceGroups.unassigned.length > 0 && (
-            <div className="p-5 bg-amber-950/20 border border-amber-800/40 rounded-2xl">
+            <div className="p-5 bg-panel border border-border-strong rounded-[12px] shadow-sm">
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
-                  <TagIcon className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-text-primary font-heading font-semibold text-[16px]">
+                  <TagIcon className="w-4 h-4 text-accent" />
                   <span>
                     {tl.unassignedContainerTitle(experienceGroups.unassigned.length)}
                   </span>
                 </div>
-                <span className="text-xs text-amber-400/80">{tl.unassignedContainerDesc}</span>
+                <span className="text-xs text-text-secondary">{tl.unassignedContainerDesc}</span>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
@@ -492,7 +486,7 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                   const isUnassignedFocused = highlightedLogId === log.id;
                   return (
                     <div key={log.id} className="space-y-1">
-                      {showBefore && <div className="h-0.5 bg-cyan-400 rounded-full mx-1" />}
+                      {showBefore && <div className="h-0.5 bg-accent rounded-full mx-1" />}
                       <div
                         data-log-id={log.id}
                         onDragOver={
@@ -505,14 +499,14 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                             ? (e) => handleCardDrop(e, log.id, "__unassigned__", undefined)
                             : undefined
                         }
-                        className={`p-3 bg-slate-900 border rounded-xl flex items-center justify-between gap-3 text-xs transition-colors ${
+                        className={`p-3 bg-elevated border rounded-[9px] flex items-center justify-between gap-3 text-xs transition-colors shadow-sm ${
                           isDraggingUnassigned
-                            ? "opacity-50 border-cyan-500/60"
+                            ? "opacity-50 border-accent"
                             : isUnassignedFocused
-                              ? "border-cyan-400 ring-2 ring-cyan-400/70"
+                              ? "border-accent ring-2 ring-accent/25"
                               : isUnassignedRecent
-                                ? "border-cyan-500/45"
-                                : "border-slate-800"
+                                ? "border-border-strong"
+                                : "border-border"
                         }`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -522,7 +516,7 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                               data-drag-handle="true"
                               onDragStart={(e) => handleCardDragStart(e, log.id, "__unassigned__")}
                               onDragEnd={resetDragState}
-                              className="cursor-grab active:cursor-grabbing text-slate-500 hover:text-cyan-400 hover:bg-slate-800/80 p-1 -m-0.5 rounded shrink-0 select-none transition-colors"
+                              className="cursor-grab active:cursor-grabbing text-text-muted hover:text-accent hover:bg-panel p-1 -m-0.5 rounded shrink-0 select-none transition-colors"
                               title="Arrastrar desde este ícono para reordenar"
                               aria-label="Arrastrar para reordenar"
                             >
@@ -531,16 +525,16 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                           )}
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-semibold text-white">{log.title}</p>
+                              <p className="font-semibold text-text-primary text-sm">{log.title}</p>
                               {isUnassignedRecent && unassignedRel && (
-                                <span className="text-[10px] font-mono tabular-nums text-cyan-300 bg-cyan-950/60 border border-cyan-700/50 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                <span className="text-xs font-mono tabular-nums text-accent bg-accent-subtle border border-border-strong px-1.5 py-0.5 rounded-[4px] whitespace-nowrap">
                                   {language === "en"
                                     ? `Recent · ${unassignedRel}`
                                     : `Reciente · ${unassignedRel}`}
                                 </span>
                               )}
                             </div>
-                            <p className="text-slate-400 text-[11px] font-mono">
+                            <p className="text-text-secondary text-xs font-mono">
                               {log.client} · {log.project} · {log.date}
                             </p>
                           </div>
@@ -551,20 +545,20 @@ export const TimelineAchievementsTab: React.FC<TimelineAchievementsTabProps> = (
                               type="button"
                               onClick={() => onOpenLogHistory(log)}
                               title="Ver historial de cambios"
-                              className="p-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 rounded-md transition-colors"
+                              className="p-1.5 bg-transparent hover:bg-accent-subtle text-text-secondary hover:text-text-primary border border-border-strong rounded-[6px] transition-colors"
                             >
                               <History className="w-3.5 h-3.5" />
                             </button>
                           )}
                           <button
                             onClick={() => onEditLog(log)}
-                            className="px-2.5 py-1 bg-cyan-950 text-cyan-300 border border-cyan-800 rounded-md hover:bg-cyan-900/50"
+                            className="px-2.5 py-1 bg-transparent hover:bg-accent-subtle text-text-primary border border-border-strong font-semibold text-[13px] rounded-[6px] transition-colors"
                           >
                             {tl.assignCompanyBtn}
                           </button>
                         </div>
                       </div>
-                      {showAfter && <div className="h-0.5 bg-cyan-400 rounded-full mx-1" />}
+                      {showAfter && <div className="h-0.5 bg-accent rounded-full mx-1" />}
                     </div>
                   );
                 })}

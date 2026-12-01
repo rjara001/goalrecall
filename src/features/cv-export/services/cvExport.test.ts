@@ -1,0 +1,358 @@
+import { describe, expect, it } from "bun:test";
+import {
+  ExtractedCvData,
+  JobOffer,
+  LogEntry,
+  TechnicalCertification,
+  UserProfile,
+  WorkExperience,
+} from "../../../types";
+import {
+  buildCvExportDocument,
+  buildCvExportFilename,
+  buildInitialCvExportDraft,
+} from "./cvExportBuilder";
+import { generateCvDocxBlob } from "./cvDocxExporter";
+import { generateCvMarkdown } from "./cvMarkdownExporter";
+import { buildCvPdfDocument, generateCvPdfBlob } from "./cvPdfExporter";
+
+const sampleUser: UserProfile = {
+  id: "u1",
+  name: "Nicolás Jara",
+  email: "nicolas@example.com",
+  avatar: "",
+  title: "Staff Frontend Engineer",
+  bio: "Ingeniero de software con enfoque en arquitectura web y rendimiento.",
+  location: "Santiago, Chile",
+  linkedin: "https://linkedin.com/in/nicolasjara",
+  github: "https://github.com/nicolasjara",
+  socialLinks: {
+    portfolio: "https://nicolasjara.dev",
+  },
+  skills: [
+    { name: "TypeScript", category: "Languages" },
+    { name: "React", category: "Frameworks" },
+    { name: "Firebase", category: "Cloud/DevOps" },
+  ],
+};
+
+const sampleExperiences: WorkExperience[] = [
+  {
+    id: "exp-1",
+    company: "Acme Cloud",
+    role: "Senior Frontend Engineer",
+    startDate: "2023-01",
+    endDate: "",
+    isCurrent: true,
+    location: "Remoto",
+    summary: "Liderazgo técnico del portal B2B.",
+    bullets: ["Legacy bullet ya cubierto"],
+    technologies: ["React", "TypeScript", "Vite"],
+    createdAt: 1000,
+    updatedAt: 1000,
+  },
+  {
+    id: "exp-2",
+    company: "Beta Fintech",
+    role: "Frontend Developer",
+    startDate: "Sep 2021 – Dec 2022",
+    endDate: "",
+    isCurrent: false,
+    location: "Santiago",
+    bullets: ["Optimicé checkout reduciendo latencia 35%"],
+    technologies: ["Next.js", "Tailwind CSS"],
+    createdAt: 900,
+    updatedAt: 900,
+  },
+  {
+    id: "exp-deleted",
+    company: "Old Deleted Co",
+    role: "Intern",
+    startDate: "2019",
+    endDate: "2020",
+    deletedAt: 5000,
+    createdAt: 500,
+    updatedAt: 500,
+  },
+];
+
+const sampleLogs: LogEntry[] = [
+  {
+    id: "log-1",
+    experienceId: "exp-1",
+    date: "2024-04-01",
+    client: "Acme Cloud",
+    project: "Core UI",
+    category: "Architecture 🏗️",
+    title: "Rediseñé arquitectura de microfrontends reduciendo LCP en 42%",
+    includeInCv: true,
+    impact: "42% menos LCP",
+    tags: ["React", "Performance"],
+    isPublic: true,
+    createdAt: 1100,
+    updatedAt: 1100,
+  },
+  {
+    id: "log-2",
+    experienceId: "exp-1",
+    date: "2024-05-01",
+    client: "Acme Cloud",
+    project: "Internal",
+    category: "Fix 🐛",
+    title: "Nota interna de bitácora fuera del CV",
+    includeInCv: false,
+    impact: "0 incidentes",
+    tags: [],
+    isPublic: false,
+    createdAt: 1200,
+    updatedAt: 1200,
+  },
+  {
+    id: "log-deleted",
+    experienceId: "exp-1",
+    date: "2024-06-01",
+    client: "Acme Cloud",
+    project: "Deleted",
+    category: "Feature ✨",
+    title: "Log eliminado que no debe aparecer",
+    includeInCv: true,
+    impact: "",
+    tags: [],
+    isPublic: true,
+    deletedAt: 9999,
+    createdAt: 1300,
+    updatedAt: 1300,
+  },
+];
+
+const sampleCerts: TechnicalCertification[] = [
+  {
+    id: "cert-1",
+    name: "AWS Certified Developer",
+    issuer: "Amazon Web Services",
+    issueDate: "2024-02",
+    credentialId: "AWS-1234",
+    skills: ["AWS"],
+    isPublic: true,
+    createdAt: 1000,
+    updatedAt: 1000,
+  },
+];
+
+const sampleStoredCv: ExtractedCvData = {
+  contact: {
+    name: "Nicolás Jara",
+    headline: "Frontend Engineer",
+    email: "nicolas@example.com",
+    phone: "+56 9 1111 2222",
+    location: "Santiago, Chile",
+    linkedin: "",
+    github: "",
+    portfolio: "",
+  },
+  summary: "Resumen base",
+  skills: {
+    technical: ["JavaScript"],
+    frameworks: [],
+    toolsCloud: ["Docker"],
+    softSkills: [],
+  },
+  experiences: [],
+  education: [
+    {
+      id: "edu-1",
+      degree: "Ingeniería Civil en Computación",
+      institution: "Universidad de Chile",
+      year: "2020",
+    },
+  ],
+  certifications: [],
+  projects: [],
+  languages: [
+    { id: "lang-1", language: "Español", level: "Nativo" },
+    { id: "lang-2", language: "Inglés", level: "C1 Avanzado" },
+  ],
+};
+
+describe("CV Export Module", () => {
+  it("builds initial draft from experiences and omits deleted records & private logs by default", () => {
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      defaultLanguage: "es",
+    });
+
+    expect(draft.includedExperienceIds).toEqual(["exp-1", "exp-2"]);
+    expect(draft.includedBulletIdsByExp["exp-1"]).toContain("log:log-1");
+    expect(draft.includedBulletIdsByExp["exp-1"]).not.toContain("log:log-2");
+    expect(draft.includedBulletIdsByExp["exp-1"]).not.toContain("log:log-deleted");
+    expect(draft.contact.phone).toBe("+56 9 1111 2222");
+    expect(draft.includeEducation).toBe(true);
+    expect(draft.includeLanguages).toBe(true);
+  });
+
+  it("pre-fills headline, summary, experiences and highlighted skills from a JobOffer", () => {
+    const offer: JobOffer = {
+      id: "offer-1",
+      company: "Stripe",
+      role: "Senior UI Engineer",
+      description: "Payments UI",
+      modality: "100% Remoto",
+      contractType: "Indefinido",
+      status: "applied",
+      tailoredCv: {
+        headline: "Staff UI & Payments Engineer",
+        targetSummary: "Especialista en interfaces financieras de alta disponibilidad.",
+        selectedLogIds: ["log-2"],
+        selectedExperienceIds: ["exp-1"],
+        highlightedSkills: ["TypeScript", "React", "Firebase", "GraphQL"],
+      },
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      offer,
+      defaultLanguage: "en",
+    });
+
+    expect(draft.language).toBe("en");
+    expect(draft.contact.headline).toBe("Staff UI & Payments Engineer");
+    expect(draft.summary).toBe("Especialista en interfaces financieras de alta disponibilidad.");
+    expect(draft.includedExperienceIds).toEqual(["exp-1"]);
+    expect(draft.includedBulletIdsByExp["exp-1"]).toEqual(["log:log-2"]);
+    expect(draft.includedSkills).toEqual(["TypeScript", "React", "Firebase"]);
+    expect(draft.includedSkills).not.toContain("GraphQL");
+    expect(draft.offerContext).toEqual({
+      offerId: "offer-1",
+      company: "Stripe",
+      role: "Senior UI Engineer",
+    });
+  });
+
+  it("builds normalized CvExportDocument with clean date ranges and localized labels", () => {
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      defaultLanguage: "en",
+    });
+
+    const doc = buildCvExportDocument({
+      draft,
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+
+    expect(doc.labels.experiences).toBe("Work Experience");
+    expect(doc.experiences).toHaveLength(2);
+    expect(doc.experiences[0].period).toBe("2023-01 — Present");
+    expect(doc.experiences[1].period).toBe("Sep 2021 — Dec 2022");
+    expect(doc.experiences[0].bullets).toContain(
+      "Rediseñé arquitectura de microfrontends reduciendo LCP en 42%"
+    );
+    expect(doc.skillGroups.length).toBeGreaterThan(1);
+    expect(buildCvExportFilename(doc, "pdf")).toMatch(
+      /^Nicolas_Jara_ATS_\d{4}-\d{2}\.pdf$/
+    );
+  });
+
+  it("generates clean Markdown output", () => {
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      defaultLanguage: "es",
+    });
+    const doc = buildCvExportDocument({
+      draft,
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+
+    const md = generateCvMarkdown(doc);
+    expect(md).toContain("# Nicolás Jara");
+    expect(md).toContain("## Experiencia Laboral");
+    expect(md).toContain("### Senior Frontend Engineer — Acme Cloud");
+    expect(md).toContain("- Rediseñé arquitectura de microfrontends reduciendo LCP en 42%");
+    expect(md).toContain("## Certificaciones");
+    expect(md).toContain("## Educación");
+    expect(md).toContain("## Idiomas");
+  });
+
+  it("generates a valid .docx Blob for Microsoft Word / Google Docs", async () => {
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      defaultLanguage: "es",
+    });
+    draft.template = "executive";
+
+    const doc = buildCvExportDocument({
+      draft,
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+
+    const blob = await generateCvDocxBlob(doc);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect(bytes.length).toBeGreaterThan(1000);
+    // DOCX is a ZIP container starting with 'PK'
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+  });
+
+  it("generates valid vector PDF output for both ATS and Executive templates", async () => {
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      defaultLanguage: "es",
+    });
+
+    for (const template of ["ats", "executive"] as const) {
+      draft.template = template;
+      const doc = buildCvExportDocument({
+        draft,
+        user: sampleUser,
+        experiences: sampleExperiences,
+        logs: sampleLogs,
+        certifications: sampleCerts,
+        storedCv: sampleStoredCv,
+      });
+
+      const pdfInstance = buildCvPdfDocument(doc);
+      expect(pdfInstance.getNumberOfPages()).toBeGreaterThanOrEqual(1);
+
+      const blob = generateCvPdfBlob(doc);
+      const header = await blob.slice(0, 5).text();
+      expect(header).toBe("%PDF-");
+    }
+  });
+});

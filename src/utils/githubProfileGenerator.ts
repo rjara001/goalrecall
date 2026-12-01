@@ -97,7 +97,7 @@ export function generateEmbedWidgetSnippet(
   const cleanBase = baseUrl.replace(/\/+$/, "");
   const widgetUrl = `${cleanBase}/api/public/u/${encodeURIComponent(handle)}/widget`;
   const safeName = (userName || "Perfil Técnico").replace(/"/g, "&quot;");
-  return `<iframe src="${widgetUrl}" title="GoalRecall · ${safeName}" width="100%" height="360" style="border:1px solid #1e293b;border-radius:16px;background:#080c14;" loading="lazy"></iframe>`;
+  return `<iframe src="${widgetUrl}" title="GoalRecall · ${safeName}" width="100%" height="360" style="border:1px solid #F5C9B3;border-radius:9px;background:#FFF6F0;" loading="lazy"></iframe>`;
 }
 
 function sanitizeMarkdownInline(text?: string): string {

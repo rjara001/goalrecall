@@ -365,15 +365,15 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
   const activeFilledCount = activeRows.filter((r) => cleanLegacyBulletText(r.text).length > 3).length;
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-black/85 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="w-full max-w-2xl bg-[#0D121F] border border-slate-700/80 rounded-2xl shadow-2xl shadow-cyan-950/20 overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-2xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
               {isPersonalProjects ? (
                 <FolderGit2 className="w-4 h-4" />
               ) : (
@@ -381,7 +381,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
               )}
             </div>
             <div>
-              <h2 className="text-base font-bold text-white tracking-tight">
+              <h2 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {initialData ? t.modals.experienceEditTitle : t.modals.experienceTitle}
               </h2>
             </div>
@@ -392,10 +392,10 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                 type="button"
                 disabled={isSaving}
                 onClick={onOpenHistory}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium tabular-nums inline-flex items-center gap-1.5 transition-colors disabled:opacity-40"
+                className="px-2.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[12px] font-semibold tabular-nums inline-flex items-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
                 title="Ver historial de cambios de esta experiencia"
               >
-                <History className="w-3.5 h-3.5 text-cyan-400" />
+                <History className="w-3.5 h-3.5 text-accent" />
                 <span>{formatHistoryButtonLabel(initialData.updatesCount, "es")}</span>
               </button>
             )}
@@ -404,7 +404,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
               disabled={isSaving}
               onClick={onClose}
               aria-label={t.common.close}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40"
+              className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -412,13 +412,13 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
         </div>
 
         {/* Main Form */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-[13px] flex-1">
           {restoredDraft && (
             <div
               role="status"
-              className="p-3 rounded-xl bg-cyan-950/45 border border-cyan-700/60 text-cyan-100 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <RotateCcw className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+              <RotateCcw className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>
                 Borrador restaurado desde{" "}
                 <strong className="font-mono">v{restoredDraft.versionNumber}</strong>.
@@ -430,48 +430,48 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           {saveError && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex items-start gap-2.5"
+              className="p-3 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <span>{saveError}</span>
             </div>
           )}
 
           {/* 1. Misión & Contexto General del Rol */}
-          <div className="space-y-1.5 p-4 bg-cyan-950/20 border border-cyan-800/40 rounded-xl">
+          <div className="space-y-1.5 p-4 bg-panel border border-border rounded-[9px] shadow-sm">
             <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 font-bold text-cyan-300 text-xs">
-                <Compass className="w-4 h-4 text-cyan-400" />
+              <label className="flex items-center gap-2 font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-text-secondary">
+                <Compass className="w-4 h-4 text-accent" />
                 <span>{ml.missionHeader}</span>
               </label>
-              <span className="text-[11px] font-mono text-cyan-400 tabular-nums">
+              <span className="text-[12px] font-mono text-text-secondary tabular-nums">
                 Contexto del rol
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">{ml.missionDesc}</p>
+            <p className="text-[12px] text-text-secondary leading-[1.5]">{ml.missionDesc}</p>
             <textarea
               rows={2}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="ej. Lideré el equipo core de pagos y checkout asegurando 99.99% de disponibilidad..."
-              className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg p-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs leading-relaxed"
+              className="w-full bg-elevated border border-border rounded-[6px] p-3 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[14px] leading-[1.5]"
             />
           </div>
 
           {/* 2. Viñetas & Logros Vinculados (Bidireccional) */}
-          <div className="space-y-3 p-4 bg-slate-900/70 border border-slate-800 rounded-xl">
+          <div className="space-y-3 p-4 bg-panel border border-border rounded-[9px] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="flex items-center gap-2 font-bold text-slate-100 text-xs">
-                  <ListPlus className="w-4 h-4 text-emerald-400" />
+                <label className="flex items-center gap-2 font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-text-secondary">
+                  <ListPlus className="w-4 h-4 text-accent" />
                   <span>Viñetas en CV · Logros Vinculados</span>
                 </label>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-[12px] text-text-secondary mt-0.5">
                   Cada viñeta nace de un logro en tu Bitácora. Editar el texto aquí actualiza el
                   título del logro automáticamente y viceversa.
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-emerald-300 tabular-nums shrink-0">
+              <span className="text-[12px] font-mono text-accent tabular-nums shrink-0">
                 {activeFilledCount} en CV · {hiddenRows.length} solo en Bitácora
               </span>
             </div>
@@ -483,10 +483,10 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                 return (
                   <div
                     key={row.key}
-                    className="p-2.5 rounded-xl bg-[#080C14] border border-slate-800 focus-within:border-cyan-500/60 transition-colors space-y-2"
+                    className="p-2.5 rounded-[9px] bg-elevated border border-border focus-within:border-border-strong transition-colors space-y-2"
                   >
                     <div className="flex items-start gap-2.5">
-                      <span className="text-cyan-400 font-bold text-base leading-none mt-1.5 select-none">
+                      <span className="text-accent font-bold text-base leading-none mt-1.5 select-none">
                         •
                       </span>
                       <textarea
@@ -494,21 +494,21 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                         value={row.text}
                         onChange={(e) => handleUpdateRowText(row.key, e.target.value)}
                         placeholder="Ej. Reduje la latencia p95 en 60% optimizando consultas e implementando caché Redis..."
-                        className="flex-1 bg-transparent text-slate-100 placeholder-slate-500 focus:outline-none text-xs leading-relaxed resize-y"
+                        className="flex-1 bg-transparent text-text-primary placeholder:text-text-muted focus:outline-none text-[14px] leading-[1.5] resize-y"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between pl-4 pt-1 border-t border-slate-800/70 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-slate-400">
+                    <div className="flex items-center justify-between pl-4 pt-1 border-t border-border text-[12px]">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-text-secondary">
                         {isLinked ? (
                           <>
-                            <Link2 className="w-3 h-3 text-emerald-400" />
-                            <span className="text-emerald-300">Logro vinculado</span>
+                            <Link2 className="w-3 h-3 text-accent" />
+                            <span>Logro vinculado</span>
                           </>
                         ) : (
                           <>
-                            <Plus className="w-3 h-3 text-cyan-400" />
-                            <span className="text-cyan-300">
+                            <Plus className="w-3 h-3 text-accent" />
+                            <span>
                               {row.isLegacyUnlinked
                                 ? "Se vinculará a Bitácora al guardar"
                                 : "Creará logro en Bóveda Privada"}
@@ -521,7 +521,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleRowIncludeInCv(row.key, false)}
-                          className="inline-flex items-center gap-1 text-slate-400 hover:text-amber-300 transition-colors font-medium"
+                          className="inline-flex items-center gap-1 text-text-secondary hover:text-accent transition-colors font-semibold cursor-pointer"
                           title="Ocultar del CV sin borrar el logro ni sus detalles STAR en Bitácora"
                         >
                           <EyeOff className="w-3.5 h-3.5" />
@@ -531,7 +531,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleRemoveDraftRow(row.key)}
-                          className="inline-flex items-center gap-1 text-slate-500 hover:text-red-400 transition-colors"
+                          className="inline-flex items-center gap-1 text-text-secondary hover:text-accent transition-colors cursor-pointer"
                           title="Eliminar viñeta"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -544,7 +544,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
               })}
 
               {activeRows.length === 0 && (
-                <div className="p-3 rounded-xl border border-dashed border-slate-800 text-center text-slate-400 text-[11px]">
+                <div className="p-3 rounded-[9px] border border-dashed border-border-strong text-center text-text-secondary text-[12px]">
                   No hay viñetas activas en CV para esta experiencia.
                 </div>
               )}
@@ -555,25 +555,25 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-accent" />
                 <span>Añadir viñeta / logro</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsPasteHelperOpen(!isPasteHelperOpen)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 font-medium text-xs inline-flex items-center gap-1.5 transition-colors"
+                className="px-3 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold text-[13px] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <ClipboardPaste className="w-3.5 h-3.5 text-cyan-400" />
+                <ClipboardPaste className="w-3.5 h-3.5 text-accent" />
                 <span>Pegar varias líneas</span>
               </button>
             </div>
 
             {isPasteHelperOpen && (
-              <div className="p-3 rounded-xl bg-[#080C14] border border-cyan-800/50 space-y-2 animate-in fade-in duration-150">
-                <p className="text-[11px] text-slate-300 font-medium">
+              <div className="p-3 rounded-[9px] bg-elevated border border-border-strong space-y-2">
+                <p className="text-[12px] text-text-secondary font-medium">
                   Pega varias viñetas (una por línea) para convertirlas en filas editables:
                 </p>
                 <textarea
@@ -581,7 +581,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                   value={pasteBuffer}
                   onChange={(e) => setPasteBuffer(e.target.value)}
                   placeholder="• Reduje costos de cloud en 25% migrando workers a Spot instances.&#10;• Diseñé pipeline CI/CD reduciendo deploys de 40m a 6m."
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-canvas border border-border rounded-[6px] p-2.5 text-text-primary placeholder:text-text-muted text-[13px] focus:outline-none focus:border-border-strong"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button
@@ -590,7 +590,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                       setIsPasteHelperOpen(false);
                       setPasteBuffer("");
                     }}
-                    className="px-2.5 py-1 text-[11px] text-slate-400 hover:text-white"
+                    className="px-2.5 py-1 text-[12px] text-text-secondary hover:text-text-primary cursor-pointer"
                   >
                     Cancelar
                   </button>
@@ -598,7 +598,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                     type="button"
                     onClick={handleApplyPasteLines}
                     disabled={!pasteBuffer.trim()}
-                    className="px-3 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-bold text-[11px]"
+                    className="px-3 py-1 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-40 text-accent-text font-semibold text-[12px] cursor-pointer"
                   >
                     Agregar filas
                   </button>
@@ -608,21 +608,21 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
 
             {/* Hidden from CV (Bitácora only) collapsible drawer */}
             {hiddenRows.length > 0 && (
-              <div className="pt-2 border-t border-slate-800/80">
+              <div className="pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setShowHiddenDrawer(!showHiddenDrawer)}
-                  className="w-full flex items-center justify-between text-[11px] text-slate-400 hover:text-slate-200 py-1"
+                  className="w-full flex items-center justify-between text-[12px] text-text-secondary hover:text-text-primary py-1 cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     {showHiddenDrawer ? (
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronDown className="w-3.5 h-3.5 text-text-secondary" />
                     ) : (
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronRight className="w-3.5 h-3.5 text-text-secondary" />
                     )}
                     <span>Ocultos del CV — solo en Bitácora ({hiddenRows.length})</span>
                   </span>
-                  <span className="font-mono text-cyan-400">
+                  <span className="font-mono text-accent">
                     {showHiddenDrawer ? "Ocultar" : "Mostrar"}
                   </span>
                 </button>
@@ -632,17 +632,17 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                     {hiddenRows.map((row) => (
                       <div
                         key={row.key}
-                        className="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 flex items-start justify-between gap-3"
+                        className="p-2.5 rounded-[6px] bg-elevated border border-border flex items-start justify-between gap-3"
                       >
-                        <p className="text-[11px] text-slate-400 leading-relaxed flex-1">
+                        <p className="text-[12px] text-text-secondary leading-[1.45] flex-1">
                           {row.text}
                         </p>
                         <button
                           type="button"
                           onClick={() => handleToggleRowIncludeInCv(row.key, true)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-800/60 text-cyan-300 text-[11px] font-semibold shrink-0"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[12px] font-semibold shrink-0 cursor-pointer"
                         >
-                          <Eye className="w-3 h-3" />
+                          <Eye className="w-3 h-3 text-accent" />
                           <span>Incluir en CV</span>
                         </button>
                       </div>
@@ -654,38 +654,38 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           </div>
 
           {/* 3. ACORDEÓN OPCIONAL 1: Empresa / Organización & Rol Técnico (+) */}
-          <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40">
+          <div className="border border-border rounded-[9px] overflow-hidden bg-panel">
             {!isCompanyRoleOpen ? (
               <button
                 type="button"
                 onClick={() => setIsCompanyRoleOpen(true)}
-                className="w-full text-left py-2.5 px-3.5 hover:bg-slate-800/50 text-slate-300 transition-all flex items-center justify-between group"
+                className="w-full text-left py-2.5 px-3.5 hover:bg-accent-subtle text-text-primary transition-colors flex items-center justify-between group cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-xs truncate">
-                  <div className="w-5 h-5 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-400 group-hover:border-cyan-500/50 transition-colors shrink-0">
+                <div className="flex items-center gap-2 text-[13px] truncate">
+                  <div className="w-5 h-5 rounded-[4px] bg-elevated border border-border flex items-center justify-center text-accent shrink-0">
                     <Plus className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-semibold text-slate-300 group-hover:text-white truncate">
+                  <span className="font-semibold text-text-primary truncate">
                     {company || role
                       ? `${company || "Empresa"} · ${role || "Rol Profesional"}`
                       : `+ ${ml.optionalCompanyHeader} (Opcional)`}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-cyan-400/80 group-hover:text-cyan-200 shrink-0 ml-2">
+                <span className="text-[12px] font-mono text-accent shrink-0 ml-2">
                   {company || role ? "Editar" : "Definir"} ▾
                 </span>
               </button>
             ) : (
-              <div className="p-4 space-y-3.5 border-t border-slate-800/80 bg-slate-950/40 animate-in fade-in duration-150">
+              <div className="p-4 space-y-3.5 border-t border-border bg-canvas/50">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Building className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                    <Building className="w-3.5 h-3.5 text-accent" />
                     {ml.optionalCompanyHeader}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsCompanyRoleOpen(false)}
-                    className="text-[10px] font-mono text-slate-400 hover:text-slate-200 transition-colors"
+                    className="text-[12px] font-mono text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                   >
                     Ocultar
                   </button>
@@ -693,42 +693,42 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium text-slate-400 mb-1 text-[11px]">
+                    <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
                       Empresa / Organización (Opcional)
                     </label>
                     <div className="relative">
-                      <Building className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Building className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
                         placeholder="ej. Pozo Monte, Mercado Libre, Stripe"
-                        className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs"
+                        className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-2 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-400 mb-1 text-[11px]">
+                    <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
                       Rol / Cargo Profesional (Opcional)
                     </label>
                     <div className="relative">
-                      <Briefcase className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Briefcase className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
                         value={role}
                         onChange={(e) => setRole(e.target.value)}
                         placeholder="ej. Staff Engineer, Growth Lead"
-                        className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-2 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs"
+                        className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-2 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px]"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="p-2.5 bg-slate-900/60 border border-slate-800 rounded-lg flex items-center justify-between gap-4">
+                <div className="p-2.5 bg-elevated border border-border rounded-[6px] flex items-center justify-between gap-4">
                   <div>
-                    <p className="font-semibold text-slate-200 text-[11px]">Tipo de Entidad</p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="font-semibold text-text-primary text-[12px]">Tipo de Entidad</p>
+                    <p className="text-[12px] text-text-secondary">
                       {isPersonalProjects
                         ? "Proyectos personales, consultoría independiente o experimentos"
                         : "Empresa u organización formal"}
@@ -737,16 +737,16 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsPersonalProjects(!isPersonalProjects)}
-                    className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] border transition-colors flex items-center gap-1.5 ${
+                    className={`px-2.5 py-1 rounded-[6px] font-semibold text-[12px] border transition-colors flex items-center gap-1.5 cursor-pointer ${
                       isPersonalProjects
-                        ? "bg-purple-950/60 border-purple-600/60 text-purple-200"
-                        : "bg-slate-800 border-slate-700 text-slate-300 hover:text-white"
+                        ? "bg-accent-subtle border-border-strong text-accent"
+                        : "bg-canvas border-border text-text-primary hover:bg-accent-subtle"
                     }`}
                   >
                     {isPersonalProjects ? (
-                      <FolderGit2 className="w-3 h-3 text-purple-400" />
+                      <FolderGit2 className="w-3 h-3 text-accent" />
                     ) : (
-                      <Building className="w-3 h-3 text-cyan-400" />
+                      <Building className="w-3 h-3 text-accent" />
                     )}
                     <span>{isPersonalProjects ? "Proyecto Personal" : "Empresa Formal"}</span>
                   </button>
@@ -756,38 +756,38 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           </div>
 
           {/* 4. ACORDEÓN OPCIONAL 2: Fechas */}
-          <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40">
+          <div className="border border-border rounded-[9px] overflow-hidden bg-panel">
             {!isDatesOpen ? (
               <button
                 type="button"
                 onClick={() => setIsDatesOpen(true)}
-                className="w-full text-left py-2.5 px-3.5 hover:bg-slate-800/50 text-slate-300 transition-all flex items-center justify-between group"
+                className="w-full text-left py-2.5 px-3.5 hover:bg-accent-subtle text-text-primary transition-colors flex items-center justify-between group cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-xs truncate">
-                  <div className="w-5 h-5 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-400 group-hover:border-cyan-500/50 transition-colors shrink-0">
+                <div className="flex items-center gap-2 text-[13px] truncate">
+                  <div className="w-5 h-5 rounded-[4px] bg-elevated border border-border flex items-center justify-center text-accent shrink-0">
                     <Plus className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-semibold text-slate-300 group-hover:text-white truncate">
+                  <span className="font-semibold text-text-primary truncate">
                     {startDate || endDate || isCurrent
                       ? `Fechas: ${formatExperiencePeriod({ startDate, endDate, isCurrent }, { language: "es", emptyLabel: "" })}`
                       : `+ ${ml.datesHeader} (Opcional)`}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-cyan-400/80 group-hover:text-cyan-200 shrink-0 ml-2">
+                <span className="text-[12px] font-mono text-accent shrink-0 ml-2">
                   {startDate || endDate || isCurrent ? "Editar" : "Definir"} ▾
                 </span>
               </button>
             ) : (
-              <div className="p-4 space-y-3 border-t border-slate-800/80 bg-slate-950/40 animate-in fade-in duration-150">
+              <div className="p-4 space-y-3 border-t border-border bg-canvas/50">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-accent" />
                     Fechas & Período
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsDatesOpen(false)}
-                    className="text-[10px] font-mono text-slate-400 hover:text-slate-200 transition-colors"
+                    className="text-[12px] font-mono text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                   >
                     Ocultar
                   </button>
@@ -795,46 +795,46 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium text-slate-400 mb-1 text-[11px]">
+                    <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
                       Fecha Inicio (Opcional)
                     </label>
                     <div className="relative">
-                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}
                         placeholder="ej. 2026 o 2022-03"
-                        className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs"
+                        className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-1.5 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px] font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-medium text-slate-400 text-[11px]">
+                      <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary">
                         Fecha Fin (Opcional)
                       </label>
-                      <label className="flex items-center gap-1 text-[11px] text-cyan-400 cursor-pointer">
+                      <label className="flex items-center gap-1 text-[12px] text-accent cursor-pointer font-semibold">
                         <input
                           type="checkbox"
                           checked={isCurrent}
                           onChange={(e) => setIsCurrent(e.target.checked)}
-                          className="w-3.5 h-3.5 rounded border-slate-700 text-cyan-500 focus:ring-cyan-500/20 bg-[#080C14]"
+                          className="w-3.5 h-3.5 rounded border-border-strong accent-accent bg-elevated"
                         />
                         <span>Actual</span>
                       </label>
                     </div>
                     <div className="relative">
-                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
                         disabled={isCurrent}
                         value={isCurrent ? "Actualidad" : endDate}
                         onChange={(e) => setEndDate(e.target.value)}
                         placeholder={isCurrent ? "Actualidad" : "ej. 2026 o 2024-06"}
-                        className={`w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs ${
-                          isCurrent ? "opacity-60 cursor-not-allowed bg-slate-900" : ""
+                        className={`w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-1.5 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px] font-mono ${
+                          isCurrent ? "opacity-60 cursor-not-allowed bg-panel" : ""
                         }`}
                       />
                     </div>
@@ -845,96 +845,96 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           </div>
 
           {/* 5. ACORDEÓN OPCIONAL 3: Ubicación & Stack Tecnológico */}
-          <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40">
+          <div className="border border-border rounded-[9px] overflow-hidden bg-panel">
             {!isLocationTechOpen ? (
               <button
                 type="button"
                 onClick={() => setIsLocationTechOpen(true)}
-                className="w-full text-left py-2.5 px-3.5 hover:bg-slate-800/50 text-slate-300 transition-all flex items-center justify-between group"
+                className="w-full text-left py-2.5 px-3.5 hover:bg-accent-subtle text-text-primary transition-colors flex items-center justify-between group cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-xs truncate">
-                  <div className="w-5 h-5 rounded-md bg-slate-800 border border-slate-700 flex items-center justify-center text-cyan-400 group-hover:border-cyan-500/50 transition-colors shrink-0">
+                <div className="flex items-center gap-2 text-[13px] truncate">
+                  <div className="w-5 h-5 rounded-[4px] bg-elevated border border-border flex items-center justify-center text-accent shrink-0">
                     <Plus className="w-3.5 h-3.5" />
                   </div>
-                  <span className="font-semibold text-slate-300 group-hover:text-white truncate">
+                  <span className="font-semibold text-text-primary truncate">
                     {location || technologies.length > 0
                       ? `${location || "Ubicación"} · ${technologies.length} herramientas`
                       : `+ ${ml.toolsHeader} (Opcional)`}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-cyan-400/80 group-hover:text-cyan-200 shrink-0 ml-2">
+                <span className="text-[12px] font-mono text-accent shrink-0 ml-2">
                   {location || technologies.length > 0 ? "Editar" : "Definir"} ▾
                 </span>
               </button>
             ) : (
-              <div className="p-4 space-y-3.5 border-t border-slate-800/80 bg-slate-950/40 animate-in fade-in duration-150">
+              <div className="p-4 space-y-3.5 border-t border-border bg-canvas/50">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-accent" />
                     {ml.toolsHeader}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsLocationTechOpen(false)}
-                    className="text-[10px] font-mono text-slate-400 hover:text-slate-200 transition-colors"
+                    className="text-[12px] font-mono text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                   >
                     Ocultar
                   </button>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-slate-400 mb-1 text-[11px]">
+                  <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
                     Ubicación / Modalidad (Opcional)
                   </label>
                   <div className="relative">
-                    <MapPin className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <MapPin className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                     <input
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       placeholder="ej. Remoto / Santiago, Chile / Híbrido"
-                      className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs"
+                      className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-1.5 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-slate-400 mb-1 text-[11px]">
+                  <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
                     Herramientas, Canales & Habilidades Asociadas (Opcional)
                   </label>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="relative flex-1">
-                      <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                      <Tag className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
                         value={techInput}
                         onChange={(e) => setTechInput(e.target.value)}
                         onKeyDown={handleAddTech}
                         placeholder="ej. HubSpot, Python, Figma (Enter)"
-                        className="w-full bg-[#080C14] border border-slate-700/80 rounded-lg pl-9 pr-3 py-1.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-xs"
+                        className="w-full bg-elevated border border-border rounded-[6px] pl-9 pr-3 py-1.5 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong text-[13px]"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={handleAddTech}
-                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-medium text-xs transition-colors"
+                      className="px-3 py-1.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] font-semibold text-[13px] transition-colors cursor-pointer"
                     >
                       Añadir
                     </button>
                   </div>
 
                   {technologies.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 p-2 bg-slate-900/60 border border-slate-800/80 rounded-lg">
+                    <div className="flex flex-wrap gap-1.5 p-2 bg-elevated border border-border rounded-[6px]">
                       {technologies.map((tech) => (
                         <span
                           key={tech}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-800/40 text-cyan-300 font-mono text-[11px]"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-panel border border-border text-text-primary font-mono text-[12px]"
                         >
                           <span>{tech}</span>
                           <button
                             type="button"
                             onClick={() => handleRemoveTech(tech)}
-                            className="text-cyan-400 hover:text-white"
+                            className="text-text-secondary hover:text-accent cursor-pointer"
                           >
                             ×
                           </button>
@@ -948,19 +948,19 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-border flex items-center justify-end gap-2.5">
             <button
               type="button"
               disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-lg transition-colors text-xs disabled:opacity-40"
+              className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold rounded-[6px] transition-colors text-[13px] disabled:opacity-40 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold rounded-lg transition-all shadow-md shadow-cyan-500/20 text-xs flex items-center gap-1.5"
+              className="px-4 py-2 bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text font-semibold rounded-[6px] transition-colors shadow-sm text-[13px] flex items-center gap-1.5 cursor-pointer"
             >
               {isSaving ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

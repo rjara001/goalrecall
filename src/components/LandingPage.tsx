@@ -33,35 +33,35 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const ls = LANDING_SECTIONS[language] || LANDING_SECTIONS.en;
 
   return (
-    <div className="space-y-24 max-w-7xl mx-auto pb-24 text-slate-100">
+    <div className="space-y-24 max-w-7xl mx-auto pb-24 text-text-primary">
       {user && (
-        <div className="bg-gradient-to-r from-cyan-950/80 via-slate-900 to-emerald-950/80 border border-cyan-700/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl shadow-cyan-950/20 animate-in fade-in slide-in-from-top-2 duration-300">
+        <div className="bg-panel border border-border rounded-[9px] p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
           <div className="flex items-center gap-3.5 text-left w-full sm:w-auto">
             <div className="relative">
               <img
                 src={user.avatar}
                 alt=""
-                className="w-10 h-10 rounded-xl object-cover border border-cyan-400/60 shadow-sm"
+                className="w-10 h-10 rounded-[9px] object-cover border border-border shadow-sm"
               />
-              <span className="w-3 h-3 rounded-full bg-emerald-400 border-2 border-slate-950 absolute -bottom-0.5 -right-0.5" />
+              <span className="w-3 h-3 rounded-full bg-accent border-2 border-panel absolute -bottom-0.5 -right-0.5" />
             </div>
             <div>
-              <p className="font-bold text-white text-sm flex items-center gap-2">
+              <p className="font-heading font-semibold text-text-primary text-[16px] flex items-center gap-2">
                 <span>
                   {ls.userBanner.hello}, {user.name}
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800/60">
+                <span className="text-[12px] font-mono px-[9px] py-[3px] rounded-full bg-accent-subtle text-accent">
                   {ls.userBanner.activeSession}
                 </span>
               </p>
-              <p className="text-xs text-slate-300">{ls.userBanner.backupSummary(logsCount)}</p>
+              <p className="text-[13px] text-text-secondary">{ls.userBanner.backupSummary(logsCount)}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
             <button
               onClick={onEnterQuarters}
-              className="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-cyan-400 to-cyan-500 hover:from-cyan-300 hover:to-cyan-400 text-slate-950 font-bold text-xs rounded-xl shadow-md shadow-cyan-500/20 transition-all flex items-center justify-center gap-2 active:scale-95"
+              className="w-full sm:w-auto px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors flex items-center justify-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>

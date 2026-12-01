@@ -1,0 +1,365 @@
+import { describe, expect, it } from "bun:test";
+import {
+  ExtractedCvData,
+  JobOffer,
+  LogEntry,
+  TechnicalCertification,
+  UserProfile,
+  WorkExperience,
+} from "../../../types";
+import {
+  buildJobOfferCreatePayload,
+  docToJobOffer,
+} from "../../../utils/firestore/sanitizer";
+import { createManualRequirement, parseOfferInput } from "./offerParser";
+import { evaluateOfferAlignment, VaultContext } from "./honestAlignmentEngine";
+import { getOfferEntitlements, MAX_FREE_FOCUSED_OFFERS } from "./offerEntitlements";
+import { buildCanonicalCvDocumentForOffer } from "./offerToCvExportBridge";
+import { ALL_OFFER_STATUSES, getOfferStatusLabel } from "../components/OfferStatusMeta";
+
+const mockUser: UserProfile = {
+  id: "user-1",
+  name: "Rafael Jara",
+  email: "rafa@example.com",
+  avatar: "",
+  title: "Senior Backend Engineer",
+  bio: "Backend engineer focused on distributed APIs and PostgreSQL.",
+  location: "Santiago, CL",
+  skills: [
+    { name: "TypeScript", category: "Languages" },
+    { name: "Node.js", category: "Frameworks" },
+    { name: "PostgreSQL", category: "Languages" },
+    { name: "Redis", category: "Cloud/DevOps" },
+    { name: "RabbitMQ", category: "Architecture" },
+  ],
+  plan: "free",
+};
+
+const mockExperiences: WorkExperience[] = [
+  {
+    id: "exp-1",
+    company: "Fintech Alpha",
+    role: "Lead Backend Developer",
+    startDate: "2023-01",
+    isCurrent: true,
+    technologies: ["TypeScript", "Node.js", "PostgreSQL", "Docker"],
+    bullets: ["Designed idempotent payment pipeline using RabbitMQ and Redis"],
+    createdAt: 1000,
+    updatedAt: 1000,
+  },
+  {
+    id: "exp-2",
+    company: "Retail Beta",
+    role: "Full Stack Engineer",
+    startDate: "2020-03",
+    endDate: "2022-12",
+    technologies: ["React", "TypeScript", "SQL"],
+    bullets: ["Built analytics portal in React"],
+    createdAt: 900,
+    updatedAt: 900,
+  },
+];
+
+const mockLogs: LogEntry[] = [
+  {
+    id: "log-1",
+    experienceId: "exp-1",
+    date: "2025-05-10",
+    client: "Fintech Alpha",
+    project: "Payments Core",
+    category: "Architecture 🏗️",
+    title: "Reduced checkout p99 latency by 65% with Redis caching and PostgreSQL indexing",
+    impact: "65% lower p99 latency",
+    tags: ["#Redis", "#PostgreSQL", "#TypeScript"],
+    isPublic: false,
+    includeInCv: true,
+    createdAt: 1000,
+    updatedAt: 1000,
+  },
+  {
+    id: "log-2",
+    experienceId: "exp-2",
+    date: "2022-04-01",
+    client: "Retail Beta",
+    project: "Storefront",
+    category: "Feature ✨",
+    title: "Implemented React dashboard with real-time filters",
+    impact: "2x faster reporting",
+    tags: ["#React", "#TypeScript"],
+    isPublic: true,
+    includeInCv: true,
+    createdAt: 900,
+    updatedAt: 900,
+  },
+];
+
+const mockCerts: TechnicalCertification[] = [
+  {
+    id: "cert-1",
+    name: "AWS Certified Developer Associate",
+    issuer: "Amazon Web Services",
+    issueDate: "2024",
+    skills: ["AWS"],
+    isPublic: true,
+    createdAt: 1000,
+    updatedAt: 1000,
+  },
+];
+
+const mockVault: VaultContext = {
+  user: mockUser,
+  experiences: mockExperiences,
+  logs: mockLogs,
+  certifications: mockCerts,
+  storedCv: null as ExtractedCvData | null,
+};
+
+describe("Offers Sanitizer (zero invented defaults)", () => {
+  it("allows creating an offer with only a URL and no company/role/modality", () => {
+    const payload = buildJobOfferCreatePayload(
+      {
+        description: "",
+        url: "https://boards.greenhouse.io/acme/jobs/123",
+        sourceType: "url",
+        status: "saved",
+      },
+      "user-1",
+      "offer-1"
+    ) as Record<string, unknown>;
+
+    expect(payload.company).toBeUndefined();
+    expect(payload.role).toBeUndefined();
+    expect(payload.modality).toBeUndefined();
+    expect(payload.contractType).toBeUndefined();
+    expect(payload.status).toBe("saved");
+
+    const hydrated = docToJobOffer(
+      { ...payload, createdAt: 1000, updatedAt: 1000 },
+      "offer-1"
+    );
+    expect(hydrated.company).toBeUndefined();
+    expect(hydrated.role).toBeUndefined();
+    expect(hydrated.modality).toBeUndefined();
+    expect(hydrated.contractType).toBeUndefined();
+  });
+
+  it("rejects completely empty offers", () => {
+    expect(() =>
+      buildJobOfferCreatePayload({ description: "   ", status: "saved" }, "user-1", "offer-empty")
+    ).toThrow();
+  });
+
+  it("exposes the 6 pipeline statuses and normalizes legacy offered/accepted statuses to advanced", () => {
+    expect(ALL_OFFER_STATUSES).toEqual([
+      "saved",
+      "applied",
+      "interviewing",
+      "advanced",
+      "rejected",
+      "archived",
+    ]);
+    expect(ALL_OFFER_STATUSES.map((s) => getOfferStatusLabel(s, "es"))).toEqual([
+      "Guardada",
+      "Enviada",
+      "En entrevistas",
+      "Avanzada",
+      "Rechazada",
+      "Archivada",
+    ]);
+
+    const legacyOffered = docToJobOffer(
+      { description: "Role", status: "offered", createdAt: 1000, updatedAt: 1000 },
+      "offer-legacy-1"
+    );
+    const legacyAccepted = docToJobOffer(
+      { description: "Role", status: "accepted", createdAt: 1000, updatedAt: 1000 },
+      "offer-legacy-2"
+    );
+    expect(legacyOffered.status).toBe("advanced");
+    expect(legacyAccepted.status).toBe("advanced");
+  });
+});
+
+describe("offerParser (tolerant ingestion)", () => {
+  it("extracts fields when present and leaves ambiguous metadata undefined", () => {
+    const draft = parseOfferInput({
+      rawText: `Staff Backend Engineer at Stripe
+Location: LatAm
+Modalidad: 100% Remoto
+USD 8000 - 10500 / mes
+
+Requirements:
+- Strong experience in TypeScript, Node.js, PostgreSQL and Kafka.
+- Java microservices is required.
+Nice to have:
+- Terraform experience.`,
+    });
+
+    expect(draft.hasAnyContent).toBe(true);
+    expect(draft.role).toBe("Staff Backend Engineer");
+    expect(draft.company).toBe("Stripe");
+    expect(draft.modality).toBe("100% Remoto");
+    expect(draft.contractType).toBeUndefined();
+    expect(draft.salaryExpectation?.min).toBe(8000);
+    expect(draft.salaryExpectation?.max).toBe(10500);
+    expect(draft.salaryExpectation?.currency).toBe("USD");
+    const keys = draft.requirements.map((r) => r.label);
+    expect(keys).toContain("TypeScript");
+    expect(keys).toContain("Java");
+    const tf = draft.requirements.find((r) => r.label === "Terraform");
+    expect(tf?.priority).toBe("nice_to_have");
+  });
+
+  it("handles sparse URL or short note cleanly with empty requirements and no errors", () => {
+    const urlOnly = parseOfferInput({ url: "https://www.linkedin.com/jobs/view/987654" });
+    expect(urlOnly.hasAnyContent).toBe(true);
+    expect(urlOnly.requirements).toEqual([]);
+    expect(urlOnly.company).toBeUndefined();
+    expect(urlOnly.role).toBeUndefined();
+
+    const sparseText = parseOfferInput({ rawText: "Oportunidad recomendada por contacto" });
+    expect(sparseText.hasAnyContent).toBe(true);
+    expect(sparseText.requirements).toEqual([]);
+    expect(sparseText.company).toBeUndefined();
+    expect(sparseText.role).toBeUndefined();
+
+    const empty = parseOfferInput({ rawText: "   ", url: "" });
+    expect(empty.hasAnyContent).toBe(false);
+  });
+});
+
+describe("honestAlignmentEngine (cero humo)", () => {
+  it("separates matched, partial transferable, and explicit gaps without ever injecting gaps into tailoredSelection", () => {
+    const reqs = [
+      createManualRequirement("TypeScript"),
+      createManualRequirement("PostgreSQL"),
+      createManualRequirement("Kafka"), // transferable via RabbitMQ + Redis
+      createManualRequirement("Java"),  // absent -> strict gap!
+    ];
+
+    const { alignment, suggestedSelection } = evaluateOfferAlignment(reqs, mockVault);
+
+    expect(alignment.matched.map((m) => m.requirementLabel)).toEqual([
+      "TypeScript",
+      "PostgreSQL",
+    ]);
+    expect(alignment.partial.map((p) => p.requirementLabel)).toEqual(["Kafka"]);
+    expect(alignment.partial[0].residualGap).toContain("Kafka");
+    expect(alignment.gap.map((g) => g.requirementLabel)).toEqual(["Java"]);
+    expect(alignment.counts).toEqual({
+      matched: 2,
+      partial: 1,
+      gap: 1,
+      total: 4,
+    });
+
+    const skillsLower = suggestedSelection.highlightedSkillNames.map((s) => s.toLowerCase());
+    expect(skillsLower).toContain("typescript");
+    expect(skillsLower).toContain("postgresql");
+    expect(skillsLower).not.toContain("java");
+    expect(skillsLower).not.toContain("kafka");
+  });
+
+  it("returns empty alignment without throwing when requirements list is empty", () => {
+    const { alignment, suggestedSelection } = evaluateOfferAlignment([], mockVault);
+    expect(alignment.counts).toEqual({ matched: 0, partial: 0, gap: 0, total: 0 });
+    expect(suggestedSelection.selectedExperienceIds.length).toBeGreaterThan(0);
+    expect(suggestedSelection.selectedLogIds.length).toBeGreaterThan(0);
+  });
+});
+
+describe("offerEntitlements (free creation + graceful downgrade)", () => {
+  const makeCuratedOffer = (id: string, status: JobOffer["status"] = "saved"): JobOffer => ({
+    id,
+    description: "Backend role",
+    status,
+    tailoredSelection: {
+      selectedExperienceIds: ["exp-1"],
+      selectedLogIds: ["log-1"],
+      highlightedSkillNames: ["TypeScript"],
+      updatedAt: 1000,
+    },
+    createdAt: 1000,
+    updatedAt: 1000,
+  });
+
+  it("never blocks creating offers or reading gaps on free plan even after downgrade", () => {
+    const offers = Array.from({ length: MAX_FREE_FOCUSED_OFFERS + 2 }, (_, i) =>
+      makeCuratedOffer(`offer-${i}`)
+    );
+
+    const ent = getOfferEntitlements({
+      plan: "free",
+      offers,
+      targetOfferId: "offer-extra",
+    });
+
+    expect(ent.canCreateOffer).toBe(true);
+    expect(ent.canReadGaps).toBe(true);
+    expect(ent.canEditRequirements).toBe(true);
+    expect(ent.isGracefulDowngrade).toBe(true);
+    expect(ent.downgradeNotice).toBeTruthy();
+    expect(ent.canLaunchFocusedExportForOffer).toBe(false);
+  });
+});
+
+describe("offerToCvExportBridge -> canonical CvExportDocument", () => {
+  it("feeds canonical CvExportDocument respecting per-offer order and excluding unverified/gap skills without mutating vault", () => {
+    const originalExpOrder = mockExperiences.map((e) => e.id);
+    const offer: JobOffer = {
+      id: "offer-react-focus",
+      company: "Retail Co",
+      role: "Frontend Architect",
+      description: "React + TypeScript + Java",
+      status: "saved",
+      honestAlignment: {
+        evaluatedAt: 1000,
+        matched: [],
+        partial: [],
+        gap: [
+          {
+            requirementId: "r-java",
+            requirementLabel: "Java",
+            priority: "must_have",
+            reason: "Missing",
+          },
+        ],
+        counts: { matched: 0, partial: 0, gap: 1, total: 1 },
+      },
+      tailoredSelection: {
+        headline: "Frontend Architect",
+        targetSummary: "Focused summary for Retail Co",
+        selectedExperienceIds: ["exp-2", "exp-1"],
+        experienceOrder: ["exp-2", "exp-1"],
+        selectedLogIds: ["log-2"],
+        highlightedSkillNames: ["TypeScript", "Java", "InventedSkill"],
+        updatedAt: 1000,
+      },
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+
+    const doc = buildCanonicalCvDocumentForOffer({
+      offer,
+      user: mockUser,
+      experiences: mockExperiences,
+      logs: mockLogs,
+      certifications: mockCerts,
+      storedCv: null,
+      language: "es",
+    });
+
+    expect(doc.contact.headline).toBe("Frontend Architect");
+    expect(doc.summary).toBe("Focused summary for Retail Co");
+    expect(doc.experiences.map((e) => e.id)).toEqual(["exp-2", "exp-1"]);
+    expect(doc.experiences[0].bullets).toEqual([
+      "Implemented React dashboard with real-time filters",
+    ]);
+    expect(doc.flatSkills).toEqual(["TypeScript"]);
+    expect(doc.flatSkills).not.toContain("Java");
+    expect(doc.flatSkills).not.toContain("InventedSkill");
+
+    // Vault order remains untouched
+    expect(mockExperiences.map((e) => e.id)).toEqual(originalExpOrder);
+  });
+});

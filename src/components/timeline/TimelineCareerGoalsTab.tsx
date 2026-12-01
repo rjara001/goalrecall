@@ -51,22 +51,22 @@ const COLUMNS: {
     status: "backlog",
     title: "Planificadas",
     subtitle: "Prioridades futuras",
-    accentClass: "text-slate-300",
-    icon: <Target className="w-4 h-4 text-slate-400" />,
+    accentClass: "text-text-secondary",
+    icon: <Target className="w-4 h-4 text-text-secondary" />,
   },
   {
     status: "in_progress",
     title: "En Curso",
     subtitle: "Preparación activa",
-    accentClass: "text-cyan-300",
-    icon: <Clock className="w-4 h-4 text-cyan-400" />,
+    accentClass: "text-accent",
+    icon: <Clock className="w-4 h-4 text-accent" />,
   },
   {
     status: "achieved",
     title: "Logradas",
     subtitle: "Hitos conquistados",
-    accentClass: "text-emerald-300",
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
+    accentClass: "text-text-primary",
+    icon: <CheckCircle2 className="w-4 h-4 text-accent" />,
   },
 ];
 
@@ -89,18 +89,18 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-xl space-y-3">
+      <div className="p-4 bg-panel border border-border rounded-[12px] shadow-sm space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Target className="w-4 h-4 text-cyan-400" />
+            <h3 className="text-[22px] leading-[1.2] font-heading font-semibold text-text-primary flex flex-wrap items-center gap-2">
+              <Target className="w-5 h-5 text-accent shrink-0" />
               <span>Plan de Carrera & Objetivos (Privado)</span>
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 whitespace-nowrap">
-                <Lock className="w-3 h-3 text-slate-400" />
+              <span className="inline-flex items-center gap-1 text-xs font-mono font-medium px-[9px] py-[3px] rounded-full bg-canvas border border-border text-text-secondary whitespace-nowrap">
+                <Lock className="w-3 h-3 text-text-muted" />
                 <span>Solo tú</span>
               </span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-sm text-text-secondary mt-1">
               Organiza tus certificaciones pendientes, deep dives técnicos y metas de rol sin exponerlas en la vitrina pública.
             </p>
           </div>
@@ -109,7 +109,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
             <button
               type="button"
               onClick={onOpenNewCareerGoal}
-              className="px-3.5 py-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0 self-start sm:self-auto"
+              className="px-3.5 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[9px] flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0 self-start sm:self-auto"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nuevo Objetivo</span>
@@ -121,10 +121,10 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCategory("all")}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono border whitespace-nowrap transition-colors ${
+            className={`px-2.5 py-1 rounded-[6px] text-xs font-mono border whitespace-nowrap transition-colors ${
               selectedCategory === "all"
-                ? "bg-cyan-950/80 border-cyan-600 text-cyan-200 font-semibold"
-                : "bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200"
+                ? "bg-accent-subtle border-border-strong text-accent font-medium"
+                : "bg-canvas border-border text-text-secondary hover:text-text-primary"
             }`}
           >
             Todas ({careerGoals.length})
@@ -136,10 +136,10 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono border whitespace-nowrap transition-colors ${
+                className={`px-2.5 py-1 rounded-[6px] text-xs font-mono border whitespace-nowrap transition-colors ${
                   selectedCategory === cat
-                    ? "bg-cyan-950/80 border-cyan-600 text-cyan-200 font-semibold"
-                    : "bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200"
+                    ? "bg-accent-subtle border-border-strong text-accent font-medium"
+                    : "bg-canvas border-border text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {CATEGORY_LABELS[cat]} ({count})
@@ -150,13 +150,13 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
       </div>
 
       {careerGoals.length === 0 ? (
-        <div className="p-10 text-center border border-dashed border-slate-800 rounded-xl bg-slate-900/20 space-y-3">
-          <Target className="w-8 h-8 text-cyan-400/80 mx-auto" />
+        <div className="p-10 text-center border border-dashed border-border-strong rounded-[12px] bg-panel space-y-3">
+          <Target className="w-8 h-8 text-accent mx-auto" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-slate-200">
+            <p className="text-[16px] font-heading font-semibold text-text-primary">
               Tu hoja de ruta profesional está lista para empezar
             </p>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
+            <p className="text-sm text-text-secondary max-w-md mx-auto leading-[1.5]">
               Define certificaciones objetivo, rutas de estudio, empresas aspiracionales o metas de ascenso con checklist de hitos intermedios.
             </p>
           </div>
@@ -164,7 +164,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
             <button
               type="button"
               onClick={onOpenNewCareerGoal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs rounded-xl transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[9px] transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Crear Primer Objetivo</span>
@@ -178,23 +178,23 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
             return (
               <div
                 key={col.status}
-                className="bg-slate-900/40 border border-slate-800 rounded-xl p-3.5 space-y-3"
+                className="bg-panel border border-border rounded-[12px] p-3.5 space-y-3 shadow-sm"
               >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div className="flex items-center justify-between border-b border-border pb-2.5">
                   <div className="flex items-center gap-2">
                     {col.icon}
                     <div>
-                      <h4 className={`text-xs font-bold ${col.accentClass}`}>{col.title}</h4>
-                      <p className="text-[10px] text-slate-500">{col.subtitle}</p>
+                      <h4 className={`text-xs font-mono uppercase tracking-[0.08em] font-medium ${col.accentClass}`}>{col.title}</h4>
+                      <p className="text-xs text-text-secondary">{col.subtitle}</p>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                  <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-[4px] bg-canvas border border-border text-text-secondary">
                     {colGoals.length}
                   </span>
                 </div>
 
                 {colGoals.length === 0 ? (
-                  <p className="text-[11px] text-slate-500 py-6 text-center">
+                  <p className="text-xs text-text-muted py-6 text-center">
                     Sin objetivos en esta columna
                   </p>
                 ) : (
@@ -204,12 +204,12 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                       return (
                         <div
                           key={goal.id}
-                          className="p-4 bg-[#0B111E] border border-slate-800 hover:border-slate-700 rounded-xl space-y-3 transition-colors"
+                          className="p-4 bg-elevated border border-border hover:border-border-strong rounded-[9px] shadow-sm space-y-3 transition-colors"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="space-y-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-slate-400">
-                                <span className="text-cyan-300">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-text-secondary">
+                                <span className="text-accent font-medium">
                                   {CATEGORY_LABELS[goal.category]}
                                 </span>
                                 {goal.targetDate && (
@@ -221,13 +221,13 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                 {goal.achievedDate && goal.status === "achieved" && (
                                   <>
                                     <span>·</span>
-                                    <span className="text-emerald-400 tabular-nums">
+                                    <span className="text-accent tabular-nums">
                                       Logrado: {goal.achievedDate}
                                     </span>
                                   </>
                                 )}
                               </div>
-                              <h5 className="text-xs font-bold text-white leading-snug">
+                              <h5 className="text-[16px] leading-[1.3] font-heading font-semibold text-text-primary">
                                 {goal.title}
                               </h5>
                             </div>
@@ -238,7 +238,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                   type="button"
                                   onClick={() => onEditCareerGoal(goal)}
                                   title="Editar objetivo"
-                                  className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800 transition-colors"
+                                  className="p-1 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-panel transition-colors"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -248,7 +248,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                   type="button"
                                   onClick={() => onDeleteCareerGoal(goal.id)}
                                   title="Eliminar objetivo"
-                                  className="p-1 text-slate-400 hover:text-rose-400 rounded hover:bg-slate-800 transition-colors"
+                                  className="p-1 text-text-secondary hover:text-accent rounded-[6px] hover:bg-accent-subtle transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -257,22 +257,22 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                           </div>
 
                           {goal.whyImportant && (
-                            <p className="text-[11px] text-slate-400 leading-relaxed">
+                            <p className="text-xs text-text-secondary leading-[1.5]">
                               {goal.whyImportant}
                             </p>
                           )}
 
                           {goal.actionItems && goal.actionItems.length > 0 && (
                             <div className="space-y-2 pt-1">
-                              <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-slate-400">
+                              <div className="flex items-center justify-between text-xs font-mono tabular-nums text-text-secondary">
                                 <span>
                                   Hitos: {progress.done}/{progress.total}
                                 </span>
-                                <span className="text-cyan-300">{progress.percent}%</span>
+                                <span className="text-accent font-medium">{progress.percent}%</span>
                               </div>
-                              <div className="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+                              <div className="h-1.5 w-full bg-panel rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-cyan-400 transition-all"
+                                  className="h-full bg-accent transition-all"
                                   style={{ width: `${progress.percent}%` }}
                                 />
                               </div>
@@ -284,18 +284,18 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                     onClick={() =>
                                       onToggleCareerGoalActionItem?.(goal.id, item.id)
                                     }
-                                    className="w-full flex items-start gap-2 text-left text-[11px] py-0.5 hover:text-white transition-colors"
+                                    className="w-full flex items-start gap-2 text-left text-xs py-0.5 hover:text-text-primary transition-colors"
                                   >
                                     {item.done ? (
-                                      <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                                      <CheckSquare className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
                                     ) : (
-                                      <Square className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                                      <Square className="w-3.5 h-3.5 text-text-muted shrink-0 mt-0.5" />
                                     )}
                                     <span
                                       className={
                                         item.done
-                                          ? "line-through text-slate-500"
-                                          : "text-slate-300"
+                                          ? "line-through text-text-muted"
+                                          : "text-text-primary"
                                       }
                                     >
                                       {item.text}
@@ -307,19 +307,19 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                           )}
 
                           {goal.notes && (
-                            <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-800/80 whitespace-pre-wrap">
+                            <p className="text-xs text-text-secondary pt-1.5 border-t border-border whitespace-pre-wrap">
                               {goal.notes}
                             </p>
                           )}
 
                           {/* Status controls */}
                           {onSetCareerGoalStatus && (
-                            <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                            <div className="pt-2 border-t border-border flex flex-wrap items-center gap-1.5">
                               {goal.status !== "backlog" && (
                                 <button
                                   type="button"
                                   onClick={() => onSetCareerGoalStatus(goal.id, "backlog")}
-                                  className="px-2 py-1 text-[10px] font-mono bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 rounded whitespace-nowrap transition-colors"
+                                  className="px-2 py-1 text-xs font-mono bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] whitespace-nowrap transition-colors"
                                 >
                                   Planificada
                                 </button>
@@ -328,7 +328,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onSetCareerGoalStatus(goal.id, "in_progress")}
-                                  className="px-2 py-1 text-[10px] font-mono bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/70 text-cyan-300 rounded flex items-center gap-1 whitespace-nowrap transition-colors"
+                                  className="px-2 py-1 text-xs font-mono bg-transparent hover:bg-accent-subtle border border-border-strong text-accent rounded-[6px] flex items-center gap-1 whitespace-nowrap transition-colors"
                                 >
                                   <ArrowRight className="w-3 h-3" />
                                   <span>En Curso</span>
@@ -338,7 +338,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onSetCareerGoalStatus(goal.id, "achieved")}
-                                  className="px-2 py-1 text-[10px] font-mono bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/70 text-emerald-300 rounded flex items-center gap-1 whitespace-nowrap transition-colors"
+                                  className="px-2 py-1 text-xs font-mono bg-accent-subtle hover:bg-panel border border-border-strong text-accent rounded-[6px] flex items-center gap-1 whitespace-nowrap transition-colors"
                                 >
                                   <CheckCircle2 className="w-3 h-3" />
                                   <span>Marcar Logrado</span>
@@ -349,10 +349,10 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
 
                           {/* 1-click conversions on Achieved goals */}
                           {goal.status === "achieved" && (
-                            <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+                            <div className="pt-2 border-t border-border flex flex-wrap items-center gap-1.5">
                               {goal.category === "certification" &&
                                 (goal.linkedCertificationId ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-amber-300">
+                                  <span className="inline-flex items-center gap-1 text-xs font-mono text-accent">
                                     <Award className="w-3 h-3" />
                                     <span>Certificación vinculada</span>
                                   </span>
@@ -361,7 +361,7 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => onConvertGoalToCertification(goal)}
-                                      className="px-2.5 py-1 text-[11px] font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-md flex items-center gap-1 whitespace-nowrap transition-colors"
+                                      className="px-2.5 py-1 text-xs font-semibold bg-accent hover:bg-accent-hover text-accent-text rounded-[6px] flex items-center gap-1 whitespace-nowrap transition-colors"
                                     >
                                       <Award className="w-3.5 h-3.5" />
                                       <span>Convertir en Certificación</span>
@@ -373,9 +373,9 @@ export const TimelineCareerGoalsTab: React.FC<TimelineCareerGoalsTabProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onConvertGoalToLog(goal)}
-                                  className="px-2.5 py-1 text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 rounded-md flex items-center gap-1 whitespace-nowrap transition-colors"
+                                  className="px-2.5 py-1 text-xs font-semibold bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary rounded-[6px] flex items-center gap-1 whitespace-nowrap transition-colors"
                                 >
-                                  <Zap className="w-3.5 h-3.5" />
+                                  <Zap className="w-3.5 h-3.5 text-accent" />
                                   <span>Registrar como Logro</span>
                                 </button>
                               )}

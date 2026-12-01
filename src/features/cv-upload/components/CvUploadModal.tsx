@@ -52,48 +52,48 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
   const showReview = state.phase === "review" && state.extractedCv !== null;
 
   return (
-    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-black/85 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="w-full max-w-5xl bg-[#0B0F19] border border-purple-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]"
+        className="w-full max-w-5xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[94vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/50 flex items-center justify-center text-purple-300 shadow-md shadow-purple-900/30">
-              <Sparkles className="w-5 h-5 text-purple-400" />
+            <div className="w-10 h-10 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-tight">
+                <h3 className="font-heading text-[20px] leading-[1.2] tracking-[-0.01em] font-semibold text-text-primary">
                   {t.cv.modalTitle}
                 </h3>
-                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                <span className="font-mono text-[12px] font-medium px-[9px] py-[3px] rounded-full bg-elevated text-text-secondary border border-border flex items-center gap-1">
+                  <ShieldCheck className="w-3 h-3 text-accent" />
                   {t.publicDeck.verifiedBadge}
                 </span>
                 <button
                   type="button"
                   disabled={state.isSaving}
                   onClick={() => state.setShowProModal(true)}
-                  className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-800/90 hover:bg-slate-700/90 text-slate-300 hover:text-white border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  className="font-mono text-[12px] font-medium px-[9px] py-[3px] rounded-full bg-elevated hover:bg-accent-subtle text-text-secondary hover:text-text-primary border border-border-strong flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                   title="Detalles de cuota y plan"
                 >
                   <Zap
                     className={`w-3 h-3 ${
                       state.aiUsage.count >= MAX_FREE_MONTHLY_AI_USES
-                        ? "text-amber-400"
-                        : "text-purple-400"
+                        ? "text-accent"
+                        : "text-text-secondary"
                     }`}
                   />
                   <span>
                     {state.aiUsage.count} / {MAX_FREE_MONTHLY_AI_USES} AI
                   </span>
-                  <span className="text-purple-400 font-semibold underline ml-0.5">
+                  <span className="text-accent font-semibold underline ml-0.5">
                     Pro
                   </span>
                 </button>
               </div>
-              <p className="text-xs text-slate-400">{t.cv.modalSubtitle}</p>
+              <p className="text-[13px] text-text-secondary">{t.cv.modalSubtitle}</p>
             </div>
           </div>
 
@@ -103,7 +103,7 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
                 type="button"
                 disabled={state.isSaving}
                 onClick={state.resetState}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[13px] font-semibold text-text-secondary hover:text-text-primary hover:bg-accent-subtle transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 title="Cargar otro documento"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -114,7 +114,7 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
               type="button"
               disabled={state.isSaving}
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -153,22 +153,22 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
               {state.saveError && (
                 <div
                   role="alert"
-                  className="p-3.5 rounded-xl bg-red-950/70 border border-red-700/70 text-red-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 rounded-[9px] bg-panel border border-border-strong text-text-primary text-[13px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-bold text-red-100">
+                      <p className="font-semibold text-text-primary">
                         Error al guardar
                       </p>
-                      <p className="text-red-200/90 mt-0.5">{state.saveError}</p>
+                      <p className="text-text-secondary mt-0.5">{state.saveError}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => void state.handleSaveAndApply()}
                     disabled={state.isSaving}
-                    className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold shrink-0 transition-colors disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold shrink-0 transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     Reintentar guardado
                   </button>
@@ -211,8 +211,8 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-800 bg-slate-900/90 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-400 flex items-center gap-2">
+        <div className="px-6 py-4 border-t border-border bg-panel flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="font-mono text-[12px] text-text-secondary flex items-center gap-2">
             {state.extractedCv && (
               <span>
                 Auditoría: <strong>{state.completenessScore}%</strong> ·{" "}
@@ -226,7 +226,7 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
               type="button"
               disabled={state.isSaving}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-4 py-2 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border-strong text-[13px] font-semibold text-text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Cerrar
             </button>
@@ -235,7 +235,7 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
                 type="button"
                 disabled={state.isSaving}
                 onClick={() => void state.handleSaveAndApply()}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:from-purple-800 disabled:to-indigo-800 disabled:opacity-70 text-white font-semibold text-xs transition-all shadow-lg shadow-purple-900/40 flex items-center gap-2"
+                className="px-5 py-2 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-70 text-accent-text font-semibold text-[13px] transition-colors shadow-sm flex items-center gap-2 cursor-pointer"
               >
                 {state.isSaving ? (
                   <>

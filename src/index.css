@@ -1,22 +1,229 @@
 @import "tailwindcss";
 
+:root {
+  /* Surfaces */
+  --canvas: #FFF6F0;
+  --panel: #FFE8DC;
+  --elevated: #FFFFFF;
+  --border: #F5C9B3;
+  --border-strong: #E8A98A;
+
+  /* Text */
+  --text-primary: #2B1810;
+  --text-secondary: #7A5646;
+  --text-muted: #A98D7E;
+  --text-inverse: #FFFFFF;
+
+  /* Accent */
+  --accent: #E85D2A;
+  --accent-hover: #C94A1C;
+  --accent-subtle: #FDE4D6;
+  --accent-text: #FFFFFF;
+
+  /* Semantic status */
+  --success-fg: #2E7D32;
+  --success-bg: #E6F4E7;
+  --warning-fg: #B26A00;
+  --warning-bg: #FFF1D6;
+  --danger-fg: #C62828;
+  --danger-bg: #FDE7E7;
+
+  /* Typography */
+  --font-heading: 'Fraunces', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(43, 24, 16, 0.04);
+  --shadow-md: 0 4px 12px rgba(43, 24, 16, 0.06);
+  --shadow-lg: 0 8px 28px rgba(43, 24, 16, 0.08);
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+}
+
+@theme {
+  /* Semantic Colors */
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-inverse: var(--text-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-text: var(--accent-text);
+
+  --color-success-fg: var(--success-fg);
+  --color-success-bg: var(--success-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-bg: var(--danger-bg);
+
+  /* Typography */
+  --font-heading: 'Fraunces', Georgia, serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(43, 24, 16, 0.04);
+  --shadow-md: 0 4px 12px rgba(43, 24, 16, 0.06);
+  --shadow-lg: 0 8px 28px rgba(43, 24, 16, 0.08);
+}
+
 @layer base {
-  :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-  }
-  
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #080C14;
-    color: #F1F5F9;
+    background-color: var(--canvas);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
     overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  h1 {
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  h2 {
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  h3,
+  h4 {
+    line-height: 1.3;
   }
 
   #root {
     isolation: isolate;
   }
+}
+
+@layer components {
+  .font-heading {
+    font-family: var(--font-heading);
+    font-weight: 600;
+  }
+
+  .editorial-card {
+    background-color: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .editorial-elevated {
+    background-color: var(--elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .editorial-btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 13px;
+    border-radius: var(--radius-md);
+    transition: background-color 150ms ease;
+  }
+
+  .editorial-btn-primary:hover {
+    background-color: var(--accent-hover);
+  }
+
+  .editorial-btn-secondary {
+    background-color: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 13px;
+    border-radius: var(--radius-md);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .editorial-btn-secondary:hover {
+    background-color: var(--accent-subtle);
+  }
+
+  .editorial-badge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-full);
+    padding: 3px 9px;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+  }
+
+  .editorial-badge-success {
+    background-color: var(--success-bg);
+    color: var(--success-fg);
+  }
+
+  .editorial-badge-warning {
+    background-color: var(--warning-bg);
+    color: var(--warning-fg);
+  }
+
+  .editorial-badge-danger {
+    background-color: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+}
+
+/* Warm editorial scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -27,40 +234,24 @@
   }
 }
 
-/* Custom scrollbars for command deck aesthetic */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0B111E;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #1E293B;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
-}
-
 /* Print Styles for CV & Case Study Export */
 @media print {
   body {
     background-color: #FFFFFF !important;
-    color: #0F172A !important;
+    color: #2B1810 !important;
   }
-  
-  header, nav, .no-print, button:not(.print-include) {
+
+  header,
+  nav,
+  .no-print,
+  button:not(.print-include) {
     display: none !important;
   }
-  
+
   .print-area {
     padding: 0 !important;
     margin: 0 !important;
     background: transparent !important;
-    color: #000000 !important;
+    color: #2B1810 !important;
   }
 }
