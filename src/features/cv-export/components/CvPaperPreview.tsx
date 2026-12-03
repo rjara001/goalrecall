@@ -143,7 +143,9 @@ export const CvPaperPreview: React.FC<CvPaperPreviewProps> = ({
                             : "italic text-text-secondary"
                         }`}
                       >
-                        {[exp.company, exp.location].filter(Boolean).join(" · ")}
+                        {[exp.company, exp.location, exp.parallelRoleLabel]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
 
                       {exp.bullets.length > 0 ? (

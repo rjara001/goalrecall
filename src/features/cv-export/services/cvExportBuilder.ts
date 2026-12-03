@@ -16,6 +16,11 @@ import {
 } from "../../../utils/bulletToLogMapper";
 import { formatExperiencePeriod } from "../../../utils/experienceDateUtils";
 import {
+  deriveParallelMarkings,
+  isPersonalProjectsOrganization,
+  normalizeOrganizationKey,
+} from "../../../utils/overlapDetector";
+import {
   CvExportCertItem,
   CvExportContact,
   CvExportDocument,
@@ -226,7 +231,11 @@ export function buildInitialCvExportDraft({
   const selectionSummary =
     offer?.tailoredSelection?.targetSummary || offer?.tailoredCv?.targetSummary;
   const selectionLogIds =
-    offer?.tailoredSelection?.selectedLogIds ?? offer?.tailoredCv?.selectedLogIds ?? [];
+    offer?.tailoredSelection?.selectedLogIds !== undefined
+      ? offer.tailoredSelection.selectedLogIds
+      : offer?.tailoredSelection?.selectedAchievementIds !== undefined
+        ? offer.tailoredSelection.selectedAchievementIds
+        : offer?.tailoredCv?.selectedLogIds ?? [];
   const selectionExpIds =
     offer?.tailoredSelection?.selectedExperienceIds ??
     offer?.tailoredCv?.selectedExperienceIds ??
@@ -320,6 +329,13 @@ export function buildInitialCvExportDraft({
     }
 
     const explicitlySelectedInOffer = selectionExpIds.includes(exp.id);
+    if (
+      pickedIds.length === 0 &&
+      explicitlySelectedInOffer &&
+      !selectable.some((b) => b.isLinkedLog)
+    ) {
+      pickedIds = selectable.map((b) => b.id);
+    }
 
     if (!hasOfferSelection || pickedIds.length > 0 || explicitlySelectedInOffer) {
       includedExperienceIds.push(exp.id);
@@ -373,6 +389,7 @@ export function buildInitialCvExportDraft({
     includeEducation: Boolean(storedCv?.education && storedCv.education.length > 0),
     includeLanguages: Boolean(storedCv?.languages && storedCv.languages.length > 0),
     sectionOrder: [...DEFAULT_SECTION_ORDER],
+    parallelHandlingMode: offer?.tailoredSelection?.parallelHandlingMode,
     offerContext: offer
       ? {
           offerId: offer.id,
@@ -407,6 +424,17 @@ export function buildCvExportDocument({
     .map((id) => expById.get(id))
     .filter((exp): exp is WorkExperience => Boolean(exp));
 
+  const parallelMarkings = deriveParallelMarkings(
+    activeExperiences,
+    draft.parallelHandlingMode
+  );
+  const parallelExpSet = new Set(parallelMarkings.parallelExperienceIds);
+  const parallelOrgSet = new Set(parallelMarkings.parallelOrganizationKeys);
+  const parallelRoleTag =
+    draft.language === "en"
+      ? "Consulting / Parallel Activity"
+      : "Consultoría / Actividad paralela";
+
   const resolvedExperiences: CvExportExperienceItem[] = orderedSelectedExps.map((exp) => {
     const selectable = getExperienceSelectableBullets(exp, activeLogs, true);
     const selectableById = new Map(selectable.map((item) => [item.id, item]));
@@ -414,6 +442,11 @@ export function buildCvExportDocument({
     const bullets = selectedOrder
       .map((id) => selectableById.get(id)?.text)
       .filter((text): text is string => Boolean(text));
+
+    const isParallel =
+      !isPersonalProjectsOrganization(exp.company, exp.isPersonalProjects) &&
+      (parallelExpSet.has(exp.id) ||
+        parallelOrgSet.has(normalizeOrganizationKey(exp.company)));
 
     return {
       id: exp.id,
@@ -424,6 +457,7 @@ export function buildCvExportDocument({
         emptyLabel: "",
       }),
       location: (exp.location || "").trim(),
+      parallelRoleLabel: isParallel ? parallelRoleTag : undefined,
       summary:
         exp.summary && !exp.summary.includes("extraída de CV")
           ? exp.summary.trim()

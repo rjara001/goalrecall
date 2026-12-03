@@ -248,8 +248,10 @@ export function buildCvDocxDocument(doc: CvExportDocument): Document {
           })
         );
 
-        // Company + Location
-        const companyLine = [exp.company, exp.location].filter(Boolean).join("  ·  ");
+        // Company + Location + Optional Parallel Role Label
+        const companyLine = [exp.company, exp.location, exp.parallelRoleLabel]
+          .filter(Boolean)
+          .join("  ·  ");
         children.push(
           new Paragraph({
             spacing: { after: 60 },

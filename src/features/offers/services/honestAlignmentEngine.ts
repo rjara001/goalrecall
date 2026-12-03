@@ -518,6 +518,8 @@ export function evaluateOfferAlignment(
       undefined,
     selectedExperienceIds,
     selectedLogIds,
+    selectedAchievementIds: [...selectedLogIds],
+    parallelHandlingMode: existingOffer?.tailoredSelection?.parallelHandlingMode,
     experienceOrder:
       existingOffer?.tailoredSelection?.experienceOrder ||
       rankedExperiences.map((e) => e.id),

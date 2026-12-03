@@ -91,11 +91,35 @@ export interface OfferHonestAlignment {
   };
 }
 
+export type ParallelHandlingStrategy =
+  | "prioritize_one"
+  | "explicit_parallel"
+  | "manual";
+
+export interface OfferParallelConflictResolution {
+  conflictId: string;
+  periodLabel: string;
+  mode: ParallelHandlingStrategy;
+  primaryOrganizationKey?: string;
+  parallelOrganizationKeys: string[];
+  excludedOrganizationKeys?: string[];
+  resolvedAt: number;
+}
+
+export interface OfferParallelHandlingConfig {
+  strategy?: ParallelHandlingStrategy;
+  resolutionsByConflict?: Record<string, OfferParallelConflictResolution>;
+  parallelExperienceIds?: string[];
+  parallelOrganizationKeys?: string[];
+}
+
 export interface OfferTailoredSelection {
   headline?: string;
   targetSummary?: string;
   selectedExperienceIds: string[];
   selectedLogIds: string[];
+  selectedAchievementIds?: string[];
+  parallelHandlingMode?: OfferParallelHandlingConfig;
   experienceOrder?: string[];
   logOrderByExperience?: Record<string, string[]>;
   highlightedSkillNames: string[];

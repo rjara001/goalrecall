@@ -355,4 +355,88 @@ describe("CV Export Module", () => {
       expect(header).toBe("%PDF-");
     }
   });
+
+  it("hydrates parallelHandlingMode from JobOffer and renders inline parallelRoleLabel across Markdown, DOCX, and PDF", async () => {
+    const overlappingOffer: JobOffer = {
+      id: "offer-parallel",
+      company: "TargetCorp",
+      role: "Staff Engineer",
+      description: "Frontend",
+      modality: "100% Remoto",
+      contractType: "Indefinido",
+      status: "saved",
+      tailoredSelection: {
+        selectedLogIds: ["log-1"],
+        selectedAchievementIds: ["log-1"],
+        selectedExperienceIds: ["exp-1", "exp-2"],
+        highlightedSkillNames: ["TypeScript"],
+        selectedCertificationIds: ["cert-1"],
+        updatedAt: 2000,
+        parallelHandlingMode: {
+          strategy: "explicit_parallel",
+          parallelOrganizationKeys: ["beta fintech"],
+          parallelExperienceIds: ["exp-2"],
+          resolutionsByConflict: {
+            "overlap_24250_24275_acme cloud__beta fintech": {
+              conflictId: "overlap_24250_24275_acme cloud__beta fintech",
+              periodLabel: "Sep 2021 – Dec 2022",
+              mode: "explicit_parallel",
+              primaryOrganizationKey: "acme cloud",
+              parallelOrganizationKeys: ["beta fintech"],
+              resolvedAt: 2000,
+            },
+          },
+        },
+      },
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+
+    const draftEs = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      offer: overlappingOffer,
+      defaultLanguage: "es",
+    });
+
+    expect(draftEs.parallelHandlingMode?.strategy).toBe("explicit_parallel");
+    expect(draftEs.includedExperienceIds).toEqual(["exp-1", "exp-2"]);
+
+    const docEs = buildCvExportDocument({
+      draft: draftEs,
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+
+    expect(docEs.experiences[0].parallelRoleLabel).toBeUndefined();
+    expect(docEs.experiences[1].parallelRoleLabel).toBe("Consultoría / Actividad paralela");
+
+    const mdEs = generateCvMarkdown(docEs);
+    expect(mdEs).toContain("Consultoría / Actividad paralela");
+
+    const docxBlob = await generateCvDocxBlob(docEs);
+    expect(docxBlob.size).toBeGreaterThan(1000);
+
+    const pdfBlob = generateCvPdfBlob(docEs);
+    expect(await pdfBlob.slice(0, 5).text()).toBe("%PDF-");
+
+    // Verify EN label switches cleanly
+    const docEn = buildCvExportDocument({
+      draft: { ...draftEs, language: "en" },
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+    expect(docEn.experiences[1].parallelRoleLabel).toBe("Consulting / Parallel Activity");
+    expect(generateCvMarkdown(docEn)).toContain("Consulting / Parallel Activity");
+  });
 });
+

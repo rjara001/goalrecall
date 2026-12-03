@@ -248,14 +248,20 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
         });
 
         const companyLine = sanitizePdfText(
-          [exp.company, exp.location].filter(Boolean).join("  ·  ")
+          [exp.company, exp.location, exp.parallelRoleLabel]
+            .filter(Boolean)
+            .join("  ·  ")
         );
         if (companyLine) {
           pdf.setFont("helvetica", isExecutive ? "bold" : "italic");
           pdf.setFontSize(9.5);
           pdf.setTextColor(...(isExecutive ? accentRgb : mutedRgb));
-          pdf.text(companyLine, marginX, y);
-          y += 13;
+          const companyLines: string[] = pdf.splitTextToSize(companyLine, contentWidth);
+          companyLines.forEach((cLine) => {
+            ensureSpace(13);
+            pdf.text(cLine, marginX, y);
+            y += 13;
+          });
         }
 
         if (exp.bullets.length > 0) {

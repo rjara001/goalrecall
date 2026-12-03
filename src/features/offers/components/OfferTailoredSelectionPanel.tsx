@@ -12,7 +12,26 @@ import { OfferTailoredSelection } from "../../../types/offer";
 import {
   compareLogEntriesByOrder,
   getExperienceChildLogs,
+  isLogIncludedInCv,
 } from "../../../utils/bulletToLogMapper";
+import { formatExperiencePeriod } from "../../../utils/experienceDateUtils";
+import {
+  TimelineOverlapConflict,
+  applyOverlapResolutionToConfig,
+  buildOverlapSelectableItems,
+  detectTimelineOverlaps,
+  getReferenceMonthIndex,
+  isPersonalProjectsOrganization,
+  mergeActiveAndPrioritizedConflicts,
+  normalizeOrganizationKey,
+  removeConflictResolutionFromConfig,
+  resolveItemMonthSpan,
+} from "../../../utils/overlapDetector";
+import {
+  DisplayedOverlapConflict,
+  OverlapGranularOrgGroup,
+  TimelineOverlapBanner,
+} from "../../../components/TimelineOverlapBanner";
 import { collectAllAvailableSkills } from "../../cv-export/services/cvExportBuilder";
 import { OfferEntitlementEvaluation } from "../services/offerEntitlements";
 
@@ -58,6 +77,14 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
     [logs]
   );
 
+  const effectiveSelectedLogIds = useMemo(
+    () =>
+      selection.selectedLogIds !== undefined
+        ? selection.selectedLogIds
+        : selection.selectedAchievementIds || [],
+    [selection.selectedLogIds, selection.selectedAchievementIds]
+  );
+
   const orderedExperiences = useMemo(() => {
     const order = selection.experienceOrder || selection.selectedExperienceIds || [];
     const orderMap = new Map<string, number>();
@@ -85,14 +112,334 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
     [user, activeExps, storedCv, gapLabelsLower]
   );
 
-  const toggleExperience = (expId: string) => {
+  const nowMonthIndex = useMemo(() => getReferenceMonthIndex(), []);
+
+  const selectedOverlapItems = useMemo(
+    () =>
+      buildOverlapSelectableItems({
+        experiences: activeExps,
+        logs: activeLogs,
+        selectedExperienceIds: selection.selectedExperienceIds,
+        selectedLogIds: effectiveSelectedLogIds,
+      }),
+    [activeExps, activeLogs, selection.selectedExperienceIds, effectiveSelectedLogIds]
+  );
+
+  const activeOverlapResult = useMemo(
+    () =>
+      detectTimelineOverlaps(selectedOverlapItems, {
+        offer,
+        language,
+      }),
+    [selectedOverlapItems, offer, language]
+  );
+
+  const baselineOverlapItems = useMemo(
+    () =>
+      buildOverlapSelectableItems({
+        experiences: activeExps,
+        logs: activeLogs,
+        selectedExperienceIds: activeExps.map((e) => e.id),
+      }),
+    [activeExps, activeLogs]
+  );
+
+  const baselineOverlapResult = useMemo(
+    () =>
+      detectTimelineOverlaps(baselineOverlapItems, {
+        offer,
+        language,
+      }),
+    [baselineOverlapItems, offer, language]
+  );
+
+  const resolveOrgScopeInConflict = (
+    conflict: TimelineOverlapConflict,
+    orgKey: string
+  ): { expIds: string[]; exps: WorkExperience[]; logs: LogEntry[] } => {
+    const normalizedOrg = normalizeOrganizationKey(orgKey);
+    const orgDetail = conflict.organizations.find(
+      (o) => o.organizationKey === normalizedOrg
+    );
+    const matchingExps = activeExps.filter((exp) => {
+      if (isPersonalProjectsOrganization(exp.company, exp.isPersonalProjects)) {
+        return false;
+      }
+      if (normalizeOrganizationKey(exp.company) !== normalizedOrg) return false;
+      if (orgDetail?.experienceIds.includes(exp.id)) return true;
+      const span = resolveItemMonthSpan(
+        {
+          kind: "experience",
+          startDate: exp.startDate,
+          endDate: exp.endDate,
+          isCurrent: exp.isCurrent,
+        },
+        nowMonthIndex
+      );
+      if (!span) return false;
+      return (
+        span.startMonthIndex <= conflict.endMonthIndex &&
+        span.endMonthIndex >= conflict.startMonthIndex
+      );
+    });
+
+    const expIdSet = new Set(matchingExps.map((e) => e.id));
+    const logById = new Map<string, LogEntry>();
+
+    matchingExps.forEach((exp) => {
+      getExperienceChildLogs(exp, activeLogs).forEach((l) => logById.set(l.id, l));
+    });
+
+    activeLogs.forEach((l) => {
+      if (isPersonalProjectsOrganization(l.client, false)) return;
+      if (orgDetail?.logIds.includes(l.id)) {
+        logById.set(l.id, l);
+        return;
+      }
+      if (normalizeOrganizationKey(l.client) === normalizedOrg && !l.experienceId) {
+        const span = resolveItemMonthSpan({ kind: "log", date: l.date }, nowMonthIndex);
+        if (
+          span &&
+          span.startMonthIndex <= conflict.endMonthIndex &&
+          span.endMonthIndex >= conflict.startMonthIndex
+        ) {
+          logById.set(l.id, l);
+        }
+      }
+    });
+
+    return {
+      expIds: Array.from(expIdSet),
+      exps: matchingExps,
+      logs: Array.from(logById.values()).sort(compareLogEntriesByOrder),
+    };
+  };
+
+  const displayedConflicts: DisplayedOverlapConflict[] = useMemo(() => {
+    const merged = mergeActiveAndPrioritizedConflicts(
+      activeOverlapResult.conflicts,
+      baselineOverlapResult.conflicts,
+      selection.parallelHandlingMode
+    );
+
+    const selectedExpSet = new Set(selection.selectedExperienceIds);
+    const selectedLogSet = new Set(effectiveSelectedLogIds);
+
+    return merged.map(({ conflict, isCurrentlyOverlapping, activeResolution }) => {
+      const granularGroups: OverlapGranularOrgGroup[] = conflict.organizations.map((org) => {
+        const scope = resolveOrgScopeInConflict(conflict, org.organizationKey);
+        const primaryExp = scope.exps[0] || null;
+        return {
+          organizationKey: org.organizationKey,
+          displayName: org.displayName,
+          experience: primaryExp
+            ? {
+                id: primaryExp.id,
+                role: primaryExp.role,
+                period: formatExperiencePeriod(primaryExp, {
+                  language,
+                  emptyLabel: "",
+                }),
+                isSelected: selectedExpSet.has(primaryExp.id),
+              }
+            : null,
+          achievements: scope.logs.map((l) => ({
+            id: l.id,
+            label: (l.title || l.logro || l.impact || l.project).trim(),
+            date: l.date || "",
+            isSelected: selectedLogSet.has(l.id),
+            experienceId: l.experienceId || primaryExp?.id,
+          })),
+        };
+      });
+
+      return {
+        conflict,
+        isCurrentlyOverlapping,
+        activeResolution,
+        granularGroups,
+      };
+    });
+  }, [
+    activeOverlapResult.conflicts,
+    baselineOverlapResult.conflicts,
+    selection.parallelHandlingMode,
+    selection.selectedExperienceIds,
+    effectiveSelectedLogIds,
+    activeExps,
+    activeLogs,
+    language,
+    nowMonthIndex,
+  ]);
+
+  const handlePrioritizeOrganization = (
+    conflict: TimelineOverlapConflict,
+    primaryOrgKey: string
+  ) => {
+    const normalizedPrimary = normalizeOrganizationKey(primaryOrgKey);
+    const nextExpSet = new Set(selection.selectedExperienceIds);
+    const nextLogSet = new Set(effectiveSelectedLogIds);
+
+    conflict.organizations.forEach((org) => {
+      const scope = resolveOrgScopeInConflict(conflict, org.organizationKey);
+      if (org.organizationKey === normalizedPrimary) {
+        scope.expIds.forEach((id) => nextExpSet.add(id));
+        const hasAnySelectedLog = scope.logs.some((l) => nextLogSet.has(l.id));
+        if (!hasAnySelectedLog && scope.logs.length > 0) {
+          const cvLogs = scope.logs.filter((l) => isLogIncludedInCv(l));
+          (cvLogs.length > 0 ? cvLogs : scope.logs).forEach((l) =>
+            nextLogSet.add(l.id)
+          );
+        }
+      } else {
+        scope.expIds.forEach((id) => nextExpSet.delete(id));
+        scope.logs.forEach((l) => nextLogSet.delete(l.id));
+      }
+    });
+
+    const nextLogIds = Array.from(nextLogSet);
+    const nextParallelConfig = applyOverlapResolutionToConfig(
+      selection.parallelHandlingMode,
+      {
+        conflictId: conflict.id,
+        periodLabel: conflict.periodLabel,
+        mode: "prioritize_one",
+        primaryOrganizationKey: normalizedPrimary,
+        parallelOrganizationKeys: [],
+        excludedOrganizationKeys: conflict.organizations
+          .map((o) => o.organizationKey)
+          .filter((k) => k !== normalizedPrimary),
+        resolvedAt: Date.now(),
+      },
+      activeExps
+    );
+
+    onChangeSelection({
+      ...selection,
+      selectedExperienceIds: Array.from(nextExpSet),
+      selectedLogIds: nextLogIds,
+      selectedAchievementIds: nextLogIds,
+      parallelHandlingMode: nextParallelConfig,
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleKeepBothParallel = (
+    conflict: TimelineOverlapConflict,
+    primaryOrgKey: string
+  ) => {
+    const normalizedPrimary = normalizeOrganizationKey(primaryOrgKey);
+    const nextExpSet = new Set(selection.selectedExperienceIds);
+    const nextLogSet = new Set(effectiveSelectedLogIds);
+
+    conflict.organizations.forEach((org) => {
+      const scope = resolveOrgScopeInConflict(conflict, org.organizationKey);
+      scope.expIds.forEach((id) => nextExpSet.add(id));
+      const hasAnySelectedLog = scope.logs.some((l) => nextLogSet.has(l.id));
+      if (!hasAnySelectedLog && scope.logs.length > 0) {
+        const cvLogs = scope.logs.filter((l) => isLogIncludedInCv(l));
+        (cvLogs.length > 0 ? cvLogs : scope.logs).forEach((l) =>
+          nextLogSet.add(l.id)
+        );
+      }
+    });
+
+    const parallelOrgKeys = conflict.organizations
+      .map((o) => o.organizationKey)
+      .filter((k) => k !== normalizedPrimary);
+
+    const nextLogIds = Array.from(nextLogSet);
+    const nextParallelConfig = applyOverlapResolutionToConfig(
+      selection.parallelHandlingMode,
+      {
+        conflictId: conflict.id,
+        periodLabel: conflict.periodLabel,
+        mode: "explicit_parallel",
+        primaryOrganizationKey: normalizedPrimary,
+        parallelOrganizationKeys: parallelOrgKeys,
+        resolvedAt: Date.now(),
+      },
+      activeExps
+    );
+
+    onChangeSelection({
+      ...selection,
+      selectedExperienceIds: Array.from(nextExpSet),
+      selectedLogIds: nextLogIds,
+      selectedAchievementIds: nextLogIds,
+      parallelHandlingMode: nextParallelConfig,
+      updatedAt: Date.now(),
+    });
+  };
+
+  const handleResetConflictToManual = (conflict: TimelineOverlapConflict) => {
+    const nextExpSet = new Set(selection.selectedExperienceIds);
+    const nextLogSet = new Set(effectiveSelectedLogIds);
+
+    conflict.organizations.forEach((org) => {
+      const scope = resolveOrgScopeInConflict(conflict, org.organizationKey);
+      scope.expIds.forEach((id) => nextExpSet.add(id));
+      const hasAnySelectedLog = scope.logs.some((l) => nextLogSet.has(l.id));
+      if (!hasAnySelectedLog && scope.logs.length > 0) {
+        const cvLogs = scope.logs.filter((l) => isLogIncludedInCv(l));
+        (cvLogs.length > 0 ? cvLogs : scope.logs).forEach((l) =>
+          nextLogSet.add(l.id)
+        );
+      }
+    });
+
+    const nextLogIds = Array.from(nextLogSet);
+    const nextParallelConfig = removeConflictResolutionFromConfig(
+      selection.parallelHandlingMode,
+      conflict.id,
+      activeExps
+    );
+
+    onChangeSelection({
+      ...selection,
+      selectedExperienceIds: Array.from(nextExpSet),
+      selectedLogIds: nextLogIds,
+      selectedAchievementIds: nextLogIds,
+      parallelHandlingMode: nextParallelConfig,
+      updatedAt: Date.now(),
+    });
+  };
+
+  const toggleExperience = (expId: string, conflictContext?: TimelineOverlapConflict) => {
     const exists = selection.selectedExperienceIds.includes(expId);
     const nextExpIds = exists
       ? selection.selectedExperienceIds.filter((id) => id !== expId)
       : [...selection.selectedExperienceIds, expId];
+
+    let nextParallelConfig = selection.parallelHandlingMode;
+    const touchedConflicts = conflictContext
+      ? [conflictContext]
+      : baselineOverlapResult.conflicts.filter((c) =>
+          c.organizations.some((o) => o.experienceIds.includes(expId))
+        );
+
+    for (const c of touchedConflicts) {
+      if (nextParallelConfig?.resolutionsByConflict?.[c.id]?.mode === "prioritize_one") {
+        nextParallelConfig = applyOverlapResolutionToConfig(
+          nextParallelConfig,
+          {
+            conflictId: c.id,
+            periodLabel: c.periodLabel,
+            mode: "manual",
+            primaryOrganizationKey: c.suggestedPrimaryOrgKey,
+            parallelOrganizationKeys: [],
+            resolvedAt: Date.now(),
+          },
+          activeExps
+        );
+      }
+    }
+
     onChangeSelection({
       ...selection,
       selectedExperienceIds: nextExpIds,
+      selectedAchievementIds: effectiveSelectedLogIds,
+      parallelHandlingMode: nextParallelConfig,
       updatedAt: Date.now(),
     });
   };
@@ -112,20 +459,52 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
     });
   };
 
-  const toggleLog = (logId: string, expId: string) => {
-    const exists = selection.selectedLogIds.includes(logId);
+  const toggleLog = (
+    logId: string,
+    expId?: string,
+    conflictContext?: TimelineOverlapConflict
+  ) => {
+    const exists = effectiveSelectedLogIds.includes(logId);
     const nextLogs = exists
-      ? selection.selectedLogIds.filter((id) => id !== logId)
-      : [...selection.selectedLogIds, logId];
+      ? effectiveSelectedLogIds.filter((id) => id !== logId)
+      : [...effectiveSelectedLogIds, logId];
     const nextExpIds =
-      !exists && !selection.selectedExperienceIds.includes(expId)
+      !exists && expId && !selection.selectedExperienceIds.includes(expId)
         ? [...selection.selectedExperienceIds, expId]
         : selection.selectedExperienceIds;
+
+    let nextParallelConfig = selection.parallelHandlingMode;
+    const touchedConflicts = conflictContext
+      ? [conflictContext]
+      : baselineOverlapResult.conflicts.filter((c) =>
+          c.organizations.some(
+            (o) => o.logIds.includes(logId) || (expId ? o.experienceIds.includes(expId) : false)
+          )
+        );
+
+    for (const c of touchedConflicts) {
+      if (nextParallelConfig?.resolutionsByConflict?.[c.id]?.mode === "prioritize_one") {
+        nextParallelConfig = applyOverlapResolutionToConfig(
+          nextParallelConfig,
+          {
+            conflictId: c.id,
+            periodLabel: c.periodLabel,
+            mode: "manual",
+            primaryOrganizationKey: c.suggestedPrimaryOrgKey,
+            parallelOrganizationKeys: [],
+            resolvedAt: Date.now(),
+          },
+          activeExps
+        );
+      }
+    }
 
     onChangeSelection({
       ...selection,
       selectedLogIds: nextLogs,
+      selectedAchievementIds: nextLogs,
       selectedExperienceIds: nextExpIds,
+      parallelHandlingMode: nextParallelConfig,
       updatedAt: Date.now(),
     });
   };
@@ -200,6 +579,24 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
           <Lock className="w-4 h-4 text-accent shrink-0 mt-0.5" />
           <p>{entitlements.reason}</p>
         </div>
+      )}
+
+      {/* Prominent Temporal Overlap Curation Panel */}
+      {displayedConflicts.length > 0 && (
+        <TimelineOverlapBanner
+          conflicts={displayedConflicts}
+          parallelConfig={selection.parallelHandlingMode}
+          onPrioritizeOrganization={handlePrioritizeOrganization}
+          onKeepBothParallel={handleKeepBothParallel}
+          onToggleExperienceItem={(conflict, expId) =>
+            toggleExperience(expId, conflict)
+          }
+          onToggleAchievementItem={(conflict, achievementId, expId) =>
+            toggleLog(achievementId, expId, conflict)
+          }
+          onResetConflictToManual={handleResetConflictToManual}
+          language={language}
+        />
       )}
 
       {/* Optional Headline & Summary tailored for this vacancy */}
@@ -295,7 +692,7 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
               : "Experiencias y logros incluidos (orden exclusivo para esta oferta)"}
           </h3>
           <span className="text-[12px] font-mono tabular-nums text-text-secondary">
-            {selection.selectedExperienceIds.length} exp · {selection.selectedLogIds.length} {isEn ? "logs" : "logros"}
+            {selection.selectedExperienceIds.length} exp · {effectiveSelectedLogIds.length} {isEn ? "logs" : "logros"}
           </span>
         </div>
 
@@ -350,7 +747,7 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
                   {expLogs.length > 0 && (
                     <div className="pl-6 space-y-1.5">
                       {expLogs.map((log) => {
-                        const checked = selection.selectedLogIds.includes(log.id);
+                        const checked = effectiveSelectedLogIds.includes(log.id);
                         return (
                           <label
                             key={log.id}

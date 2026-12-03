@@ -34,6 +34,24 @@ import { generateCvMarkdown } from "../services/cvMarkdownExporter";
 import { generateCvDocxBlob } from "../services/cvDocxExporter";
 import { generateCvPdfBlob } from "../services/cvPdfExporter";
 import {
+  TimelineOverlapConflict,
+  applyOverlapResolutionToConfig,
+  buildOverlapSelectableItems,
+  deriveParallelMarkings,
+  detectTimelineOverlaps,
+  getReferenceMonthIndex,
+  isPersonalProjectsOrganization,
+  mergeActiveAndPrioritizedConflicts,
+  normalizeOrganizationKey,
+  removeConflictResolutionFromConfig,
+  resolveItemMonthSpan,
+} from "../../../utils/overlapDetector";
+import {
+  DisplayedOverlapConflict,
+  OverlapGranularOrgGroup,
+  TimelineOverlapBanner,
+} from "../../../components/TimelineOverlapBanner";
+import {
   CvExportDraft,
   CvExportSectionKey,
   CvTemplateId,
@@ -157,6 +175,175 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
     });
   }, [draft, user, activeExperiences, activeLogs, certifications, storedCv]);
 
+  const nowMonthIndex = useMemo(() => getReferenceMonthIndex(), []);
+  const logById = useMemo(
+    () => new Map(activeLogs.map((l) => [l.id, l])),
+    [activeLogs]
+  );
+
+  const { selectedLogIdsFromDraft, bulletCountByExpId } = useMemo(() => {
+    if (!draft) {
+      return { selectedLogIdsFromDraft: [] as string[], bulletCountByExpId: {} as Record<string, number> };
+    }
+    const expSet = new Set(draft.includedExperienceIds);
+    const ids: string[] = [];
+    const counts: Record<string, number> = {};
+    activeExperiences.forEach((exp) => {
+      if (!expSet.has(exp.id)) return;
+      const bullets = draft.includedBulletIdsByExp[exp.id] || [];
+      counts[exp.id] = bullets.length;
+      bullets.forEach((bId) => {
+        if (bId.startsWith("log:")) {
+          ids.push(bId.slice(4));
+        }
+      });
+    });
+    return { selectedLogIdsFromDraft: ids, bulletCountByExpId: counts };
+  }, [draft, activeExperiences]);
+
+  const effectiveOverlapLanguage = draft?.language || appLanguage;
+
+  const selectedOverlapItems = useMemo(() => {
+    if (!draft) return [];
+    return buildOverlapSelectableItems({
+      experiences: activeExperiences,
+      logs: activeLogs,
+      selectedExperienceIds: draft.includedExperienceIds,
+      selectedLogIds: selectedLogIdsFromDraft,
+      bulletCountByExpId,
+    });
+  }, [draft, activeExperiences, activeLogs, selectedLogIdsFromDraft, bulletCountByExpId]);
+
+  const activeOverlapResult = useMemo(
+    () =>
+      detectTimelineOverlaps(selectedOverlapItems, {
+        offer,
+        language: effectiveOverlapLanguage,
+      }),
+    [selectedOverlapItems, offer, effectiveOverlapLanguage]
+  );
+
+  const baselineOverlapItems = useMemo(
+    () =>
+      buildOverlapSelectableItems({
+        experiences: activeExperiences,
+        logs: activeLogs,
+        selectedExperienceIds: activeExperiences.map((e) => e.id),
+      }),
+    [activeExperiences, activeLogs]
+  );
+
+  const baselineOverlapResult = useMemo(
+    () =>
+      detectTimelineOverlaps(baselineOverlapItems, {
+        offer,
+        language: effectiveOverlapLanguage,
+      }),
+    [baselineOverlapItems, offer, effectiveOverlapLanguage]
+  );
+
+  const resolveExpsForConflictOrg = (
+    conflict: TimelineOverlapConflict,
+    orgKey: string
+  ): WorkExperience[] => {
+    const normalizedOrg = normalizeOrganizationKey(orgKey);
+    const orgDetail = conflict.organizations.find(
+      (o) => o.organizationKey === normalizedOrg
+    );
+    return activeExperiences.filter((exp) => {
+      if (isPersonalProjectsOrganization(exp.company, exp.isPersonalProjects)) {
+        return false;
+      }
+      if (normalizeOrganizationKey(exp.company) !== normalizedOrg) return false;
+      if (orgDetail?.experienceIds.includes(exp.id)) return true;
+      const span = resolveItemMonthSpan(
+        {
+          kind: "experience",
+          startDate: exp.startDate,
+          endDate: exp.endDate,
+          isCurrent: exp.isCurrent,
+        },
+        nowMonthIndex
+      );
+      if (!span) return false;
+      return (
+        span.startMonthIndex <= conflict.endMonthIndex &&
+        span.endMonthIndex >= conflict.startMonthIndex
+      );
+    });
+  };
+
+  const parallelMarkings = useMemo(
+    () => deriveParallelMarkings(activeExperiences, draft?.parallelHandlingMode),
+    [activeExperiences, draft?.parallelHandlingMode]
+  );
+
+  const displayedOverlapConflicts: DisplayedOverlapConflict[] = useMemo(() => {
+    if (!draft) return [];
+    const merged = mergeActiveAndPrioritizedConflicts(
+      activeOverlapResult.conflicts,
+      baselineOverlapResult.conflicts,
+      draft.parallelHandlingMode
+    );
+    const includedExpSet = new Set(draft.includedExperienceIds);
+
+    return merged.map(({ conflict, isCurrentlyOverlapping, activeResolution }) => {
+      const granularGroups: OverlapGranularOrgGroup[] = conflict.organizations.map(
+        (org) => {
+          const matchingExps = resolveExpsForConflictOrg(conflict, org.organizationKey);
+          const primaryExp = matchingExps[0] || null;
+          const achievements: OverlapGranularOrgGroup["achievements"] = [];
+
+          matchingExps.forEach((exp) => {
+            const selectable = getExperienceSelectableBullets(exp, activeLogs, true);
+            const selectedSet = new Set(draft.includedBulletIdsByExp[exp.id] || []);
+            selectable.forEach((b) => {
+              achievements.push({
+                id: b.id,
+                label: b.text,
+                date: b.logId ? logById.get(b.logId)?.date || "" : "",
+                isSelected: selectedSet.has(b.id),
+                experienceId: exp.id,
+              });
+            });
+          });
+
+          return {
+            organizationKey: org.organizationKey,
+            displayName: org.displayName,
+            experience: primaryExp
+              ? {
+                  id: primaryExp.id,
+                  role: primaryExp.role,
+                  period: formatExperiencePeriod(primaryExp, {
+                    language: draft.language,
+                    emptyLabel: "",
+                  }),
+                  isSelected: includedExpSet.has(primaryExp.id),
+                }
+              : null,
+            achievements,
+          };
+        }
+      );
+
+      return {
+        conflict,
+        isCurrentlyOverlapping,
+        activeResolution,
+        granularGroups,
+      };
+    });
+  }, [
+    draft,
+    activeOverlapResult.conflicts,
+    baselineOverlapResult.conflicts,
+    activeExperiences,
+    activeLogs,
+    logById,
+    nowMonthIndex,
+  ]);
+
   if (!isOpen || !draft || !exportDoc) return null;
 
   const totalBulletsSelected = exportDoc.experiences.reduce(
@@ -164,18 +351,206 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
     0
   );
 
-  const toggleExperience = (expId: string) => {
+  const downgradePrioritizeOnTouchedConflicts = (
+    currentConfig: CvExportDraft["parallelHandlingMode"],
+    expId: string,
+    explicitConflict?: TimelineOverlapConflict
+  ) => {
+    let nextConfig = currentConfig;
+    const touched = explicitConflict
+      ? [explicitConflict]
+      : baselineOverlapResult.conflicts.filter((c) =>
+          c.organizations.some((o) => o.experienceIds.includes(expId))
+        );
+    for (const c of touched) {
+      if (nextConfig?.resolutionsByConflict?.[c.id]?.mode === "prioritize_one") {
+        nextConfig = applyOverlapResolutionToConfig(
+          nextConfig,
+          {
+            conflictId: c.id,
+            periodLabel: c.periodLabel,
+            mode: "manual",
+            primaryOrganizationKey: c.suggestedPrimaryOrgKey,
+            parallelOrganizationKeys: [],
+            resolvedAt: Date.now(),
+          },
+          activeExperiences
+        );
+      }
+    }
+    return nextConfig;
+  };
+
+  const ensureDefaultBulletsForExp = (
+    exp: WorkExperience,
+    prevBulletsByExp: Record<string, string[]>,
+    includePrivateLogs: boolean
+  ): string[] => {
+    const existing = prevBulletsByExp[exp.id] || [];
+    if (existing.length > 0) return existing;
+    const selectable = getExperienceSelectableBullets(exp, activeLogs, true);
+    const filtered = selectable
+      .filter((b) => includePrivateLogs || b.isIncludedInCv)
+      .map((b) => b.id);
+    return filtered.length > 0 ? filtered : selectable.map((b) => b.id);
+  };
+
+  const handlePrioritizeOrgInDraft = (
+    conflict: TimelineOverlapConflict,
+    primaryOrgKey: string
+  ) => {
+    const normalizedPrimary = normalizeOrganizationKey(primaryOrgKey);
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const nextExpSet = new Set(prev.includedExperienceIds);
+      const nextBulletsByExp = { ...prev.includedBulletIdsByExp };
+
+      conflict.organizations.forEach((org) => {
+        const exps = resolveExpsForConflictOrg(conflict, org.organizationKey);
+        if (org.organizationKey === normalizedPrimary) {
+          exps.forEach((exp) => {
+            nextExpSet.add(exp.id);
+            nextBulletsByExp[exp.id] = ensureDefaultBulletsForExp(
+              exp,
+              nextBulletsByExp,
+              prev.includePrivateLogs
+            );
+          });
+        } else {
+          exps.forEach((exp) => {
+            nextExpSet.delete(exp.id);
+          });
+        }
+      });
+
+      const nextParallelConfig = applyOverlapResolutionToConfig(
+        prev.parallelHandlingMode,
+        {
+          conflictId: conflict.id,
+          periodLabel: conflict.periodLabel,
+          mode: "prioritize_one",
+          primaryOrganizationKey: normalizedPrimary,
+          parallelOrganizationKeys: [],
+          excludedOrganizationKeys: conflict.organizations
+            .map((o) => o.organizationKey)
+            .filter((k) => k !== normalizedPrimary),
+          resolvedAt: Date.now(),
+        },
+        activeExperiences
+      );
+
+      return {
+        ...prev,
+        includedExperienceIds: Array.from(nextExpSet),
+        includedBulletIdsByExp: nextBulletsByExp,
+        parallelHandlingMode: nextParallelConfig,
+      };
+    });
+  };
+
+  const handleKeepBothParallelInDraft = (
+    conflict: TimelineOverlapConflict,
+    primaryOrgKey: string
+  ) => {
+    const normalizedPrimary = normalizeOrganizationKey(primaryOrgKey);
+    const parallelOrgKeys = conflict.organizations
+      .map((o) => o.organizationKey)
+      .filter((k) => k !== normalizedPrimary);
+
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const nextExpSet = new Set(prev.includedExperienceIds);
+      const nextBulletsByExp = { ...prev.includedBulletIdsByExp };
+
+      conflict.organizations.forEach((org) => {
+        const exps = resolveExpsForConflictOrg(conflict, org.organizationKey);
+        exps.forEach((exp) => {
+          nextExpSet.add(exp.id);
+          nextBulletsByExp[exp.id] = ensureDefaultBulletsForExp(
+            exp,
+            nextBulletsByExp,
+            prev.includePrivateLogs
+          );
+        });
+      });
+
+      const nextParallelConfig = applyOverlapResolutionToConfig(
+        prev.parallelHandlingMode,
+        {
+          conflictId: conflict.id,
+          periodLabel: conflict.periodLabel,
+          mode: "explicit_parallel",
+          primaryOrganizationKey: normalizedPrimary,
+          parallelOrganizationKeys: parallelOrgKeys,
+          resolvedAt: Date.now(),
+        },
+        activeExperiences
+      );
+
+      return {
+        ...prev,
+        includedExperienceIds: Array.from(nextExpSet),
+        includedBulletIdsByExp: nextBulletsByExp,
+        parallelHandlingMode: nextParallelConfig,
+      };
+    });
+  };
+
+  const handleResetConflictInDraft = (conflict: TimelineOverlapConflict) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const nextExpSet = new Set(prev.includedExperienceIds);
+      const nextBulletsByExp = { ...prev.includedBulletIdsByExp };
+
+      conflict.organizations.forEach((org) => {
+        const exps = resolveExpsForConflictOrg(conflict, org.organizationKey);
+        exps.forEach((exp) => {
+          nextExpSet.add(exp.id);
+          nextBulletsByExp[exp.id] = ensureDefaultBulletsForExp(
+            exp,
+            nextBulletsByExp,
+            prev.includePrivateLogs
+          );
+        });
+      });
+
+      return {
+        ...prev,
+        includedExperienceIds: Array.from(nextExpSet),
+        includedBulletIdsByExp: nextBulletsByExp,
+        parallelHandlingMode: removeConflictResolutionFromConfig(
+          prev.parallelHandlingMode,
+          conflict.id,
+          activeExperiences
+        ),
+      };
+    });
+  };
+
+  const toggleExperience = (expId: string, conflictContext?: TimelineOverlapConflict) => {
     setDraft((prev) => {
       if (!prev) return prev;
       const exists = prev.includedExperienceIds.includes(expId);
       const nextExpIds = exists
         ? prev.includedExperienceIds.filter((id) => id !== expId)
         : [...prev.includedExperienceIds, expId];
-      return { ...prev, includedExperienceIds: nextExpIds };
+      return {
+        ...prev,
+        includedExperienceIds: nextExpIds,
+        parallelHandlingMode: downgradePrioritizeOnTouchedConflicts(
+          prev.parallelHandlingMode,
+          expId,
+          conflictContext
+        ),
+      };
     });
   };
 
-  const toggleBullet = (expId: string, bulletId: string) => {
+  const toggleBullet = (
+    expId: string,
+    bulletId: string,
+    conflictContext?: TimelineOverlapConflict
+  ) => {
     setDraft((prev) => {
       if (!prev) return prev;
       const current = prev.includedBulletIdsByExp[expId] || [];
@@ -196,6 +571,11 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
           ...prev.includedBulletIdsByExp,
           [expId]: nextList,
         },
+        parallelHandlingMode: downgradePrioritizeOnTouchedConflicts(
+          prev.parallelHandlingMode,
+          expId,
+          conflictContext
+        ),
       };
     });
   };
@@ -212,6 +592,7 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
           ...prev,
           includedExperienceIds: [],
           includedBulletIdsByExp: cleared,
+          parallelHandlingMode: undefined,
         };
       }
 
@@ -228,11 +609,26 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
           .map((b) => b.id);
       });
 
+      let nextParallelConfig = prev.parallelHandlingMode;
+      if (nextParallelConfig?.resolutionsByConflict) {
+        const prioritizedIds = Object.values(nextParallelConfig.resolutionsByConflict)
+          .filter((r) => r.mode === "prioritize_one")
+          .map((r) => r.conflictId);
+        for (const cId of prioritizedIds) {
+          nextParallelConfig = removeConflictResolutionFromConfig(
+            nextParallelConfig,
+            cId,
+            activeExperiences
+          );
+        }
+      }
+
       return {
         ...prev,
         includePrivateLogs: mode === "all" ? true : prev.includePrivateLogs,
         includedExperienceIds: nextExpIds,
         includedBulletIdsByExp: nextBulletsByExp,
+        parallelHandlingMode: nextParallelConfig,
       };
     });
   };
@@ -653,6 +1049,17 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                                 <p className="font-mono text-[12px] text-text-secondary truncate">
                                   {exp.company} ·{" "}
                                   {formatExperiencePeriod(exp, { language: draft.language })}
+                                  {(parallelMarkings.parallelExperienceIds.includes(exp.id) ||
+                                    parallelMarkings.parallelOrganizationKeys.includes(
+                                      normalizeOrganizationKey(exp.company)
+                                    )) && (
+                                    <span className="ml-1.5 text-accent font-medium">
+                                      ·{" "}
+                                      {draft.language === "en"
+                                        ? "Parallel Activity"
+                                        : "Actividad paralela"}
+                                    </span>
+                                  )}
                                 </p>
                               </button>
                             </div>
@@ -1052,7 +1459,25 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+              {displayedOverlapConflicts.length > 0 && (
+                <div className="max-w-[740px] mx-auto w-full">
+                  <TimelineOverlapBanner
+                    conflicts={displayedOverlapConflicts}
+                    parallelConfig={draft.parallelHandlingMode}
+                    onPrioritizeOrganization={handlePrioritizeOrgInDraft}
+                    onKeepBothParallel={handleKeepBothParallelInDraft}
+                    onToggleExperienceItem={(conflict, expId) =>
+                      toggleExperience(expId, conflict)
+                    }
+                    onToggleAchievementItem={(conflict, bulletId, expId) => {
+                      if (expId) toggleBullet(expId, bulletId, conflict);
+                    }}
+                    onResetConflictToManual={handleResetConflictInDraft}
+                    language={draft.language}
+                  />
+                </div>
+              )}
               <CvPaperPreview doc={exportDoc} zoom={zoom} />
             </div>
           </section>
