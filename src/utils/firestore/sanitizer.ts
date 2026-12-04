@@ -13,6 +13,10 @@ import {
   LogEntry,
   LogRevision,
   LogRevisionSnapshot,
+  OfferParallelConflictResolution,
+  OfferParallelHandlingConfig,
+  OfferTailoredSelection,
+  ParallelHandlingStrategy,
   Product,
   QaEntry,
   CreateQaEntryInput,
@@ -1079,6 +1083,143 @@ export function hasMinimumOfferContentPayload(offer: Partial<JobOffer>): boolean
   );
 }
 
+const VALID_PARALLEL_STRATEGIES = new Set<ParallelHandlingStrategy>([
+  "prioritize_one",
+  "explicit_parallel",
+  "manual",
+]);
+
+function sanitizeParallelHandlingConfig(
+  raw: unknown
+): OfferParallelHandlingConfig | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const rec = raw as Record<string, unknown>;
+  const out: OfferParallelHandlingConfig = {};
+
+  if (VALID_PARALLEL_STRATEGIES.has(rec.strategy as ParallelHandlingStrategy)) {
+    out.strategy = rec.strategy as ParallelHandlingStrategy;
+  }
+
+  if (Array.isArray(rec.parallelExperienceIds)) {
+    out.parallelExperienceIds = sanitizeBoundedStringList(rec.parallelExperienceIds, 60, 128);
+  }
+  if (Array.isArray(rec.parallelOrganizationKeys)) {
+    out.parallelOrganizationKeys = sanitizeBoundedStringList(
+      rec.parallelOrganizationKeys,
+      60,
+      200
+    );
+  }
+
+  if (rec.resolutionsByConflict && typeof rec.resolutionsByConflict === "object") {
+    const cleanResolutions: Record<string, OfferParallelConflictResolution> = {};
+    const entries = Object.entries(rec.resolutionsByConflict as Record<string, unknown>).slice(
+      0,
+      30
+    );
+    for (const [k, val] of entries) {
+      if (!val || typeof val !== "object") continue;
+      const item = val as Record<string, unknown>;
+      const mode: ParallelHandlingStrategy = VALID_PARALLEL_STRATEGIES.has(
+        item.mode as ParallelHandlingStrategy
+      )
+        ? (item.mode as ParallelHandlingStrategy)
+        : "manual";
+      const conflictId = nonEmptyString(item.conflictId ?? k, 180, k.slice(0, 180) || "conflict");
+      const resolution: OfferParallelConflictResolution = {
+        conflictId,
+        periodLabel: clampString(item.periodLabel, 120),
+        mode,
+        parallelOrganizationKeys: sanitizeBoundedStringList(
+          item.parallelOrganizationKeys,
+          20,
+          200
+        ),
+        resolvedAt: timestampToMillis(item.resolvedAt, Date.now()),
+      };
+      const primaryKey = optionalTrimmedString(item.primaryOrganizationKey, 200);
+      if (primaryKey) {
+        resolution.primaryOrganizationKey = primaryKey;
+      }
+      if (Array.isArray(item.excludedOrganizationKeys)) {
+        resolution.excludedOrganizationKeys = sanitizeBoundedStringList(
+          item.excludedOrganizationKeys,
+          20,
+          200
+        );
+      }
+      cleanResolutions[conflictId] = resolution;
+    }
+    if (Object.keys(cleanResolutions).length > 0) {
+      out.resolutionsByConflict = cleanResolutions;
+    }
+  }
+
+  if (
+    !out.strategy &&
+    !out.resolutionsByConflict &&
+    (!out.parallelExperienceIds || out.parallelExperienceIds.length === 0) &&
+    (!out.parallelOrganizationKeys || out.parallelOrganizationKeys.length === 0)
+  ) {
+    return undefined;
+  }
+
+  return stripUndefinedDeep(out);
+}
+
+export function sanitizeOfferTailoredSelection(
+  raw: Partial<OfferTailoredSelection>
+): OfferTailoredSelection {
+  const selectedExpIds = sanitizeBoundedStringList(raw.selectedExperienceIds, 60, 128);
+  const rawLogs = sanitizeBoundedStringList(raw.selectedLogIds, 250, 128);
+  const rawAchievements = sanitizeBoundedStringList(raw.selectedAchievementIds, 250, 128);
+  const syncedLogIds = rawLogs.length > 0 ? rawLogs : rawAchievements;
+
+  const out: OfferTailoredSelection = {
+    selectedExperienceIds: selectedExpIds,
+    selectedLogIds: syncedLogIds,
+    selectedAchievementIds:
+      rawAchievements.length > 0 ? rawAchievements : [...syncedLogIds],
+    highlightedSkillNames: sanitizeBoundedStringList(raw.highlightedSkillNames, 40, 120),
+    updatedAt: timestampToMillis(raw.updatedAt, Date.now()),
+  };
+
+  const headline = optionalTrimmedString(raw.headline, 300);
+  if (headline) out.headline = headline;
+
+  const targetSummary = optionalTrimmedString(raw.targetSummary, 4000);
+  if (targetSummary) out.targetSummary = targetSummary;
+
+  if (Array.isArray(raw.experienceOrder)) {
+    out.experienceOrder = sanitizeBoundedStringList(raw.experienceOrder, 60, 128);
+  }
+  if (Array.isArray(raw.selectedCertificationIds)) {
+    out.selectedCertificationIds = sanitizeBoundedStringList(
+      raw.selectedCertificationIds,
+      60,
+      128
+    );
+  }
+  if (raw.logOrderByExperience && typeof raw.logOrderByExperience === "object") {
+    const cleanOrder: Record<string, string[]> = {};
+    for (const [expId, ids] of Object.entries(raw.logOrderByExperience).slice(0, 60)) {
+      if (Array.isArray(ids)) {
+        cleanOrder[clampString(expId, 128)] = sanitizeBoundedStringList(ids, 100, 128);
+      }
+    }
+    if (Object.keys(cleanOrder).length > 0) {
+      out.logOrderByExperience = cleanOrder;
+    }
+  }
+
+  const parallelConfig = sanitizeParallelHandlingConfig(raw.parallelHandlingMode);
+  if (parallelConfig) {
+    out.parallelHandlingMode = parallelConfig;
+  }
+
+  return stripUndefinedDeep(out);
+}
+
 function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
   const status: JobOfferStatus = VALID_OFFER_STATUSES.has(offer.status as JobOfferStatus)
     ? (offer.status as JobOfferStatus)
@@ -1158,7 +1299,7 @@ function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
   }
 
   if (offer.tailoredSelection && typeof offer.tailoredSelection === "object") {
-    out.tailoredSelection = stripUndefinedDeep(offer.tailoredSelection);
+    out.tailoredSelection = sanitizeOfferTailoredSelection(offer.tailoredSelection);
   } else if (isUpdate) {
     out.tailoredSelection = deleteField();
   }
@@ -1256,7 +1397,7 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
         : undefined,
     tailoredSelection:
       raw.tailoredSelection && typeof raw.tailoredSelection === "object"
-        ? (raw.tailoredSelection as JobOffer["tailoredSelection"])
+        ? sanitizeOfferTailoredSelection(raw.tailoredSelection as Partial<OfferTailoredSelection>)
         : undefined,
     atsAnalysis:
       raw.atsAnalysis && typeof raw.atsAnalysis === "object"

@@ -1,4 +1,4 @@
-import type { SkillCategory } from "../../types";
+import type { OfferParallelHandlingConfig, SkillCategory } from "../../types";
 
 export type CvTemplateId = "ats" | "executive";
 export type CvExportLanguage = "es" | "en";
@@ -45,6 +45,7 @@ export interface CvExportDraft {
   includeEducation: boolean;
   includeLanguages: boolean;
   sectionOrder: CvExportSectionKey[];
+  parallelHandlingMode?: OfferParallelHandlingConfig;
   offerContext?: {
     offerId: string;
     company: string;
@@ -58,6 +59,7 @@ export interface CvExportExperienceItem {
   role: string;
   period: string;
   location: string;
+  parallelRoleLabel?: string;
   summary: string;
   bullets: string[];
   technologies: string[];

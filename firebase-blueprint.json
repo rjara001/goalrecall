@@ -190,7 +190,7 @@
         "status": { "type": "string", "enum": ["saved", "applied", "interviewing", "advanced", "offered", "rejected", "accepted", "archived"] },
         "requirements": { "type": "array", "description": "Bounded list of extracted or manually curated requirement objects (max 60)." },
         "honestAlignment": { "type": "object", "description": "Deterministic matched, partial, and gap alignment against real vault evidence." },
-        "tailoredSelection": { "type": "object", "description": "Per-offer non-mutating experience, log, cert, and skill selection." },
+        "tailoredSelection": { "type": "object", "description": "Per-offer non-mutating experience, log/achievement, cert, skill, and parallel-overlap resolution selection." },
         "atsAnalysis": { "type": "object", "description": "Legacy ATS compatibility object." },
         "tailoredCv": { "type": "object", "description": "Legacy tailored CV compatibility object." },
         "interviewPrep": { "type": "object", "description": "Optional interview cheat sheet and Q&A." },

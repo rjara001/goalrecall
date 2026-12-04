@@ -24,6 +24,7 @@ import {
   buildUserProfileCreatePayload,
   buildWorkExperienceCreatePayload,
   buildWorkExperienceMetadataUpdatePayload,
+  docToJobOffer,
   docToWorkExperience,
   isValidUsernameHandle,
   sanitizeDocId,
@@ -615,5 +616,53 @@ describe("Firestore sanitizer payloads", () => {
     expect(
       docToWorkExperience({ ...expWithCount, deletedAt: -50 }, "exp-invalid-del").deletedAt
     ).toBeUndefined();
+  });
+
+  it("sanitizes and round-trips JobOffer tailoredSelection.parallelHandlingMode and selectedAchievementIds", () => {
+    const offerPayload = buildJobOfferCreatePayload(
+      {
+        company: "Acme Corp",
+        role: "Staff Engineer",
+        description: "Lead frontend architecture",
+        tailoredSelection: {
+          selectedLogIds: ["l-1", "l-2"],
+          selectedAchievementIds: ["l-1", "l-2"],
+          selectedExperienceIds: ["exp-1", "exp-2"],
+          highlightedSkillNames: ["TypeScript"],
+          selectedCertificationIds: ["cert-1"],
+          updatedAt: 1732500000000,
+          parallelHandlingMode: {
+            strategy: "explicit_parallel",
+            parallelOrganizationKeys: ["consultora beta"],
+            parallelExperienceIds: ["exp-2"],
+            resolutionsByConflict: {
+              "overlap_24290_24295_acme corp__consultora beta": {
+                conflictId: "overlap_24290_24295_acme corp__consultora beta",
+                periodLabel: "Oct 2024 – Mar 2025",
+                mode: "explicit_parallel",
+                primaryOrganizationKey: "acme corp",
+                parallelOrganizationKeys: ["consultora beta"],
+                resolvedAt: 1732500000000,
+              },
+            },
+          },
+        },
+      },
+      "uid-1",
+      "offer-parallel-1"
+    ) as Record<string, unknown>;
+
+    assertNoUndefinedDeep(offerPayload);
+    const parsedOffer = docToJobOffer(
+      { ...offerPayload, createdAt: 1732500000000, updatedAt: 1732500000000 },
+      "offer-parallel-1"
+    );
+
+    expect(parsedOffer.tailoredSelection?.selectedAchievementIds).toEqual(["l-1", "l-2"]);
+    expect(parsedOffer.tailoredSelection?.selectedLogIds).toEqual(["l-1", "l-2"]);
+    expect(parsedOffer.tailoredSelection?.parallelHandlingMode?.strategy).toBe("explicit_parallel");
+    expect(
+      parsedOffer.tailoredSelection?.parallelHandlingMode?.parallelOrganizationKeys
+    ).toEqual(["consultora beta"]);
   });
 });

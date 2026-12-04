@@ -36,7 +36,7 @@ export function generateCvMarkdown(doc: CvExportDocument): string {
       lines.push(`## ${doc.labels.experiences}`);
       lines.push("");
       doc.experiences.forEach((exp) => {
-        const metaParts = [exp.period, exp.location].filter(Boolean);
+        const metaParts = [exp.parallelRoleLabel, exp.period, exp.location].filter(Boolean);
         const metaSuffix = metaParts.length > 0 ? ` (${metaParts.join(" · ")})` : "";
         lines.push(`### ${exp.role} — ${exp.company}${metaSuffix}`);
 
