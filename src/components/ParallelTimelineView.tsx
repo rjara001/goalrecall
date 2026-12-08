@@ -1,0 +1,954 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDownUp,
+  Briefcase,
+  Calendar,
+  Edit3,
+  FolderGit2,
+  GitBranch,
+  Layers,
+  MapPin,
+  Plus,
+} from "lucide-react";
+import { CvProject, LogEntry, Product, WorkExperience } from "../types";
+import {
+  buildTimelineTracks,
+  TimelineProjectSource,
+  TimelineSegment,
+  TimelineTrack,
+  TimelineTrackAchievement,
+  TimelineTrackProject,
+} from "../utils/timelineTracks";
+
+export type ParallelTimelineFilterMode =
+  | "all"
+  | "parallel_only"
+  | "by_organization";
+
+export type ParallelTimelineEditItemPayload =
+  | { kind: "experience"; experience: WorkExperience }
+  | { kind: "project"; project: TimelineTrackProject; track: TimelineTrack }
+  | { kind: "achievement"; achievement: LogEntry; track: TimelineTrack };
+
+export type ParallelTimelineSelectionPayload =
+  | { kind: "experience"; id: string; experience: WorkExperience }
+  | {
+      kind: "project";
+      id: string;
+      project: TimelineTrackProject;
+      track: TimelineTrack;
+    }
+  | {
+      kind: "achievement";
+      id: string;
+      achievement: LogEntry;
+      track: TimelineTrack;
+    };
+
+export interface ParallelTimelineViewProps {
+  experiences: WorkExperience[];
+  projects?: Array<TimelineProjectSource | Product | CvProject>;
+  achievements: LogEntry[];
+  language?: string;
+  referenceDate?: Date;
+  initialFilterMode?: ParallelTimelineFilterMode;
+  onEditItem?: (item: ParallelTimelineEditItemPayload) => void;
+  onToggleSelection?: (item: ParallelTimelineSelectionPayload) => void;
+  selectedExperienceIds?: string[];
+  selectedProjectIds?: string[];
+  selectedAchievementIds?: string[];
+  onAddExperience?: () => void;
+  onOpenQuickLog?: () => void;
+}
+
+function getParallelGridClass(trackCount: number): string {
+  if (trackCount <= 1) return "grid-cols-1";
+  if (trackCount === 2) return "grid-cols-1 lg:grid-cols-2 lg:divide-x";
+  return "grid-cols-1 lg:grid-cols-3 lg:divide-x";
+}
+
+export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
+  experiences,
+  projects = [],
+  achievements,
+  language = "es",
+  referenceDate,
+  initialFilterMode = "all",
+  onEditItem,
+  onToggleSelection,
+  selectedExperienceIds,
+  selectedProjectIds,
+  selectedAchievementIds,
+  onAddExperience,
+  onOpenQuickLog,
+}) => {
+  const isEn = language === "en";
+  const [filterMode, setFilterMode] =
+    useState<ParallelTimelineFilterMode>(initialFilterMode);
+  const [selectedOrgKey, setSelectedOrgKey] = useState<string>("");
+  const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
+
+  const tracksResult = useMemo(
+    () =>
+      buildTimelineTracks(
+        { experiences, projects, achievements },
+        { language, referenceDate, sortOrder }
+      ),
+    [experiences, projects, achievements, language, referenceDate, sortOrder]
+  );
+
+  // Compute dynamic date range from all segments (no hardcoded 2022-2026)
+  // Use tracksResult.segments directly so this runs at render regardless of filterMode
+  const allTracks = tracksResult.segments.flatMap((seg) => seg.tracks);
+  const minMonthIndex = allTracks.reduce(
+    (min, track) => Math.min(min, track.startMonthIndex ?? Infinity),
+    Infinity
+  );
+  const maxMonthIndex = allTracks.reduce(
+    (max, track) => Math.max(max, track.endMonthIndex ?? -Infinity),
+    -Infinity
+  );
+  const rangeSize = Math.max(maxMonthIndex - minMonthIndex + 1, 1);
+  const minYear = Math.floor(minMonthIndex / 12);
+  const maxYear = Math.floor(maxMonthIndex / 12);
+
+  // Keep selectedOrgKey valid if organizations list updates
+  useEffect(() => {
+    if (filterMode === "by_organization") {
+      const exists = tracksResult.organizations.some(
+        (org) => org.key === selectedOrgKey
+      );
+      if (!exists && tracksResult.organizations.length > 0) {
+        setSelectedOrgKey(tracksResult.organizations[0].key);
+      }
+    }
+  }, [filterMode, selectedOrgKey, tracksResult.organizations]);
+
+  const selectedExpSet = useMemo(
+    () => (selectedExperienceIds ? new Set(selectedExperienceIds) : null),
+    [selectedExperienceIds]
+  );
+  const selectedProjSet = useMemo(
+    () => (selectedProjectIds ? new Set(selectedProjectIds) : null),
+    [selectedProjectIds]
+  );
+  const selectedAchSet = useMemo(
+    () => (selectedAchievementIds ? new Set(selectedAchievementIds) : null),
+    [selectedAchievementIds]
+  );
+
+  const visibleSegments = useMemo(() => {
+    if (filterMode === "parallel_only") {
+      return tracksResult.segments.filter((seg) => seg.parallel);
+    }
+    if (filterMode === "by_organization" && selectedOrgKey) {
+      return tracksResult.segments.filter((seg) =>
+        seg.organizationKeys.includes(selectedOrgKey)
+      );
+    }
+    return tracksResult.segments;
+  }, [tracksResult.segments, filterMode, selectedOrgKey]);
+
+  const canSelect = Boolean(onToggleSelection);
+
+  const handleSelectFilterMode = (mode: ParallelTimelineFilterMode) => {
+    setFilterMode(mode);
+    if (
+      mode === "by_organization" &&
+      !selectedOrgKey &&
+      tracksResult.organizations.length > 0
+    ) {
+      setSelectedOrgKey(tracksResult.organizations[0].key);
+    }
+  };
+
+  const renderAchievementRow = (
+    ach: TimelineTrackAchievement,
+    track: TimelineTrack
+  ) => {
+    const isSelected = selectedAchSet ? selectedAchSet.has(ach.id) : false;
+    const hasDistinctImpact =
+      Boolean(ach.impact) &&
+      ach.impact.trim().toLowerCase() !== ach.title.trim().toLowerCase();
+    const hasDistinctDescription =
+      Boolean(ach.description) &&
+      ach.description!.trim().toLowerCase() !== ach.title.trim().toLowerCase() &&
+      ach.description!.trim().toLowerCase() !== ach.impact.trim().toLowerCase();
+
+    return (
+      <div
+        key={ach.id}
+        data-testid={`timeline-achievement-${ach.id}`}
+        className="py-2.5 first:pt-2 last:pb-1 flex items-start gap-2.5 group"
+      >
+        {canSelect && (
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onChange={() =>
+              onToggleSelection?.({
+                kind: "achievement",
+                id: ach.id,
+                achievement: ach.source,
+                track,
+              })
+            }
+            aria-label={
+              isEn
+                ? `Select achievement ${ach.title}`
+                : `Seleccionar logro ${ach.title}`
+            }
+            className="mt-1 rounded border-border-strong accent-[#E85D2A] shrink-0 cursor-pointer"
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={() =>
+            onEditItem?.({
+              kind: "achievement",
+              achievement: ach.source,
+              track,
+            })
+          }
+          disabled={!onEditItem}
+          className={`flex-1 min-w-0 text-left space-y-1 rounded-[4px] transition-colors ${
+            onEditItem ? "cursor-pointer hover:text-accent" : "cursor-default"
+          }`}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="text-[13.5px] font-medium text-text-primary group-hover:text-accent transition-colors leading-[1.45]">
+              {ach.title}
+            </span>
+            {ach.date && (
+              <span className="font-mono text-[11px] tabular-nums text-text-secondary shrink-0">
+                {ach.date}
+              </span>
+            )}
+          </div>
+
+          {hasDistinctImpact && (
+            <p className="text-[12.5px] text-text-secondary leading-[1.45]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-muted mr-1.5">
+                {isEn ? "Impact:" : "Impacto:"}
+              </span>
+              {ach.impact}
+            </p>
+          )}
+
+          {hasDistinctDescription && (
+            <p className="text-[12.5px] text-text-muted leading-[1.45]">
+              {ach.description}
+            </p>
+          )}
+        </button>
+      </div>
+    );
+  };
+
+  const renderProjectSection = (
+    proj: TimelineTrackProject,
+    track: TimelineTrack
+  ) => {
+    const isSelected = selectedProjSet ? selectedProjSet.has(proj.id) : false;
+
+    return (
+      <div
+        key={proj.id}
+        data-testid={`timeline-project-${proj.id}`}
+        className="pt-3 border-t border-border space-y-1.5"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            {canSelect && selectedProjSet && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() =>
+                  onToggleSelection?.({
+                    kind: "project",
+                    id: proj.id,
+                    project: proj,
+                    track,
+                  })
+                }
+                aria-label={
+                  isEn
+                    ? `Select project ${proj.name}`
+                    : `Seleccionar proyecto ${proj.name}`
+                }
+                className="mt-1 rounded border-border-strong accent-[#E85D2A] shrink-0 cursor-pointer"
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                onEditItem?.({ kind: "project", project: proj, track })
+              }
+              disabled={!onEditItem}
+              className={`min-w-0 text-left flex-1 group ${
+                onEditItem ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="text-[13px] font-semibold text-text-primary group-hover:text-accent transition-colors inline-flex items-center gap-1.5">
+                  <FolderGit2 className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span>{proj.name}</span>
+                </span>
+                {proj.periodLabel && (
+                  <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                    {proj.periodLabel}
+                  </span>
+                )}
+                {proj.badge && (
+                  <span className="font-mono text-[11px] text-text-secondary">
+                    · {proj.badge}
+                  </span>
+                )}
+              </div>
+
+              {(proj.tagline || proj.description) && (
+                <p className="text-[12.5px] text-text-secondary leading-[1.45] mt-0.5">
+                  {proj.tagline || proj.description}
+                </p>
+              )}
+            </button>
+          </div>
+
+          <span className="font-mono text-[11px] tabular-nums text-text-muted shrink-0">
+            {proj.achievements.length}{" "}
+            {proj.achievements.length === 1
+              ? isEn
+                ? "item"
+                : "logro"
+              : isEn
+                ? "items"
+                : "logros"}
+          </span>
+        </div>
+
+        {proj.achievements.length > 0 && (
+          <div className="border-l border-border-strong pl-3.5 divide-y divide-border">
+            {proj.achievements.map((ach) => renderAchievementRow(ach, track))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderTrackContent = (
+    track: TimelineTrack,
+    segment: TimelineSegment
+  ) => {
+    const expSource = track.sourceExperience;
+    const isSelected =
+      selectedExpSet && expSource ? selectedExpSet.has(expSource.id) : false;
+    const isHighlightedOrg =
+      filterMode === "by_organization" &&
+      selectedOrgKey === track.organizationKey;
+    const peerOrgs = segment.tracks
+      .filter((t) => t.id !== track.id)
+      .map((t) => t.organization);
+
+    const hasProjects = track.projects.length > 0;
+    const hasDirectAchievements = track.directAchievements.length > 0;
+    const hasOnlyLegacyBullets =
+      track.achievements.length === 0 && track.legacyBullets.length > 0;
+
+    return (
+      <article
+        key={track.id}
+        data-testid={`timeline-track-${track.experienceId}`}
+        className={`p-4 sm:p-5 space-y-3 min-w-0 transition-colors ${
+          isHighlightedOrg ? "bg-accent-subtle/20" : ""
+        }`}
+      >
+        {/* Parallel lane mobile crossing hint + track numeric span */}
+        {segment.parallel && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border text-[11px] font-mono tabular-nums text-text-secondary">
+            <span className="uppercase tracking-[0.06em] text-accent font-medium">
+              {track.organization}
+            </span>
+            <div className="flex items-center gap-2">
+              <span>
+                {track.axisStartLabel && track.axisEndLabel
+                  ? `${track.axisStartLabel} – ${track.axisEndLabel}`
+                  : track.periodLabel}
+              </span>
+              {peerOrgs.length > 0 && (
+                <span className="lg:hidden text-text-muted">
+                  · {isEn ? "Overlaps" : "Cruce con"} {peerOrgs.join(", ")}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Experience Header */}
+        <header className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            {canSelect && expSource && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() =>
+                  onToggleSelection?.({
+                    kind: "experience",
+                    id: expSource.id,
+                    experience: expSource,
+                  })
+                }
+                aria-label={
+                  isEn
+                    ? `Select experience ${track.role} at ${track.organization}`
+                    : `Seleccionar experiencia ${track.role} en ${track.organization}`
+                }
+                className="mt-1.5 rounded border-border-strong accent-[#E85D2A] shrink-0 cursor-pointer"
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (expSource) {
+                  onEditItem?.({ kind: "experience", experience: expSource });
+                }
+              }}
+              disabled={!onEditItem || !expSource}
+              className={`min-w-0 flex-1 text-left group ${
+                onEditItem && expSource ? "cursor-pointer" : "cursor-default"
+              }`}
+            >
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h3 className="font-heading text-[16px] sm:text-[18px] font-semibold text-text-primary leading-[1.25] group-hover:text-accent transition-colors">
+                  {track.role}
+                </h3>
+                <span className="text-[14px] font-semibold text-accent">
+                  @ {track.organization}
+                </span>
+              </div>
+
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-mono tabular-nums text-text-secondary">
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-text-muted shrink-0" />
+                  <span>{track.periodLabel}</span>
+                </span>
+
+                {track.modality && (
+                  <span className="inline-flex items-center gap-1 text-text-secondary">
+                    <MapPin className="w-3 h-3 text-text-muted shrink-0" />
+                    <span>{track.modality}</span>
+                  </span>
+                )}
+
+                {track.isCurrent && (
+                  <span className="text-accent font-medium">
+                    · {isEn ? "Active" : "En curso"}
+                  </span>
+                )}
+              </div>
+            </button>
+          </div>
+
+          {onEditItem && expSource && (
+            <button
+              type="button"
+              onClick={() =>
+                onEditItem({ kind: "experience", experience: expSource })
+              }
+              title={isEn ? "Edit experience" : "Editar experiencia"}
+              aria-label={isEn ? "Edit experience" : "Editar experiencia"}
+              className="p-1.5 text-text-muted hover:text-accent rounded-[6px] hover:bg-accent-subtle transition-colors shrink-0"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </header>
+
+        {track.summary && (
+          <p className="text-[13px] text-text-secondary leading-[1.5]">
+            {track.summary}
+          </p>
+        )}
+
+        {track.technologies.length > 0 && (
+          <p className="font-mono text-[11.5px] text-text-muted leading-[1.5]">
+            {track.technologies.join(" · ")}
+          </p>
+        )}
+
+        {/* Projects -> Achievements hierarchy */}
+        {hasProjects && (
+          <div className="space-y-3 pt-1">
+            {track.projects.map((proj) => renderProjectSection(proj, track))}
+          </div>
+        )}
+
+        {/* Direct Achievements (without assigned project) */}
+        {hasDirectAchievements && (
+          <div className="pt-2 border-t border-border divide-y divide-border">
+            {track.directAchievements.map((ach) =>
+              renderAchievementRow(ach, track)
+            )}
+          </div>
+        )}
+
+        {/* Fallback legacy unlinked bullets if no extracted log exists yet */}
+        {hasOnlyLegacyBullets && (
+          <ul className="pt-2 border-t border-border space-y-1.5 text-[13px] text-text-secondary list-disc pl-4">
+            {track.legacyBullets.map((bullet, idx) => (
+              <li key={idx} className="leading-[1.45]">
+                {bullet}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {!hasProjects && !hasDirectAchievements && !hasOnlyLegacyBullets && (
+          <p className="pt-2 border-t border-border text-[12.5px] text-text-muted italic">
+            {isEn
+              ? "No dated achievements recorded under this role yet."
+              : "Aún no hay logros registrados bajo esta experiencia."}
+          </p>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <section
+      aria-label={
+        isEn
+          ? "Multi-track career timeline"
+          : "Línea de tiempo con carriles paralelos"
+      }
+      data-testid="parallel-timeline-view"
+      className="space-y-6"
+    >
+      {/* Editorial Header & Lightweight Controls */}
+      <div className="pb-4 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="font-heading text-[22px] leading-[1.2] tracking-[-0.01em] font-semibold text-text-primary">
+              {isEn ? "Career Timeline" : "Línea de Tiempo"}
+            </h2>
+            <span className="font-mono text-[12px] tabular-nums text-text-secondary">
+              {tracksResult.stats.totalSegments}{" "}
+              {isEn ? "segments" : "tramos"} ·{" "}
+              {tracksResult.stats.parallelSegments}{" "}
+              {isEn ? "parallel" : "paralelos"} ·{" "}
+              {tracksResult.stats.totalAchievements}{" "}
+              {isEn ? "achievements" : "logros"}
+            </span>
+          </div>
+          <p className="text-[13.5px] text-text-secondary leading-[1.5]">
+            {isEn
+              ? "Chronological sequence of experiences, projects, and achievements with overlapping activity across organizations."
+              : "Secuencia cronológica de experiencias, proyectos y logros, destacando tramos paralelos entre distintas organizaciones."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Quick Filter Segmented Control */}
+          <div
+            role="group"
+            aria-label={isEn ? "Timeline filter" : "Filtro de línea de tiempo"}
+            className="inline-flex items-center p-0.5 rounded-[8px] bg-panel border border-border"
+          >
+            <button
+              type="button"
+              onClick={() => handleSelectFilterMode("all")}
+              data-testid="timeline-filter-all"
+              className={`px-3 py-1.5 rounded-[6px] text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+                filterMode === "all"
+                  ? "bg-elevated text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary border border-transparent"
+              }`}
+            >
+              {isEn ? "All" : "Todo"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectFilterMode("parallel_only")}
+              data-testid="timeline-filter-parallel"
+              className={`px-3 py-1.5 rounded-[6px] text-[12.5px] font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
+                filterMode === "parallel_only"
+                  ? "bg-elevated text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary border border-transparent"
+              }`}
+            >
+              <span>{isEn ? "Parallel only" : "Solo paralelos"}</span>
+              <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                {tracksResult.stats.parallelSegments}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectFilterMode("by_organization")}
+              data-testid="timeline-filter-organization"
+              className={`px-3 py-1.5 rounded-[6px] text-[12.5px] font-semibold transition-colors whitespace-nowrap ${
+                filterMode === "by_organization"
+                  ? "bg-elevated text-accent border border-border-strong"
+                  : "text-text-secondary hover:text-text-primary border border-transparent"
+              }`}
+            >
+              {isEn ? "By organization" : "Por organización"}
+            </button>
+          </div>
+
+          {filterMode === "by_organization" &&
+            tracksResult.organizations.length > 0 && (
+              <select
+                value={selectedOrgKey}
+                onChange={(e) => setSelectedOrgKey(e.target.value)}
+                aria-label={
+                  isEn ? "Select organization" : "Seleccionar organización"
+                }
+                data-testid="timeline-org-select"
+                className="bg-elevated border border-border-strong rounded-[6px] px-3 py-1.5 text-[12.5px] font-medium text-text-primary focus:outline-none focus:border-accent"
+              >
+                {tracksResult.organizations.map((org) => (
+                  <option key={org.key} value={org.key}>
+                    {org.name} ({org.trackCount})
+                  </option>
+                ))}
+              </select>
+            )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setSortOrder((prev) => (prev === "desc" ? "asc" : "desc"))
+            }
+            data-testid="timeline-sort-toggle"
+            className="px-2.5 py-1.5 rounded-[6px] bg-transparent hover:bg-accent-subtle border border-border text-[12px] font-mono tabular-nums text-text-secondary hover:text-text-primary inline-flex items-center gap-1.5 transition-colors"
+            title={
+              isEn ? "Toggle chronological order" : "Cambiar orden cronológico"
+            }
+          >
+            <ArrowDownUp className="w-3.5 h-3.5 text-text-muted" />
+            <span>
+              {sortOrder === "desc"
+                ? isEn
+                  ? "Newest first"
+                  : "Más reciente"
+                : isEn
+                  ? "Oldest first"
+                  : "Más antiguo"}
+            </span>
+          </button>
+        </div>
+        </div>
+
+      {/* Mapa de Trayectoria (Gantt Chart) */}
+      <div
+        className="gantt-section max-w-full bg-white rounded-xl border border-gray-200 overflow-hidden"
+      >
+        {/* Header */}
+        <div
+          className="px-4 py-3 border-b border-gray-200 flex items-center gap-3 bg-panel"
+        >
+          <h3
+            className="font-body text-[13px] font-semibold text-text-primary"
+          >
+            {isEn ? "Mapa de Trayectoria" : "Trajectory Map"}
+          </h3>
+          <span
+            className="text-[12px] text-text-2 font-mono tabular-nums"
+          >
+            {tracksResult.organizations.length} tracks
+          </span>
+        </div>
+
+        {/* X-axis: Years (dynamic range)}}
+        <div
+          className="px-4 py-2 border-b border-gray-200 flex gap-2 bg-[--canvas]"
+        >
+          {Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i).map(
+            (year) => (
+              <span
+                key={year}
+                className="text-[11px] text-text-2 font-mono tabular-num"
+              >
+                {year}
+              </span>
+            )
+          )}
+        </div>
+
+        {/* Y-axis + bars */}
+        <div className="p-4 space-y-2">
+          {tracksResult.organizations.map(org => {
+            const orgTracks = tracksResult.segments.flatMap(
+              (segment) =>
+                segment.tracks.filter((track) => track.organization === org.name)
+            );
+            if (orgTracks.length === 0) return null;
+
+            const startYear = Math.min(
+              ...orgTracks.map(
+                (track) =>
+                  Number(
+                    (track.axisStartLabel?.split("–")[0] || "").trim() ||
+                      (track.periodLabel?.split("–")[0] || "").trim() ||
+                      "2022"
+                  )
+              )
+            );
+            const endYear = Math.max(
+              ...orgTracks.map(
+                (track) =>
+                  Number(
+                    (track.axisEndLabel?.split("–")[1] || "").trim() ||
+                      (track.periodLabel?.split("–")[1] || "").trim() ||
+                      "2022"
+                  )
+              )
+            );
+            const orgStartMonth = orgTracks.reduce(
+              (min, t) => Math.min(min, t.startMonthIndex ?? Infinity),
+              Infinity
+            );
+            const orgEndMonth = orgTracks.reduce(
+              (max, t) => Math.max(max, t.endMonthIndex ?? -Infinity),
+              -Infinity
+            );
+            const orgStartPct =
+              rangeSize > 0 ? ((orgStartMonth - minMonthIndex) / rangeSize) * 100 : 0;
+            const orgEndPct =
+              rangeSize > 0 ? ((orgEndMonth - minMonthIndex + 1) / rangeSize) * 100 : 100;
+            const barWidth = Math.max(orgEndPct - orgStartPct, 8);
+
+            return (
+              <div key={org.key} className="flex items-start gap-3">
+                {/* Colored dot on left side */}
+                <div
+                  className={`w-2 h-2 rounded-full bg-${org.key}-1 flex-shrink-0 mt-1`}
+                  style={{ backgroundColor: `--bar-${org.key}` }}
+                />
+                {/* Organization name */}
+                <span
+                  className="text-[13px] font-medium text-text-primary flex-1"
+                >
+                  {org.name}
+                </span>
+                {/* Time bar container */}
+                <div
+                  className="flex-1 h-6 rounded-full overflow-hidden bg-gray-200 relative"
+                >
+                  {/* Bar */}
+                  <div
+                    className={`absolute bottom-0 start-0 h-full transition-colors duration-200 ease-out hover:scaleY-105 hover:shadow-lg ${org.key === "1"
+                      ? "bg-bar-1"
+                      : org.key === "2"
+                        ? "bg-bar-2"
+                        : "bg-bar-3"}`}
+                    style={{ width: `${barWidth}%`, left: `${startPct}%` }}
+                    title={isEn ? `${org.name}: ${startYear}-${endYear}` : `${org.name}: ${startYear}-${endYear}`}
+                  >
+                    <span
+                      className="text-[10px] font-mono text-white absolute left-1 bottom-1 px-1"
+                    >
+                      {`${startYear}-${endYear}`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Empty Vault State */}
+      {tracksResult.segments.length === 0 ? (
+        <div
+          data-testid="timeline-empty-state"
+          className="py-12 px-6 border border-dashed border-border-strong rounded-[9px] bg-panel/60 text-center space-y-4"
+        >
+          <div className="w-11 h-11 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent mx-auto">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1">
+            <h3 className="font-heading text-[18px] font-semibold text-text-primary">
+              {isEn
+                ? "No timeline records yet"
+                : "Aún no hay registros en tu línea de tiempo"}
+            </h3>
+            <p className="text-[13.5px] text-text-secondary leading-[1.5]">
+              {isEn
+                ? "Add an experience or achievement to visualize your chronological path and parallel tracks."
+                : "Registra una experiencia o logro para visualizar tu secuencia cronológica y detectar actividad paralela."}
+            </p>
+          </div>
+          {(onAddExperience || onOpenQuickLog) && (
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              {onAddExperience && (
+                <button
+                  type="button"
+                  onClick={onAddExperience}
+                  className="px-4 py-2 bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold rounded-[6px] inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>
+                    {isEn ? "Add experience" : "Añadir experiencia"}
+                  </span>
+                </button>
+              )}
+              {onOpenQuickLog && (
+                <button
+                  type="button"
+                  onClick={onOpenQuickLog}
+                  className="px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5 text-accent" />
+                  <span>{isEn ? "Record achievement" : "Registrar logro"}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : visibleSegments.length === 0 ? (
+        /* No Filter Matches State */
+        <div
+          data-testid="timeline-no-matches"
+          className="py-10 px-6 border border-border rounded-[9px] bg-panel/40 text-center space-y-3"
+        >
+          <GitBranch className="w-6 h-6 text-text-muted mx-auto" />
+          <div className="space-y-1">
+            <p className="text-[14px] font-semibold text-text-primary">
+              {filterMode === "parallel_only"
+                ? isEn
+                  ? "No overlapping parallel activity detected across organizations"
+                  : "No hay tramos con actividad paralela entre distintas organizaciones"
+                : isEn
+                  ? "No timeline entries match the active filter"
+                  : "No hay registros que coincidan con el filtro activo"}
+            </p>
+            <p className="text-[13px] text-text-secondary">
+              {filterMode === "parallel_only"
+                ? isEn
+                  ? "Your current experiences follow a sequential timeline without cross-company overlaps."
+                  : "Tus experiencias registradas siguen una secuencia lineal sin cruces temporales entre empresas."
+                : isEn
+                  ? "Try switching back to the full timeline."
+                  : "Prueba volver a mostrar todos los tramos."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleSelectFilterMode("all")}
+            className="text-[13px] font-semibold text-accent hover:underline"
+          >
+            {isEn ? "Show all segments" : "Ver todos los tramos"}
+          </button>
+        </div>
+      ) : (
+        /* Chronological Multi-Track Spine */
+        <div className="divide-y divide-border">
+          {visibleSegments.map((segment) => (
+            <div
+              key={segment.id}
+              data-testid={`timeline-segment-${segment.parallel ? "parallel" : "sequential"}`}
+              className="py-5 first:pt-2 last:pb-2 flex flex-col md:flex-row gap-4 md:gap-0"
+            >
+              {/* Left Temporal Axis */}
+              <aside className="md:w-40 lg:w-44 shrink-0 md:pr-5 md:border-r md:border-border relative flex md:flex-col items-baseline md:items-end justify-between md:justify-start gap-2 md:text-right">
+                <span
+                  aria-hidden="true"
+                  className={`hidden md:block absolute -right-[5px] top-1.5 w-[9px] h-[9px] rounded-full border ${
+                    segment.parallel
+                      ? "bg-accent border-accent"
+                      : "bg-canvas border-border-strong"
+                  }`}
+                />
+                <div className="font-mono text-[15px] font-semibold tabular-nums text-text-primary leading-tight">
+                  {segment.yearLabel}
+                </div>
+                <div className="font-mono text-[11.5px] tabular-nums text-text-secondary leading-snug">
+                  {segment.axisLabel}
+                </div>
+                {segment.parallel && segment.overlapNumericPeriodLabel && (
+                  <div className="font-mono text-[11px] tabular-nums text-accent font-medium md:mt-1">
+                    {isEn ? "Overlap:" : "Cruce:"}{" "}
+                    {segment.overlapNumericPeriodLabel}
+                  </div>
+                )}
+              </aside>
+
+              {/* Right Content Area: Sequential (full-width) vs Parallel Lanes */}
+              <div className="flex-1 min-w-0 md:pl-6">
+                {!segment.parallel ? (
+                  <div className="bg-elevated border border-border rounded-[9px]">
+                    {renderTrackContent(segment.tracks[0], segment)}
+                  </div>
+                ) : (
+                  <div className="bg-elevated border border-border-strong rounded-[9px] overflow-hidden">
+                    {/* Parallel Segment Header + Visual Temporal Connector */}
+                    <div className="px-4 sm:px-5 py-3 bg-panel/70 border-b border-border space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <GitBranch className="w-4 h-4 text-accent shrink-0" />
+                          <span className="font-heading text-[14.5px] font-semibold text-text-primary">
+                            {isEn ? "Parallel activity" : "Actividad paralela"} ·{" "}
+                            <span className="tabular-nums">
+                              {segment.overlapPeriodLabel || segment.periodLabel}
+                            </span>
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11.5px] tabular-nums text-text-secondary">
+                          {segment.tracks.length}{" "}
+                          {isEn ? "tracks" : "carriles"} ·{" "}
+                          {segment.organizations.length}{" "}
+                          {isEn ? "organizations" : "organizaciones"}
+                        </span>
+                      </div>
+
+                      {/* Visible Temporal Connector Bar linking parallel tracks */}
+                      <div
+                        aria-hidden="true"
+                        className="hidden lg:flex items-center gap-2 text-[11px] font-mono tabular-nums text-text-secondary"
+                      >
+                        <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
+                        <span className="flex-1 h-px bg-border-strong" />
+                        <span className="px-2 py-0.5 rounded-[4px] bg-elevated border border-border text-accent">
+                          {segment.overlapNumericPeriodLabel ||
+                            segment.overlapPeriodLabel}
+                        </span>
+                        <span className="flex-1 h-px bg-border-strong" />
+                        <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
+                      </div>
+
+                      {segment.overlaps.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] font-mono tabular-nums text-text-secondary">
+                          {segment.overlaps.map((ov) => (
+                            <span key={ov.id}>
+                              {ov.organizations.join(" ↔ ")} ({ov.periodLabel})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Parallel Lanes Grid */}
+                    <div
+                      className={`grid ${getParallelGridClass(
+                        segment.tracks.length
+                      )} divide-y lg:divide-y-0 divide-border`}
+                    >
+                      {segment.tracks.map((track) =>
+                        renderTrackContent(track, segment)
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};

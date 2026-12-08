@@ -14,6 +14,11 @@
   --text-muted: #A98D7E;
   --text-inverse: #FFFFFF;
 
+  /* Gantt bars */
+  --bar-1: #E85D2A;
+  --bar-2: #D97736;
+  --bar-3: #B26A00;
+
   /* Accent */
   --accent: #E85D2A;
   --accent-hover: #C94A1C;
