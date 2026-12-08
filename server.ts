@@ -5,6 +5,7 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import { createCvRouter } from "./server/routes/cv";
 import { createIntegrationsRouter } from "./server/routes/integrations";
+import { createAuditRouter } from "./server/routes/audit";
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use(express.static(path.resolve(__dirname, "public")));
 
 app.use("/api/cv", createCvRouter());
 app.use("/api/integrations", createIntegrationsRouter());
+app.use("/api/audit", createAuditRouter());
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === "production";

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Check, Info, AlertTriangle, Lock, Loader2, Compass } from "lucide-react";
 import { Navbar } from "./components/Navbar";
 import { WorkspaceSidebar } from "./components/WorkspaceSidebar";
@@ -10,6 +10,7 @@ import { DocumentationView } from "./components/DocumentationView";
 import { PublicDeck } from "./components/PublicDeck";
 import { FeaturesView } from "./components/FeaturesView";
 import { OffersView } from "./components/OffersView";
+import { ConsistencyAuditView } from "./components/ConsistencyAuditView";
 import { AppModals } from "./components/AppModals";
 import { AppFooter } from "./components/AppFooter";
 import { MyfeedinWidget } from "./components/MyfeedinWidget";
@@ -19,6 +20,11 @@ import { useToast } from "./hooks/useToast";
 import { ActiveView, useAppRouting } from "./hooks/useAppRouting";
 import { useAppModals } from "./hooks/useAppModals";
 import { useWorkspaceData } from "./hooks/useWorkspaceData";
+import { AuditEntityRef } from "./types";
+import {
+  computeAuditSummaryStats,
+  runConsistencyAudit,
+} from "./utils/consistencyAudit";
 
 export type { ActiveView };
 
@@ -93,6 +99,102 @@ export default function App() {
     modals.setIsQuickLogOpen(true);
   }, [modals]);
 
+  const auditIssuesCount = useMemo(() => {
+    if (!workspace.user) return 0;
+    const findings = runConsistencyAudit({
+      user: workspace.user,
+      experiences: workspace.experiences,
+      deletedExperiences: workspace.deletedExperiences,
+      logs: workspace.logs,
+      deletedLogs: workspace.deletedLogs,
+      products: workspace.products,
+      certifications: workspace.certifications,
+      careerGoals: workspace.careerGoals,
+      jobOffers: workspace.jobOffers,
+      storedCv: workspace.storedCv,
+    });
+    return computeAuditSummaryStats(findings, workspace.auditDismissals).totalActive;
+  }, [
+    workspace.user,
+    workspace.experiences,
+    workspace.deletedExperiences,
+    workspace.logs,
+    workspace.deletedLogs,
+    workspace.products,
+    workspace.certifications,
+    workspace.careerGoals,
+    workspace.jobOffers,
+    workspace.storedCv,
+    workspace.auditDismissals,
+  ]);
+
+  const handleNavigateAuditEntity = useCallback(
+    (entity: AuditEntityRef) => {
+      switch (entity.kind) {
+        case "log": {
+          const log = workspace.logs.find((l) => l.id === entity.id);
+          if (log) {
+            modals.openEditLog(log);
+          } else {
+            showToast("Ese logro ya no está activo en la bitácora.", "info");
+          }
+          break;
+        }
+        case "experience": {
+          const exp = workspace.experiences.find((e) => e.id === entity.id);
+          if (exp) {
+            modals.openEditExperience(exp);
+          } else {
+            showToast("Esa experiencia ya no está activa en tu trayectoria.", "info");
+          }
+          break;
+        }
+        case "product": {
+          const prod = workspace.products.find((p) => p.id === entity.id);
+          if (prod) {
+            modals.openEditProduct(prod);
+          } else {
+            showToast("Ese producto ya no se encuentra registrado.", "info");
+          }
+          break;
+        }
+        case "certification": {
+          const cert = workspace.certifications.find((c) => c.id === entity.id);
+          if (cert) {
+            modals.openEditCertification(cert);
+          } else {
+            showToast("Esa certificación ya no se encuentra registrada.", "info");
+          }
+          break;
+        }
+        case "career_goal": {
+          const goal = workspace.careerGoals.find((g) => g.id === entity.id);
+          if (goal) {
+            modals.openEditCareerGoal(goal);
+          } else {
+            showToast("Esa meta profesional ya no se encuentra registrada.", "info");
+          }
+          break;
+        }
+        case "profile":
+          modals.setIsSettingsOpen(true);
+          break;
+        case "cv":
+          modals.setIsCvUploadOpen(true);
+          break;
+      }
+    },
+    [
+      workspace.logs,
+      workspace.experiences,
+      workspace.products,
+      workspace.certifications,
+      workspace.careerGoals,
+      modals,
+      showToast,
+    ]
+  );
+
   return (
     <div
       className={`min-h-screen bg-canvas text-text-primary selection:bg-accent-subtle selection:text-accent ${
@@ -108,6 +210,7 @@ export default function App() {
           user={workspace.user}
           offersCount={workspace.jobOffers.length}
           qaEntriesCount={workspace.qaBank.length}
+          auditIssuesCount={auditIssuesCount}
           publicLogsCount={workspace.publicLogsCount}
           onOpenCvUpload={() => modals.setIsCvUploadOpen(true)}
           onOpenCvExport={() => modals.openCvExport()}
@@ -529,6 +632,64 @@ export default function App() {
               onChangeWorkspaceSection={(section) =>
                 routing.handleNavigateView(section === "qa_bank" ? "qa_bank" : "offers")
               }
+            />
+          )
+        )}
+
+        {routing.activeView === "audit" && (
+          !workspace.isAuthReady || workspace.isHydrating ? (
+            <div className="py-24 text-center max-w-md mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary">Sincronizando tu Bóveda Privada...</h3>
+              <p className="text-[13px] text-text-secondary">
+                Verificando tu sesión y cargando tus registros...
+              </p>
+            </div>
+          ) : !workspace.user ? (
+            <div className="py-20 text-center max-w-md mx-auto space-y-6">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">{t.app.privateSpaceProtected}</h3>
+                <p className="text-text-secondary text-[14px]">{t.app.privateSpaceDesc}</p>
+              </div>
+              <div className="flex justify-center gap-3">
+                <button
+                  onClick={() => modals.setIsAuthOpen(true)}
+                  className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
+                >
+                  {t.app.signInToAccess}
+                </button>
+                <button
+                  onClick={() => routing.handleNavigateView("landing")}
+                  className="px-4 py-2.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
+                >
+                  {t.app.backToHome}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ConsistencyAuditView
+              user={workspace.user}
+              experiences={workspace.experiences}
+              deletedExperiences={workspace.deletedExperiences}
+              logs={workspace.logs}
+              deletedLogs={workspace.deletedLogs}
+              products={workspace.products}
+              certifications={workspace.certifications}
+              careerGoals={workspace.careerGoals}
+              jobOffers={workspace.jobOffers}
+              storedCv={workspace.storedCv}
+              dismissals={workspace.auditDismissals}
+              auditAiQuota={workspace.auditAiQuota}
+              onDismissFinding={workspace.handleDismissAuditFinding}
+              onRestoreDismissal={workspace.handleRestoreAuditDismissal}
+              onApplyQuickFix={workspace.handleApplyAuditQuickFix}
+              onRecordAuditAiUsage={workspace.handleRecordAuditAiUsage}
+              onNavigateEntity={handleNavigateAuditEntity}
             />
           )
         )}

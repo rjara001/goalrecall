@@ -437,6 +437,8 @@ export interface CareerGoal {
 
 export * from "./cv";
 export * from "./qaBank";
+export * from "./audit";
+
 
 
 

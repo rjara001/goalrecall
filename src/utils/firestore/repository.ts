@@ -15,6 +15,7 @@ import { User as FirebaseAuthUser } from "firebase/auth";
 import { auth, db } from "../../firebase";
 import {
   AiUsageRecord,
+  AuditDismissal,
   CareerGoal,
   CareerGoalStatus,
   EntityRevision,
@@ -39,6 +40,7 @@ import { handleFirestoreError, OperationType } from "./errors";
 import {
   buildAiQuotaCreatePayload,
   buildAiQuotaUpdatePayload,
+  buildAuditDismissalCreatePayload,
   buildCareerGoalCreatePayload,
   buildCareerGoalUpdatePayload,
   buildCertificationCreatePayload,
@@ -48,6 +50,7 @@ import {
   buildInboxMessageUpdatePayload,
   buildJobOfferCreatePayload,
   buildJobOfferUpdatePayload,
+  buildLogDateUpdatePayload,
   buildLogEntryCreatePayload,
   buildLogEntryUpdatePayload,
   buildLogMetadataUpdatePayload,
@@ -66,6 +69,7 @@ import {
   buildWorkExperienceMetadataUpdatePayload,
   buildWorkExperienceUpdatePayload,
   docToAiQuota,
+  docToAuditDismissal,
   docToCareerGoal,
   docToCertification,
   docToExperienceRevision,
@@ -115,6 +119,8 @@ export interface FirestoreWorkspaceData {
   careerGoals: CareerGoal[];
   qaBank: QaEntry[];
   aiQuota: AiUsageRecord | null;
+  auditAiQuota: AiUsageRecord | null;
+  auditDismissals: AuditDismissal[];
 }
 
 export interface PublicShowcaseData {
@@ -273,10 +279,12 @@ export async function loadWorkspaceFromFirestore(
 
   const cvPath = `users/${uid}/cv/current`;
   const quotaPath = `users/${uid}/quotas/ai`;
+  const auditQuotaPath = `users/${uid}/quotas/audit_ai`;
 
   const [
     cvSnap,
     quotaSnap,
+    auditQuotaSnap,
     allExperiences,
     allLogs,
     inbox,
@@ -285,12 +293,16 @@ export async function loadWorkspaceFromFirestore(
     certifications,
     careerGoals,
     qaBank,
+    auditDismissals,
   ] = await Promise.all([
     getDoc(doc(firestore, "users", uid, "cv", "current")).catch((err) =>
       handleFirestoreError(err, OperationType.GET, cvPath)
     ),
     getDoc(doc(firestore, "users", uid, "quotas", "ai")).catch((err) =>
       handleFirestoreError(err, OperationType.GET, quotaPath)
+    ),
+    getDoc(doc(firestore, "users", uid, "quotas", "audit_ai")).catch((err) =>
+      handleFirestoreError(err, OperationType.GET, auditQuotaPath)
     ),
     listUserSubcollection(uid, "experiences", docToWorkExperience),
     listUserSubcollection(uid, "logs", docToLogEntry),
@@ -300,6 +312,7 @@ export async function loadWorkspaceFromFirestore(
     listUserSubcollection(uid, "certifications", docToCertification),
     listUserSubcollection(uid, "careerGoals", docToCareerGoal),
     listUserSubcollection(uid, "qaBank", docToQaEntry),
+    listUserSubcollection(uid, "auditDismissals", docToAuditDismissal),
   ]);
 
   const now = new Date();
@@ -325,6 +338,7 @@ export async function loadWorkspaceFromFirestore(
   qaBank.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
   products.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   inbox.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  auditDismissals.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
   return {
     user,
@@ -344,6 +358,10 @@ export async function loadWorkspaceFromFirestore(
     aiQuota: quotaSnap.exists()
       ? docToAiQuota(quotaSnap.data() as Record<string, unknown>, monthKey)
       : null,
+    auditAiQuota: auditQuotaSnap.exists()
+      ? docToAiQuota(auditQuotaSnap.data() as Record<string, unknown>, monthKey)
+      : null,
+    auditDismissals,
   };
 }
 
@@ -1056,7 +1074,7 @@ export async function updateLogMetadataFirestore(
   updates: {
     isPublic?: boolean;
     includeInCv?: boolean;
-    experienceId?: string;
+    experienceId?: string | null;
     client?: string;
   },
   parentExpsToSync?: ExperienceProjectionSync[]
@@ -1067,9 +1085,16 @@ export async function updateLogMetadataFirestore(
   const logId = sanitizeDocId(entry.id, "log");
   const path = `users/${uid}/logs/${logId}`;
   const metadataPayload = buildLogMetadataUpdatePayload(updates);
+  const nextExperienceId =
+    updates.experienceId === null || updates.experienceId === ""
+      ? undefined
+      : typeof updates.experienceId === "string"
+        ? updates.experienceId
+        : entry.experienceId;
   const updated: LogEntry = {
     ...entry,
     ...updates,
+    experienceId: nextExperienceId,
     id: logId,
     userId: uid,
     includeInCv:
@@ -1093,6 +1118,34 @@ export async function updateLogMetadataFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export async function alignLogDatesBatchFirestore(
+  updates: Array<{ logId: string; targetDate: string }>
+): Promise<number> {
+  if (updates.length === 0) return Date.now();
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const now = Date.now();
+
+  for (let i = 0; i < updates.length; i += 400) {
+    const chunk = updates.slice(i, i + 400);
+    const batch = writeBatch(firestore);
+    for (const item of chunk) {
+      const safeId = sanitizeDocId(item.logId, "log");
+      batch.update(
+        doc(firestore, "users", uid, "logs", safeId),
+        buildLogDateUpdatePayload(item.targetDate)
+      );
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/logs`);
+    }
+  }
+
+  return now;
 }
 
 export async function deleteLogFirestore(
@@ -2329,6 +2382,85 @@ export async function recordAiUsageFirestore(): Promise<AiUsageRecord> {
   }
 
   return nextRecord;
+}
+
+export async function recordAuditAiUsageFirestore(): Promise<AiUsageRecord> {
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const now = Date.now();
+  const dateObj = new Date(now);
+  const monthKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}`;
+  const quotaRef = doc(firestore, "users", uid, "quotas", "audit_ai");
+  const path = `users/${uid}/quotas/audit_ai`;
+
+  let snap;
+  try {
+    snap = await getDoc(quotaRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  let nextRecord: AiUsageRecord;
+  if (snap.exists()) {
+    const existing = docToAiQuota(snap.data() as Record<string, unknown>, monthKey);
+    const nextCount = existing.monthKey === monthKey ? existing.count + 1 : 1;
+    nextRecord = { monthKey, count: nextCount, lastUsed: now };
+    try {
+      await updateDoc(quotaRef, buildAiQuotaUpdatePayload(nextRecord));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  } else {
+    nextRecord = { monthKey, count: 1, lastUsed: now };
+    try {
+      await setDoc(quotaRef, buildAiQuotaCreatePayload(nextRecord, uid, "audit_ai"));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return nextRecord;
+}
+
+export async function createAuditDismissalFirestore(
+  input: Omit<AuditDismissal, "id" | "userId" | "createdAt">
+): Promise<AuditDismissal> {
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const now = Date.now();
+  const dismissalId = sanitizeDocId(
+    `dismiss-${now}-${Math.random().toString(36).slice(2, 7)}`,
+    "dismiss"
+  );
+  const path = `users/${uid}/auditDismissals/${dismissalId}`;
+  const created: AuditDismissal = {
+    ...input,
+    id: dismissalId,
+    userId: uid,
+    createdAt: now,
+  };
+
+  try {
+    await setDoc(
+      doc(firestore, "users", uid, "auditDismissals", dismissalId),
+      buildAuditDismissalCreatePayload(input, uid, dismissalId)
+    );
+    return created;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAuditDismissalFirestore(dismissalId: string): Promise<void> {
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const safeId = sanitizeDocId(dismissalId, "dismiss");
+  const path = `users/${uid}/auditDismissals/${safeId}`;
+  try {
+    await deleteDoc(doc(firestore, "users", uid, "auditDismissals", safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }
 
 export async function saveProWaitlistEmailFirestore(email: string): Promise<void> {

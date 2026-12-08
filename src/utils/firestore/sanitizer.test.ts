@@ -2,12 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { deleteField, serverTimestamp } from "firebase/firestore";
 import {
   buildAiQuotaCreatePayload,
+  buildAuditDismissalCreatePayload,
   buildCareerGoalCreatePayload,
   buildCareerGoalUpdatePayload,
   buildCertificationCreatePayload,
   buildExperienceRevisionCreatePayload,
   buildInboxMessageCreatePayload,
   buildJobOfferCreatePayload,
+  buildLogDateUpdatePayload,
   buildLogEntryCreatePayload,
   buildLogEntryUpdatePayload,
   buildLogMetadataUpdatePayload,
@@ -18,6 +20,8 @@ import {
   buildPublicShowcaseCreatePayload,
   buildPublicUserProfile,
   buildStoredCvCreatePayload,
+  docToAiQuota,
+  docToAuditDismissal,
   docToExperienceRevision,
   docToLogEntry,
   docToLogRevision,
@@ -664,5 +668,70 @@ describe("Firestore sanitizer payloads", () => {
     expect(
       parsedOffer.tailoredSelection?.parallelHandlingMode?.parallelOrganizationKeys
     ).toEqual(["consultora beta"]);
+  });
+
+  it("handles broken-link cleanup with deleteField() and sanitizes AuditDismissal & audit_ai quota", () => {
+    const unlinkExpPayload = buildLogMetadataUpdatePayload({
+      experienceId: null,
+    }) as Record<string, unknown>;
+    expect(unlinkExpPayload.experienceId).toEqual(deleteField());
+
+    const unlinkGoalCertPayload = buildCareerGoalUpdatePayload({
+      title: "Certificación AWS",
+      category: "certification",
+      status: "in_progress",
+      linkedCertificationId: undefined,
+    }) as Record<string, unknown>;
+    expect(unlinkGoalCertPayload.linkedCertificationId).toEqual(deleteField());
+
+    const auditQuota = buildAiQuotaCreatePayload(
+      { monthKey: "2026-12", count: 1, lastUsed: 1733600000000 },
+      "uid-1",
+      "audit_ai"
+    );
+    assertNoUndefinedDeep(auditQuota);
+    expect(auditQuota.id).toBe("audit_ai");
+    expect(docToAiQuota(auditQuota, "2026-12")).toEqual({
+      monthKey: "2026-12",
+      count: 1,
+      lastUsed: 1733600000000,
+    });
+
+    const dismissalPayload = buildAuditDismissalCreatePayload(
+      {
+        findingKey: "date_inverted__experience:exp-1",
+        fingerprint: "abc123",
+        title: "Fechas invertidas",
+        dimension: "dates",
+        severity: "critical",
+      },
+      "uid-1",
+      "dismiss/1"
+    );
+    assertNoUndefinedDeep(dismissalPayload);
+    expect(dismissalPayload.userId).toBe("uid-1");
+    expect(dismissalPayload.dimension).toBe("dates");
+    expect(dismissalPayload.severity).toBe("critical");
+
+    const parsedDismissal = docToAuditDismissal(
+      { ...dismissalPayload, createdAt: 1733600000000 },
+      "dismiss_1"
+    );
+    expect(parsedDismissal).toEqual({
+      id: "dismiss_1",
+      userId: "uid-1",
+      findingKey: "date_inverted__experience:exp-1",
+      fingerprint: "abc123",
+      title: "Fechas invertidas",
+      dimension: "dates",
+      severity: "critical",
+      createdAt: 1733600000000,
+    });
+
+    const dateFixPayload = buildLogDateUpdatePayload("2023-05-15");
+    assertNoUndefinedDeep(dateFixPayload);
+    expect(Object.keys(dateFixPayload).sort()).toEqual(["date", "updatedAt"]);
+    expect(dateFixPayload.date).toBe("2023-05-15");
+    expect(dateFixPayload.updatedAt).toEqual(serverTimestamp());
   });
 });

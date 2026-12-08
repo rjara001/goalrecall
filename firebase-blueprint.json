@@ -322,6 +322,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "question", "normalizedQuestion", "answer", "usageCount", "createdAt", "updatedAt"]
+    },
+    "AuditDismissalDoc": {
+      "title": "AuditDismissalDoc",
+      "description": "Persisted dismissal of a specific consistency audit finding keyed by rule + fingerprint.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "findingKey": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "fingerprint": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "dimension": { "type": "string", "enum": ["dates", "achievements", "concepts", "links"] },
+        "severity": { "type": "string", "enum": ["critical", "warning", "suggestion"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "findingKey", "fingerprint", "title", "dimension", "severity", "createdAt"]
     }
   },
   "firestore": {
@@ -375,7 +391,11 @@
     },
     "/users/{userId}/quotas/{quotaId}": {
       "schema": { "$ref": "#/entities/AiQuotaDoc" },
-      "description": "AI quota usage record (primary doc id: ai) owned by userId."
+      "description": "AI quota usage record (doc ids: ai, audit_ai) owned by userId."
+    },
+    "/users/{userId}/auditDismissals/{dismissalId}": {
+      "schema": { "$ref": "#/entities/AuditDismissalDoc" },
+      "description": "Silenced consistency audit findings per user and fingerprint."
     },
     "/publicShowcases/{username}": {
       "schema": { "$ref": "#/entities/PublicShowcaseDoc" },

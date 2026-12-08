@@ -19,7 +19,7 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
     expect(rulesText).toContain("request.auth.uid == userId");
   });
 
-  it("enforces all 14 blueprint collections in firestore.rules", () => {
+  it("enforces all 16 blueprint collections in firestore.rules", () => {
     const requiredMatches = [
       "match /users/{userId}",
       "match /cv/{cvDocId}",
@@ -33,13 +33,14 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
       "match /qaBank/{qaId}",
       "match /inbox/{messageId}",
       "match /quotas/{quotaId}",
+      "match /auditDismissals/{dismissalId}",
       "match /publicShowcases/{username}",
       "match /proWaitlist/{entryId}",
     ];
     for (const m of requiredMatches) {
       expect(rulesText).toContain(m);
     }
-    expect(Object.keys(blueprint.firestore)).toHaveLength(15);
+    expect(Object.keys(blueprint.firestore)).toHaveLength(16);
   });
 
   it("prevents collection listing on users, publicShowcases, and proWaitlist", () => {
@@ -81,6 +82,7 @@ describe("Firestore Security Rules & Blueprint Invariants", () => {
       "isValidQaEntry(",
       "isValidInboxMessage(",
       "isValidAiQuota(",
+      "isValidAuditDismissal(",
       "isValidPublicShowcase(",
       "isValidProWaitlist(",
     ];

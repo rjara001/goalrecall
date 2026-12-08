@@ -6,6 +6,7 @@ import { SupportedLanguage, useI18n } from "../i18n";
 interface TopBarLabels {
   openNav: string;
   qaBankTitle: string;
+  validatorTitle: string;
   privateScope: string;
   publicScope: string;
   guidesScope: string;
@@ -16,6 +17,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   es: {
     openNav: "Abrir menú de navegación",
     qaBankTitle: "Banco Q&A",
+    validatorTitle: "Validador de Consistencia",
     privateScope: "Bóveda privada",
     publicScope: "Vista pública",
     guidesScope: "Guía de referencia",
@@ -24,6 +26,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   en: {
     openNav: "Open navigation menu",
     qaBankTitle: "Q&A Bank",
+    validatorTitle: "Consistency Validator",
     privateScope: "Private vault",
     publicScope: "Public showcase",
     guidesScope: "Reference guide",
@@ -32,6 +35,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   pt: {
     openNav: "Abrir menu de navegação",
     qaBankTitle: "Banco Q&A",
+    validatorTitle: "Validador de Consistência",
     privateScope: "Cofre privado",
     publicScope: "Vitrine pública",
     guidesScope: "Guia de referência",
@@ -40,6 +44,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   fr: {
     openNav: "Ouvrir le menu de navigation",
     qaBankTitle: "Banque Q&A",
+    validatorTitle: "Validateur de Cohérence",
     privateScope: "Coffre privé",
     publicScope: "Vitrine publique",
     guidesScope: "Guide de référence",
@@ -48,6 +53,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   de: {
     openNav: "Navigationsmenü öffnen",
     qaBankTitle: "Q&A-Datenbank",
+    validatorTitle: "Konsistenz-Validator",
     privateScope: "Privater Tresor",
     publicScope: "Öffentliche Ansicht",
     guidesScope: "Referenzhandbuch",
@@ -56,6 +62,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   ja: {
     openNav: "ナビゲーションを開く",
     qaBankTitle: "Q&Aバンク",
+    validatorTitle: "整合性チェック",
     privateScope: "プライベート保管庫",
     publicScope: "公開プロフィール",
     guidesScope: "リファレンス",
@@ -85,6 +92,8 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         return { title: t.nav.offers, scope: labels.privateScope };
       case "qa_bank":
         return { title: labels.qaBankTitle, scope: labels.privateScope };
+      case "audit":
+        return { title: labels.validatorTitle, scope: labels.privateScope };
       case "public":
         return { title: t.nav.publicShowcase, scope: labels.publicScope };
       case "docs":

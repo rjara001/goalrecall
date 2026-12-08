@@ -531,6 +531,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAuditDismissal(data, userId, dismissalId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'findingKey', 'fingerprint', 'title', 'dimension', 'severity', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'findingKey', 'fingerprint', 'title', 'dimension', 'severity', 'createdAt'
+      ])
+      && data.id == dismissalId
+      && isValidId(data.id)
+      && data.userId == userId
+      && isValidString(data.findingKey, 1, 240)
+      && isValidString(data.fingerprint, 1, 64)
+      && isValidString(data.title, 1, 300)
+      && data.dimension in ['dates', 'achievements', 'concepts', 'links']
+      && data.severity in ['critical', 'warning', 'suggestion']
+      && data.createdAt is timestamp;
+    }
+
     // Strict PII-free validation for public showcase profile
     function isValidPublicUserProfile(profile, username) {
       return profile is map
@@ -951,6 +969,22 @@ service cloud.firestore {
           ]);
 
         allow delete: if isOwner(userId) && isValidId(quotaId) && hasParentUser(userId);
+      }
+
+      // Subcollection: Audit Dismissals (/users/{userId}/auditDismissals/{dismissalId})
+      match /auditDismissals/{dismissalId} {
+        allow get: if isOwner(userId) && isValidId(dismissalId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(dismissalId)
+          && isValidAuditDismissal(incoming(), userId, dismissalId)
+          && incoming().createdAt == request.time
+          && hasParentUserOrBatch(userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(dismissalId) && hasParentUser(userId);
       }
     }
 

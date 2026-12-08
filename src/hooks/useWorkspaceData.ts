@@ -24,6 +24,8 @@ import {
 } from "../utils/experienceJson";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import {
+  alignLogDatesBatchFirestore,
+  createAuditDismissalFirestore,
   createCareerGoalFirestore,
   createCertificationFirestore,
   createExperienceFirestore,
@@ -33,6 +35,7 @@ import {
   createLogFirestore,
   createLogsBatchFirestore,
   createProductFirestore,
+  deleteAuditDismissalFirestore,
   deleteCareerGoalFirestore,
   deleteCertificationFirestore,
   deleteExperienceFirestore,
@@ -46,6 +49,7 @@ import {
   loadWorkspaceFromFirestore,
   permanentlyDeleteExperienceFirestore,
   permanentlyDeleteLogFirestore,
+  recordAuditAiUsageFirestore,
   reorderLogsBatchFirestore,
   restoreExperienceFirestore,
   restoreLogFirestore,
@@ -63,6 +67,9 @@ import {
 } from "../utils/firestore/repository";
 import {
   AiUsageRecord,
+  AuditDismissal,
+  AuditFinding,
+  AuditQuickFix,
   CareerGoal,
   CareerGoalStatus,
   CreateQaEntryInput,
@@ -85,6 +92,7 @@ import {
   incrementQaUsage,
   updateQaEntry,
 } from "../services/qaBankService";
+import { recordAuditAiUsage } from "../utils/storage/aiQuotaStorage";
 import { useI18n } from "../i18n";
 import { ToastType } from "./useToast";
 
@@ -121,6 +129,8 @@ export const useWorkspaceData = ({
   const [user, setUser] = useState<UserProfile | null>(null);
   const [storedCv, setStoredCv] = useState<ExtractedCvData | null>(null);
   const [aiQuota, setAiQuota] = useState<AiUsageRecord | null>(null);
+  const [auditAiQuota, setAuditAiQuota] = useState<AiUsageRecord | null>(null);
+  const [auditDismissals, setAuditDismissals] = useState<AuditDismissal[]>([]);
   const [inbox, setInbox] = useState<VisitorMessage[]>([]);
   const [jobOffers, setJobOffers] = useState<JobOffer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -143,6 +153,7 @@ export const useWorkspaceData = ({
     certifications,
     careerGoals,
     qaBank,
+    auditDismissals,
   });
   stateRef.current = {
     user,
@@ -156,6 +167,7 @@ export const useWorkspaceData = ({
     certifications,
     careerGoals,
     qaBank,
+    auditDismissals,
   };
 
   const resetLocalState = useCallback(() => {
@@ -163,6 +175,8 @@ export const useWorkspaceData = ({
     setUser(null);
     setStoredCv(null);
     setAiQuota(null);
+    setAuditAiQuota(null);
+    setAuditDismissals([]);
     setLogs([]);
     setDeletedLogs([]);
     setExperiences([]);
@@ -231,6 +245,8 @@ export const useWorkspaceData = ({
           setUser(workspace.user);
           setStoredCv(workspace.cv);
           setAiQuota(workspace.aiQuota);
+          setAuditAiQuota(workspace.auditAiQuota);
+          setAuditDismissals(workspace.auditDismissals);
           setExperiences(workspace.experiences);
           setDeletedExperiences(workspace.deletedExperiences);
           setLogs(workspace.logs);
@@ -1991,6 +2007,189 @@ export const useWorkspaceData = ({
     []
   );
 
+  const handleDismissAuditFinding = useCallback(async (finding: AuditFinding) => {
+    const existing = stateRef.current.auditDismissals.find(
+      (d) => d.findingKey === finding.findingKey && d.fingerprint === finding.fingerprint
+    );
+    if (existing) return;
+
+    const payload = {
+      findingKey: finding.findingKey,
+      fingerprint: finding.fingerprint,
+      title: finding.title,
+      dimension: finding.dimension,
+      severity: finding.severity,
+    };
+
+    try {
+      if (auth?.currentUser?.emailVerified) {
+        const created = await createAuditDismissalFirestore(payload);
+        setAuditDismissals((prev) => [
+          created,
+          ...prev.filter(
+            (d) =>
+              !(
+                d.findingKey === created.findingKey &&
+                d.fingerprint === created.fingerprint
+              )
+          ),
+        ]);
+      } else {
+        const localDismissal: AuditDismissal = {
+          ...payload,
+          id: `dismiss-local-${Date.now()}`,
+          userId: stateRef.current.user?.id || "local",
+          createdAt: Date.now(),
+        };
+        setAuditDismissals((prev) => [localDismissal, ...prev]);
+      }
+      showToastRef.current("Aviso silenciado. Puedes restaurarlo cuando quieras.", "info");
+    } catch (err) {
+      const msg = formatFirestoreUiError(err, "No se pudo silenciar el aviso.");
+      showToastRef.current(msg, "error");
+      throw new Error(msg);
+    }
+  }, []);
+
+  const handleRestoreAuditDismissal = useCallback(async (dismissalId: string) => {
+    try {
+      if (auth?.currentUser?.emailVerified) {
+        await deleteAuditDismissalFirestore(dismissalId);
+      }
+      setAuditDismissals((prev) => prev.filter((d) => d.id !== dismissalId));
+      showToastRef.current("Aviso restaurado en la auditoría.", "success");
+    } catch (err) {
+      const msg = formatFirestoreUiError(err, "No se pudo restaurar el aviso.");
+      showToastRef.current(msg, "error");
+      throw new Error(msg);
+    }
+  }, []);
+
+  const handleRecordAuditAiUsage = useCallback(async (): Promise<AiUsageRecord> => {
+    try {
+      if (auth?.currentUser?.emailVerified) {
+        const nextRecord = await recordAuditAiUsageFirestore();
+        setAuditAiQuota(nextRecord);
+        return nextRecord;
+      }
+      const nextLocal = recordAuditAiUsage(Date.now(), auditAiQuota);
+      setAuditAiQuota(nextLocal);
+      return nextLocal;
+    } catch (err) {
+      console.warn("[Audit AI] Could not persist audit_ai quota:", err);
+      const fallback = recordAuditAiUsage(Date.now(), auditAiQuota);
+      setAuditAiQuota(fallback);
+      return fallback;
+    }
+  }, [auditAiQuota]);
+
+  const handleApplyAuditQuickFix = useCallback(
+    async (quickFix: AuditQuickFix) => {
+      const { action } = quickFix;
+      try {
+        if (action.type === "unlink_log_experience") {
+          const target = stateRef.current.logs.find((l) => l.id === action.logId);
+          if (!target) return;
+          const previewLogs = stateRef.current.logs.map((l) =>
+            l.id === target.id ? { ...l, experienceId: undefined } : l
+          );
+          const { syncList, nextExperiences } = computeAffectedExperienceSyncs(
+            [target],
+            previewLogs,
+            stateRef.current.experiences
+          );
+          const updated = await updateLogMetadataFirestore(
+            target,
+            { experienceId: null },
+            syncList
+          );
+          const nextLogs = stateRef.current.logs.map((l) =>
+            l.id === updated.id ? updated : l
+          );
+          setLogs(nextLogs);
+          if (syncList.length > 0) {
+            setExperiences(nextExperiences);
+          }
+          if (updated.isPublic) {
+            await syncShowcaseIfPublished({ logs: nextLogs });
+          }
+          showToastRef.current("Vínculo huérfano limpiado del logro.", "success");
+          return;
+        }
+
+        if (action.type === "prune_product_achievements") {
+          const product = stateRef.current.products.find((p) => p.id === action.productId);
+          if (!product) return;
+          const validSet = new Set(action.validAchievementIds);
+          const nextIds = (product.relatedAchievementIds || []).filter((id) =>
+            validSet.has(id)
+          );
+          const saved = await updateProductFirestore({
+            ...product,
+            relatedAchievementIds: nextIds,
+          });
+          const nextProducts = stateRef.current.products.map((p) =>
+            p.id === saved.id ? saved : p
+          );
+          setProducts(nextProducts);
+          if (saved.isPublic !== false) {
+            await syncShowcaseIfPublished({ products: nextProducts });
+          }
+          showToastRef.current("Referencias huérfanas eliminadas del producto.", "success");
+          return;
+        }
+
+        if (action.type === "unlink_goal_certification") {
+          const goal = stateRef.current.careerGoals.find((g) => g.id === action.goalId);
+          if (!goal) return;
+          const saved = await updateCareerGoalFirestore({
+            ...goal,
+            linkedCertificationId: undefined,
+          });
+          setCareerGoals((prev) => prev.map((g) => (g.id === saved.id ? saved : g)));
+          showToastRef.current("Referencia a certificación eliminada de la meta.", "success");
+          return;
+        }
+
+        if (action.type === "align_logs_to_experience_range") {
+          const targetById = new Map(
+            action.updates.map((u) => [u.logId, u.targetDate])
+          );
+          const existingLogs = stateRef.current.logs.filter((l) => targetById.has(l.id));
+          if (existingLogs.length === 0) return;
+
+          const validUpdates = existingLogs.map((l) => ({
+            logId: l.id,
+            targetDate: targetById.get(l.id)!,
+          }));
+
+          const now = auth?.currentUser?.emailVerified
+            ? await alignLogDatesBatchFirestore(validUpdates)
+            : Date.now();
+
+          const nextLogs = stateRef.current.logs.map((l) => {
+            const newDate = targetById.get(l.id);
+            return newDate ? { ...l, date: newDate, updatedAt: now } : l;
+          });
+          setLogs(nextLogs);
+
+          if (existingLogs.some((l) => l.isPublic)) {
+            await syncShowcaseIfPublished({ logs: nextLogs });
+          }
+          showToastRef.current(
+            `Fechas de ${validUpdates.length} logro(s) encasilladas en ${action.periodLabel}.`,
+            "success"
+          );
+        }
+      } catch (err) {
+        const msg = formatFirestoreUiError(err, "No se pudo aplicar la corrección rápida.");
+        showToastRef.current(msg, "error");
+        throw new Error(msg);
+      }
+    },
+    [computeAffectedExperienceSyncs, syncShowcaseIfPublished]
+  );
+
   const unreadInboxCount = inbox.filter((m) => !m.read).length;
   const publicLogsCount = logs.filter((l) => l.isPublic).length;
 
@@ -2008,6 +2207,8 @@ export const useWorkspaceData = ({
     setStoredCv,
     aiQuota,
     setAiQuota,
+    auditAiQuota,
+    auditDismissals,
     inbox,
     jobOffers,
     products,
@@ -2062,5 +2263,9 @@ export const useWorkspaceData = ({
     handleSetCareerGoalStatus,
     handleToggleCareerGoalActionItem,
     handleImportBackupData,
+    handleDismissAuditFinding,
+    handleRestoreAuditDismissal,
+    handleRecordAuditAiUsage,
+    handleApplyAuditQuickFix,
   };
 };

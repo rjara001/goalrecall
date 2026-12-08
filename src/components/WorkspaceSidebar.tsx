@@ -13,6 +13,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -25,6 +26,7 @@ interface SidebarExtraLabels {
   publicPresence: string;
   guidesAndSystem: string;
   qaBank: string;
+  validator: string;
   exportCv: string;
   shareShowcase: string;
   closeNav: string;
@@ -36,6 +38,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "Presencia pública",
     guidesAndSystem: "Guías y sistema",
     qaBank: "Banco Q&A",
+    validator: "Validador",
     exportCv: "Exportar CV",
     shareShowcase: "Compartir enlace",
     closeNav: "Cerrar menú",
@@ -45,6 +48,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "Public presence",
     guidesAndSystem: "Guides & system",
     qaBank: "Q&A Bank",
+    validator: "Validator",
     exportCv: "Export CV",
     shareShowcase: "Share link",
     closeNav: "Close navigation",
@@ -54,6 +58,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "Presença pública",
     guidesAndSystem: "Guias e sistema",
     qaBank: "Banco Q&A",
+    validator: "Validador",
     exportCv: "Exportar CV",
     shareShowcase: "Compartilhar link",
     closeNav: "Fechar menu",
@@ -63,6 +68,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "Présence publique",
     guidesAndSystem: "Guides et système",
     qaBank: "Banque Q&A",
+    validator: "Validateur",
     exportCv: "Exporter le CV",
     shareShowcase: "Partager le lien",
     closeNav: "Fermer le menu",
@@ -72,6 +78,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "Öffentliche Präsenz",
     guidesAndSystem: "Hilfe & System",
     qaBank: "Q&A-Datenbank",
+    validator: "Validator",
     exportCv: "CV exportieren",
     shareShowcase: "Link teilen",
     closeNav: "Menü schließen",
@@ -81,6 +88,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     publicPresence: "公開プロフィール",
     guidesAndSystem: "ガイドとシステム",
     qaBank: "Q&Aバンク",
+    validator: "整合性チェック",
     exportCv: "履歴書を出力",
     shareShowcase: "リンクを共有",
     closeNav: "メニューを閉じる",
@@ -95,6 +103,7 @@ export interface WorkspaceSidebarProps {
   user: UserProfile;
   offersCount: number;
   qaEntriesCount: number;
+  auditIssuesCount: number;
   publicLogsCount: number;
   onOpenCvUpload: () => void;
   onOpenCvExport: () => void;
@@ -114,6 +123,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   user,
   offersCount,
   qaEntriesCount,
+  auditIssuesCount,
   publicLogsCount,
   onOpenCvUpload,
   onOpenCvExport,
@@ -254,6 +264,32 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
               }`}
             >
               {qaEntriesCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("audit"))}
+            className={navItemClass(activeView === "audit")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <ShieldAlert
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "audit" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{labels.validator}</span>
+            </span>
+            <span
+              className={`font-mono text-[12px] tabular-nums shrink-0 ${
+                activeView === "audit"
+                  ? "text-accent"
+                  : auditIssuesCount > 0
+                    ? "text-warning-fg"
+                    : "text-text-secondary"
+              }`}
+            >
+              {auditIssuesCount}
             </span>
           </button>
 

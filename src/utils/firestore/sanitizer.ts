@@ -1,6 +1,9 @@
 import { deleteField, serverTimestamp } from "firebase/firestore";
 import {
   AiUsageRecord,
+  AuditDimension,
+  AuditDismissal,
+  AuditSeverity,
   CareerGoal,
   CareerGoalCategory,
   CareerGoalStatus,
@@ -561,6 +564,18 @@ export function buildLogSortOrderUpdatePayload(sortOrder: number) {
   };
 }
 
+export function buildLogDateUpdatePayload(targetDate: string) {
+  const cleanDate = nonEmptyString(
+    targetDate,
+    32,
+    new Date().toISOString().substring(0, 10)
+  );
+  return {
+    date: cleanDate.length >= 4 ? cleanDate : new Date().toISOString().substring(0, 10),
+    updatedAt: serverTimestamp(),
+  };
+}
+
 const MAX_DELETED_AT_MS = 4102444800000;
 
 export function sanitizeDeletedAtTimestamp(value: unknown): number | undefined {
@@ -573,7 +588,7 @@ export function sanitizeDeletedAtTimestamp(value: unknown): number | undefined {
 export function buildLogMetadataUpdatePayload(updates: {
   isPublic?: boolean;
   includeInCv?: boolean;
-  experienceId?: string;
+  experienceId?: string | null;
   client?: string;
   sortOrder?: number;
   updatesCount?: number;
@@ -586,7 +601,9 @@ export function buildLogMetadataUpdatePayload(updates: {
   if (typeof updates.includeInCv === "boolean") {
     out.includeInCv = updates.includeInCv;
   }
-  if (typeof updates.experienceId === "string") {
+  if (updates.experienceId === null || updates.experienceId === "") {
+    out.experienceId = deleteField();
+  } else if (typeof updates.experienceId === "string") {
     out.experienceId = clampString(updates.experienceId, 128);
   }
   if (typeof updates.client === "string") {
@@ -988,8 +1005,10 @@ function buildCareerGoalFields(goal: Partial<CareerGoal>, forUpdate: boolean) {
   if (typeof goal.notes === "string") {
     out.notes = clampString(goal.notes, 5000);
   }
-  if (typeof goal.linkedCertificationId === "string") {
+  if (typeof goal.linkedCertificationId === "string" && goal.linkedCertificationId.trim().length > 0) {
     out.linkedCertificationId = clampString(goal.linkedCertificationId, 128);
+  } else if (forUpdate && "linkedCertificationId" in goal) {
+    out.linkedCertificationId = deleteField();
   }
 
   if (status === "achieved") {
@@ -2049,3 +2068,71 @@ export function docToQaEntry(raw: Record<string, unknown>, id: string): QaEntry 
     lastUsedAt,
   };
 }
+
+// ---------------------------------------------------------------------------
+// 14. AuditDismissals (/users/{uid}/auditDismissals/{dismissalId})
+// ---------------------------------------------------------------------------
+const VALID_AUDIT_DIMENSIONS = new Set<AuditDimension>([
+  "dates",
+  "achievements",
+  "concepts",
+  "links",
+]);
+
+const VALID_AUDIT_SEVERITIES = new Set<AuditSeverity>([
+  "critical",
+  "warning",
+  "suggestion",
+]);
+
+export function buildAuditDismissalCreatePayload(
+  input: Omit<AuditDismissal, "id" | "userId" | "createdAt">,
+  uid: string,
+  dismissalId: string
+) {
+  const dimension: AuditDimension = VALID_AUDIT_DIMENSIONS.has(input.dimension)
+    ? input.dimension
+    : "concepts";
+  const severity: AuditSeverity = VALID_AUDIT_SEVERITIES.has(input.severity)
+    ? input.severity
+    : "suggestion";
+
+  return {
+    id: dismissalId,
+    userId: uid,
+    findingKey: nonEmptyString(input.findingKey, 240, "finding"),
+    fingerprint: nonEmptyString(input.fingerprint, 64, "0"),
+    title: nonEmptyString(input.title, 300, "Aviso silenciado"),
+    dimension,
+    severity,
+    createdAt: serverTimestamp(),
+  };
+}
+
+export function docToAuditDismissal(
+  raw: Record<string, unknown>,
+  id: string
+): AuditDismissal {
+  const dimension: AuditDimension = VALID_AUDIT_DIMENSIONS.has(
+    raw.dimension as AuditDimension
+  )
+    ? (raw.dimension as AuditDimension)
+    : "concepts";
+  const severity: AuditSeverity = VALID_AUDIT_SEVERITIES.has(
+    raw.severity as AuditSeverity
+  )
+    ? (raw.severity as AuditSeverity)
+    : "suggestion";
+
+  return {
+    id,
+    userId: typeof raw.userId === "string" ? raw.userId : "",
+    findingKey: nonEmptyString(raw.findingKey, 240, id),
+    fingerprint: nonEmptyString(raw.fingerprint, 64, "0"),
+    title: nonEmptyString(raw.title, 300, "Aviso silenciado"),
+    dimension,
+    severity,
+    createdAt: timestampToMillis(raw.createdAt, 0),
+  };
+}
+

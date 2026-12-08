@@ -21,12 +21,13 @@ import {
 } from "lucide-react";
 import { UserProfile } from "../types";
 import { useI18n, LanguageSelector } from "../i18n";
+import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
 
 interface NavbarProps {
-  activeView: "landing" | "quarters" | "public" | "features" | "docs" | "offers" | "qa_bank";
-  setActiveView: (view: "landing" | "quarters" | "public" | "features" | "docs" | "offers" | "qa_bank") => void;
-  activeQuartersTab: "timeline" | "synthesis" | "inbox" | "docs" | "offers";
-  setActiveQuartersTab: (tab: "timeline" | "synthesis" | "inbox" | "docs" | "offers") => void;
+  activeView: ActiveView;
+  setActiveView: (view: ActiveView) => void;
+  activeQuartersTab: QuartersTab;
+  setActiveQuartersTab: (tab: QuartersTab) => void;
   onOpenQuickLog: () => void;
   onOpenCvUpload: () => void;
   onOpenCvExport?: () => void;
