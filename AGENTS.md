@@ -2,6 +2,19 @@
 
 ## ➊ OBLIGATORIO: Directivas del Sistema (Siempre aplicar)
 
+### Eficiencia de Cuota, Contexto y Selección de Modelos:
+- **1 Feature / 1 Fix = 1 Sesión limpia:** Cada tarea independiente debe hacerse en una sesión nueva (`+`) para no reenviar historiales inflados en cada turno. Al cerrar una tarea o ver que un hilo supera ~6–8 turnos / ~40k tokens, sugiere abrir una sesión limpia.
+- **Lectura mínima de contexto:** Leer únicamente los archivos objetivo y sus tipos/tests directos. Nunca volcar directorios completos, `node_modules`, lockfiles ni archivos irrelevantes.
+- **Escalado disciplinado de modelos (calidad/precio):**
+  - Usar por defecto **`Gemini 4 Hydrogen` (Medium)** para tareas cotidianas, UI/CSS, tests, scripts y cambios acotados (menor consumo de cuota).
+  - Usar **`Claude Sonnet 5.5` (Medium)** como segundo pulmón para lógica compleja, refactorizaciones multi-archivo o cuando convenga alternar bolsa de cuota.
+  - Escalar a **`Gemini 4 Neon` (Medium/High)**, **`Gemini 4 Carbon`** o **`Claude Opus 5.5`** **solo** tras un bloqueo real o decisión de arquitectura crítica—nunca como default fijo.
+  - Evitar **`Orchestrator`** (multi-agente) en tareas de una sola *feature* para no multiplicar el consumo de cuota.
+- **Respeto a nivel gratuito / créditos:** Aprovechar autocompletado local/IDE y claves gratuitas (`Free tier`) para pruebas aisladas antes de gastar créditos de Cloud Billing (`Main-Account`).
+- **Señales explícitas al usuario (UI/Sesión):** Como no puedes cambiar el selector de modelo de la interfaz ni abrir una sesión nueva por tu cuenta, **avisa con una línea clara** cuando:
+  1. Convenga cambiar el selector a `Gemini 4 Hydrogen (Medium)` o `Claude Sonnet 5.5 (Medium)` (por ejemplo, tras un fallo o para ahorrar cuota).
+  2. Convenga abrir una sesión nueva (`+`) por cierre de tarea o exceso de contexto (~6–8 turnos).
+  
 ### Cloud Functions (2nd Gen) - Nueva implementación:
 - Usar `onRequest` from `firebase-functions/v2/https` con configuración explícita: `{ cors, invoker, maxInstances, timeoutSeconds, memory }`.
 - **NUNCA** usar `firebase-functions/v1` en código nuevo.
@@ -177,6 +190,7 @@ if (import.meta.env.VITE_EMULATOR === "true" && window.location.hostname === "lo
 6. ✗ Reglas que permiten lectura/escritura sin verificar `auth.token` presente
 7. ✗ `admin.initializeApp()` sin antes verificar `admin.apps.length === 0`
 8. ✗ Saltarse el Paso 1 (plan) o Paso 2 (aprobación) del protocolo de issues
+9. ✗ Reutilizar hilos largos (>6–8 turnos) para múltiples features o dejar `Neon High` / `Carbon` / `Opus` / `Orchestrator` fijos sin necesidad
 
 ---
 
