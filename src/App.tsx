@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { Check, Info, AlertTriangle, Lock, Loader2, Compass } from "lucide-react";
+import { Check, Info, AlertTriangle, Lock, Loader2 } from "lucide-react";
+import { BrandLogo } from "./components/BrandLogo";
 import { Navbar } from "./components/Navbar";
 import { WorkspaceSidebar } from "./components/WorkspaceSidebar";
 import { WorkspaceTopBar } from "./components/WorkspaceTopBar";
@@ -490,9 +491,7 @@ export default function App() {
             </div>
           ) : !routing.sharedDeck && !workspace.user ? (
             <div className="py-20 text-center max-w-md mx-auto space-y-6">
-              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
-                <Compass className="w-7 h-7" />
-              </div>
+              <BrandLogo className="w-14 h-14 rounded-[12px] border border-border mx-auto shadow-sm" />
               <div className="space-y-2">
                 <h3 className="font-heading text-[22px] font-semibold text-text-primary">Tu Vitrina Pública te espera</h3>
                 <p className="text-text-secondary text-[14px] leading-relaxed">

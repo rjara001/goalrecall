@@ -104,6 +104,7 @@ export interface TimelineTracksResult {
   stats: {
     totalSegments: number;
     parallelSegments: number;
+    parallelTracks: number;
     totalAchievements: number;
   };
 }
@@ -470,6 +471,9 @@ export function buildTimelineTracks(
     stats: {
       totalSegments: segments.length,
       parallelSegments: segments.filter((s) => s.parallel).length,
+      parallelTracks: segments
+        .filter((s) => s.parallel)
+        .reduce((sum, s) => sum + s.tracks.length, 0),
       totalAchievements: tracks.reduce((sum, t) => sum + t.achievements.length, 0),
     },
   };

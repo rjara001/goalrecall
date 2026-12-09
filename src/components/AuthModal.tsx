@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { X, Compass } from "lucide-react";
+import { X } from "lucide-react";
+import { BrandLogo } from "./BrandLogo";
 import { User as FirebaseAuthUser } from "firebase/auth";
 import { UserProfile } from "../types";
 import { useI18n } from "../i18n";
@@ -178,9 +179,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
-              <Compass className="w-4 h-4" />
-            </div>
+            <BrandLogo className="w-8 h-8 rounded-[9px] border border-border-strong" />
             <div>
               <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
                 {currentUser ? at.activeSession : t.auth.loginTitle}

@@ -97,13 +97,83 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
     [experiences, projects, achievements, language, referenceDate, sortOrder]
   );
 
-  // Compute dynamic date range from all segments (no hardcoded 2022-2026)
-  // Use tracksResult.segments directly so this runs at render regardless of filterMode
-  const allTracks = tracksResult.segments.flatMap((seg) => seg.tracks);
-  const finiteStarts = allTracks
+  const visibleSegments = useMemo(() => {
+    if (filterMode === "parallel_only") {
+      return tracksResult.segments.filter((seg) => seg.parallel);
+    }
+    if (filterMode === "by_organization" && selectedOrgKey) {
+      return tracksResult.segments.filter((seg) =>
+        seg.organizationKeys.includes(selectedOrgKey)
+      );
+    }
+    return tracksResult.segments;
+  }, [tracksResult.segments, filterMode, selectedOrgKey]);
+
+  const ganttOrgRows = useMemo(() => {
+    const visibleTracks = visibleSegments.flatMap((segment) =>
+      filterMode === "by_organization" && selectedOrgKey
+        ? segment.tracks.filter((track) => track.organizationKey === selectedOrgKey)
+        : segment.tracks
+    );
+
+    const byOrg = new Map<
+      string,
+      { key: string; name: string; datedTracks: TimelineTrack[] }
+    >();
+
+    for (const track of visibleTracks) {
+      const hasValidDates =
+        typeof track.startMonthIndex === "number" &&
+        Number.isFinite(track.startMonthIndex) &&
+        typeof track.endMonthIndex === "number" &&
+        Number.isFinite(track.endMonthIndex);
+      if (!hasValidDates) continue;
+
+      const existing = byOrg.get(track.organizationKey);
+      if (existing) {
+        existing.datedTracks.push(track);
+      } else {
+        byOrg.set(track.organizationKey, {
+          key: track.organizationKey,
+          name: track.organization,
+          datedTracks: [track],
+        });
+      }
+    }
+
+    return Array.from(byOrg.values())
+      .map((entry) => ({
+        org: { key: entry.key, name: entry.name },
+        datedTracks: entry.datedTracks,
+        orgStartMonth: Math.min(
+          ...entry.datedTracks.map((t) => t.startMonthIndex as number)
+        ),
+        orgEndMonth: Math.max(
+          ...entry.datedTracks.map((t) => t.endMonthIndex as number)
+        ),
+      }))
+      .sort((a, b) => {
+        if (a.orgEndMonth !== b.orgEndMonth) {
+          return sortOrder === "desc"
+            ? b.orgEndMonth - a.orgEndMonth
+            : a.orgEndMonth - b.orgEndMonth;
+        }
+        return sortOrder === "desc"
+          ? b.orgStartMonth - a.orgStartMonth
+          : a.orgStartMonth - b.orgStartMonth;
+      });
+  }, [visibleSegments, filterMode, selectedOrgKey, sortOrder]);
+
+  // Compute dynamic date range from visible Gantt tracks (fallback to all tracks)
+  const ganttDatedTracks = ganttOrgRows.flatMap((row) => row.datedTracks);
+  const rangeSourceTracks =
+    ganttDatedTracks.length > 0
+      ? ganttDatedTracks
+      : tracksResult.segments.flatMap((seg) => seg.tracks);
+  const finiteStarts = rangeSourceTracks
     .map((track) => track.startMonthIndex)
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const finiteEnds = allTracks
+  const finiteEnds = rangeSourceTracks
     .map((track) => track.endMonthIndex)
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const fallbackYear = (referenceDate || new Date()).getUTCFullYear();
@@ -142,18 +212,6 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
     () => (selectedAchievementIds ? new Set(selectedAchievementIds) : null),
     [selectedAchievementIds]
   );
-
-  const visibleSegments = useMemo(() => {
-    if (filterMode === "parallel_only") {
-      return tracksResult.segments.filter((seg) => seg.parallel);
-    }
-    if (filterMode === "by_organization" && selectedOrgKey) {
-      return tracksResult.segments.filter((seg) =>
-        seg.organizationKeys.includes(selectedOrgKey)
-      );
-    }
-    return tracksResult.segments;
-  }, [tracksResult.segments, filterMode, selectedOrgKey]);
 
   const canSelect = Boolean(onToggleSelection);
 
@@ -544,8 +602,9 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
             <span className="font-mono text-[12px] tabular-nums text-text-secondary">
               {tracksResult.stats.totalSegments}{" "}
               {isEn ? "segments" : "tramos"} ·{" "}
-              {tracksResult.stats.parallelSegments}{" "}
-              {isEn ? "parallel" : "paralelos"} ·{" "}
+              {tracksResult.stats.parallelTracks}{" "}
+              {isEn ? "overlapping" : "solapadas"} ({tracksResult.stats.parallelSegments}{" "}
+              {isEn ? "parallel block" : "bloque"}) ·{" "}
               {tracksResult.stats.totalAchievements}{" "}
               {isEn ? "achievements" : "logros"}
             </span>
@@ -581,6 +640,11 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
               type="button"
               onClick={() => handleSelectFilterMode("parallel_only")}
               data-testid="timeline-filter-parallel"
+              title={
+                isEn
+                  ? `${tracksResult.stats.parallelTracks} overlapping experiences in ${tracksResult.stats.parallelSegments} parallel block(s)`
+                  : `${tracksResult.stats.parallelTracks} experiencias solapadas en ${tracksResult.stats.parallelSegments} tramo(s) paralelo(s)`
+              }
               className={`px-3 py-1.5 rounded-[6px] text-[12.5px] font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
                 filterMode === "parallel_only"
                   ? "bg-elevated text-accent border border-border-strong"
@@ -589,7 +653,7 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
             >
               <span>{isEn ? "Parallel only" : "Solo paralelos"}</span>
               <span className="font-mono text-[11px] tabular-nums text-text-muted">
-                {tracksResult.stats.parallelSegments}
+                {tracksResult.stats.parallelTracks}
               </span>
             </button>
 
@@ -652,7 +716,7 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
         </div>
 
       {/* Mapa de Trayectoria (Gantt Chart) */}
-      {tracksResult.organizations.length > 0 && (
+      {ganttOrgRows.length > 0 && (
         <div className="gantt-section max-w-full bg-elevated rounded-[12px] border border-border overflow-hidden shadow-sm">
           {/* Header */}
           <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3 bg-panel">
@@ -661,12 +725,12 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
                 {isEn ? "Trajectory Map" : "Mapa de Trayectoria"}
               </h3>
               <span className="text-[12px] text-text-secondary font-mono tabular-nums">
-                {tracksResult.organizations.length}{" "}
+                {ganttOrgRows.length}{" "}
                 {isEn
-                  ? tracksResult.organizations.length === 1
+                  ? ganttOrgRows.length === 1
                     ? "track"
                     : "tracks"
-                  : tracksResult.organizations.length === 1
+                  : ganttOrgRows.length === 1
                     ? "carril"
                     : "carriles"}
               </span>
@@ -698,39 +762,7 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
 
           {/* Y-axis + bars */}
           <div className="p-4 space-y-2.5">
-            {tracksResult.organizations
-              .map((org) => {
-                const orgTracks = tracksResult.segments.flatMap((segment) =>
-                  segment.tracks.filter((track) => track.organizationKey === org.key)
-                );
-                const datedTracks = orgTracks.filter(
-                  (t) =>
-                    typeof t.startMonthIndex === "number" &&
-                    Number.isFinite(t.startMonthIndex) &&
-                    typeof t.endMonthIndex === "number" &&
-                    Number.isFinite(t.endMonthIndex)
-                );
-                if (datedTracks.length === 0) return null;
-
-                const orgStartMonth = Math.min(
-                  ...datedTracks.map((t) => t.startMonthIndex as number)
-                );
-                const orgEndMonth = Math.max(
-                  ...datedTracks.map((t) => t.endMonthIndex as number)
-                );
-                return { org, datedTracks, orgStartMonth, orgEndMonth };
-              })
-              .filter((row): row is NonNullable<typeof row> => row !== null)
-              .sort((a, b) => {
-                if (a.orgEndMonth !== b.orgEndMonth) {
-                  return sortOrder === "desc"
-                    ? b.orgEndMonth - a.orgEndMonth
-                    : a.orgEndMonth - b.orgEndMonth;
-                }
-                return sortOrder === "desc"
-                  ? b.orgStartMonth - a.orgStartMonth
-                  : a.orgStartMonth - b.orgStartMonth;
-              })
+            {ganttOrgRows
               .map(({ org, datedTracks }, orgIdx) => {
                 const barPalette = ["var(--bar-1)", "var(--bar-2)", "var(--bar-3)"];
                 const barColor = barPalette[orgIdx % barPalette.length];

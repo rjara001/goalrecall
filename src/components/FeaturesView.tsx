@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import {
   ArrowLeft,
   Award,
@@ -9,7 +10,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Compass,
   Copy,
   Database,
   Eye,
@@ -150,7 +150,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
             <span className="text-border-strong hidden sm:inline">|</span>
             <div className="flex items-center gap-2">
               <span className="font-heading font-semibold text-[16px] tracking-tight text-text-primary flex items-center gap-1.5 whitespace-nowrap">
-                <Compass className="w-4 h-4 text-accent" />
+                <BrandLogo className="w-6 h-6 rounded-[5px] border border-border" />
                 <span>GOAL RECALL</span>
               </span>
               <span className="text-[12px] font-mono font-medium bg-border text-text-primary px-[9px] py-[3px] rounded-full whitespace-nowrap">
@@ -874,9 +874,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
       {/* FINAL CALL TO ACTION */}
       <section className="py-16 px-4 sm:px-8 border-t border-border bg-canvas">
         <div className="max-w-4xl mx-auto text-center space-y-6">
-          <div className="w-12 h-12 rounded-[12px] bg-panel border border-border flex items-center justify-center text-accent mx-auto shadow-sm">
-            <Compass className="w-6 h-6" />
-          </div>
+          <BrandLogo className="w-12 h-12 rounded-[12px] border border-border mx-auto shadow-sm" />
 
           <h2 className="font-heading text-[28px] sm:text-[36px] font-semibold text-text-primary tracking-[-0.02em] leading-[1.2]">
             {fl.footer.readyTitle}

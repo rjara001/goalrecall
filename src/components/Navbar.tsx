@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
-  Compass,
   Plus,
   FileUp,
   BookOpen,
@@ -22,6 +21,7 @@ import {
 import { UserProfile } from "../types";
 import { useI18n, LanguageSelector } from "../i18n";
 import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
+import { BrandLogo } from "./BrandLogo";
 
 interface NavbarProps {
   activeView: ActiveView;
@@ -96,9 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
           className="flex items-center gap-2.5 shrink-0 text-left group"
         >
-          <div className="w-8 h-8 rounded-[6px] bg-accent-subtle border border-border flex items-center justify-center text-accent group-hover:border-border-strong transition-colors">
-            <Compass className="w-4 h-4" />
-          </div>
+          <BrandLogo className="w-8 h-8 rounded-[6px] border border-border group-hover:border-border-strong transition-colors" />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-heading font-semibold tracking-[-0.02em] text-[16px] text-text-primary group-hover:text-accent transition-colors">

@@ -3,7 +3,6 @@ import {
   BookOpen,
   Briefcase,
   Camera,
-  Compass,
   Download,
   Eye,
   FileUp,
@@ -21,6 +20,7 @@ import {
 import { UserProfile } from "../types";
 import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
 import { SupportedLanguage, LanguageSelector, useI18n } from "../i18n";
+import { BrandLogo } from "./BrandLogo";
 
 interface SidebarExtraLabels {
   privateWorkspace: string;
@@ -171,9 +171,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           }
           className="flex items-center gap-2.5 text-left group min-w-0"
         >
-          <div className="w-8 h-8 rounded-[6px] bg-accent-subtle border border-border flex items-center justify-center text-accent group-hover:border-border-strong transition-colors shrink-0">
-            <Compass className="w-4 h-4" />
-          </div>
+          <BrandLogo className="w-8 h-8 rounded-[6px] border border-border group-hover:border-border-strong transition-colors" />
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-heading font-semibold tracking-[-0.02em] text-[16px] text-text-primary group-hover:text-accent transition-colors truncate">
               Goal Recall
