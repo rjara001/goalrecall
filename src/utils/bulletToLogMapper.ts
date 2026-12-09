@@ -12,17 +12,17 @@ export interface ExperienceBulletItem {
   isLegacyUnlinked: boolean;
 }
 
-export const normalizeBulletText = (text: string): string =>
-  text
+export const normalizeBulletText = (text?: string | null): string =>
+  (typeof text === "string" ? text : "")
     .replace(/^[•●○▪■◆\-*–—›\d\.\)\>]+\s*/, "")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
 
-export const cleanLegacyBulletText = (raw: string): string =>
-  raw.replace(/^[•●○▪■◆\-*–—›\d\.\)\>]+\s*/, "").trim();
+export const cleanLegacyBulletText = (raw?: string | null): string =>
+  (typeof raw === "string" ? raw : "").replace(/^[•●○▪■◆\-*–—›\d\.\)\>]+\s*/, "").trim();
 
-export const isJunkBulletString = (raw: string): boolean => {
+export const isJunkBulletString = (raw?: string | null): boolean => {
   const clean = cleanLegacyBulletText(raw);
   return clean.length <= 10 || /^\d+\s*(?:of|\/)\s*\d+/i.test(clean);
 };
@@ -36,7 +36,10 @@ export const doesLogBelongToExperience = (
   if (log.experienceId) {
     return log.experienceId === exp.id;
   }
-  return log.client.trim().toLowerCase() === exp.company.trim().toLowerCase();
+  const logClient = typeof log.client === "string" ? log.client.trim().toLowerCase() : "";
+  const expCompany = typeof exp.company === "string" ? exp.company.trim().toLowerCase() : "";
+  if (!logClient || !expCompany) return false;
+  return logClient === expCompany;
 };
 
 export const compareLogEntriesByOrder = (a: LogEntry, b: LogEntry): number => {
@@ -106,7 +109,7 @@ export const findLegacyUnlinkedBullets = (
   const matchedKeys = new Set<string>();
   expLogs.forEach((l) => {
     [l.title, l.logro, l.originalBullet, l.impact].forEach((val) => {
-      if (val && val.trim()) {
+      if (typeof val === "string" && val.trim()) {
         matchedKeys.add(normalizeBulletText(val));
       }
     });
@@ -136,7 +139,8 @@ export const getExperienceBulletItems = (
   const seenKeys = new Set<string>();
 
   expLogs.filter(isLogIncludedInCv).forEach((log) => {
-    const text = (log.title || log.logro || log.impact || "").trim();
+    const rawText = log.title || log.logro || log.impact || "";
+    const text = typeof rawText === "string" ? rawText.trim() : "";
     if (!text) return;
     seenKeys.add(normalizeBulletText(text));
     items.push({
@@ -182,12 +186,14 @@ export const healExperiencesFromLogs = (
 
   const experiences = storedExps.map((exp) => {
     if (!exp.bullets || exp.bullets.length === 0) {
-      const companyKey = exp.company.trim().toLowerCase();
-      const matched = storedLogs.filter(
-        (l) =>
-          (l.experienceId === exp.id || l.client.trim().toLowerCase() === companyKey) &&
-          isLogIncludedInCv(l)
-      );
+      const companyKey = typeof exp.company === "string" ? exp.company.trim().toLowerCase() : "";
+      const matched = storedLogs.filter((l) => {
+        const clientKey = typeof l.client === "string" ? l.client.trim().toLowerCase() : "";
+        const matchesExp =
+          l.experienceId === exp.id ||
+          (Boolean(companyKey) && Boolean(clientKey) && clientKey === companyKey);
+        return matchesExp && isLogIncludedInCv(l);
+      });
       if (matched.length > 0) {
         changed = true;
         return {
@@ -406,7 +412,7 @@ export const buildLogFromExtractedBullet = ({
   technologies,
   date = new Date().toISOString().substring(0, 10),
 }: ExtractBulletInput): Omit<LogEntry, "id" | "createdAt" | "updatedAt"> | null => {
-  const cleanBullet = bulletText.trim();
+  const cleanBullet = typeof bulletText === "string" ? bulletText.trim() : "";
   if (!cleanBullet) return null;
 
   let title = cleanBullet;

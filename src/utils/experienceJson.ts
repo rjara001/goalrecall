@@ -157,7 +157,9 @@ export function buildExperienceExportJson(
       project: log.project,
       category: log.category,
       title: log.title,
-      ...(log.logro && log.logro.trim() && log.logro.trim() !== log.title.trim()
+      ...(typeof log.logro === "string" &&
+      log.logro.trim() &&
+      log.logro.trim() !== (typeof log.title === "string" ? log.title : "").trim()
         ? { logro: log.logro }
         : {}),
       includeInCv: log.includeInCv,
@@ -451,11 +453,11 @@ export function reconcileImportedExperienceJson(
   let unchangedCount = 0;
 
   const findUnmatchedByTitle = (title: string): LogEntry | undefined => {
-    const normalized = title.trim().toLowerCase();
+    const normalized = (typeof title === "string" ? title : "").trim().toLowerCase();
     return existingChildLogs.find(
       (l) =>
         !matchedExistingIds.has(l.id) &&
-        l.title.trim().toLowerCase() === normalized
+        (typeof l.title === "string" ? l.title : "").trim().toLowerCase() === normalized
     );
   };
 
@@ -480,15 +482,17 @@ export function reconcileImportedExperienceJson(
     draft: ExperienceJsonLogDraft,
     matched?: LogEntry
   ): string => {
-    const t = draft.title.trim();
+    const t = (typeof draft.title === "string" ? draft.title : "").trim();
+    const matchedTitle = (typeof matched?.title === "string" ? matched.title : "").trim();
+    const draftLogro = (typeof draft.logro === "string" ? draft.logro : "").trim();
+    const matchedLogro = (typeof matched?.logro === "string" ? matched.logro : "").trim();
     if (
       matched &&
-      draft.logro &&
-      draft.logro.trim().length > 0 &&
-      t === matched.title.trim() &&
-      draft.logro.trim() !== (matched.logro || "").trim()
+      draftLogro.length > 0 &&
+      t === matchedTitle &&
+      draftLogro !== matchedLogro
     ) {
-      return draft.logro.trim();
+      return draftLogro;
     }
     return t;
   };
@@ -502,7 +506,11 @@ export function reconcileImportedExperienceJson(
       if (!existing) return true;
       if (draft.id && draft.id !== existing.id) return true;
       const effectiveTitle = resolveEffectiveDraftTitle(draft, existing);
-      if (!draft.id && effectiveTitle.toLowerCase() !== existing.title.trim().toLowerCase()) {
+      if (
+        !draft.id &&
+        effectiveTitle.toLowerCase() !==
+          (typeof existing.title === "string" ? existing.title : "").trim().toLowerCase()
+      ) {
         return true;
       }
       const candidate: LogEntry = {
@@ -562,7 +570,9 @@ export function reconcileImportedExperienceJson(
     incomingBullets.forEach((bulletText, idx) => {
       const norm = bulletText.toLowerCase();
       const exact = existingCvLogs.find(
-        (l) => !usedCvIds.has(l.id) && l.title.trim().toLowerCase() === norm
+        (l) =>
+          !usedCvIds.has(l.id) &&
+          (typeof l.title === "string" ? l.title : "").trim().toLowerCase() === norm
       );
       if (exact) {
         usedCvIds.add(exact.id);
@@ -761,7 +771,10 @@ export function reconcileImportedExperienceJson(
         ? projectedBullets
         : (targetExp.bullets || []).filter((b) =>
             existingChildLogs.every(
-              (l) => isLogIncludedInCv(l) || l.title.trim() !== b.trim()
+              (l) =>
+                isLogIncludedInCv(l) ||
+                (typeof l.title === "string" ? l.title : "").trim() !==
+                  (typeof b === "string" ? b : "").trim()
             )
           ),
   };

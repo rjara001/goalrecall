@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   FileUp,
+  GitBranch,
   History,
   Lock,
   Plus,
@@ -18,6 +19,7 @@ import { useI18n } from "../../i18n";
 export type TimelineViewMode =
   | "by_experience"
   | "achievements"
+  | "timeline"
   | "products"
   | "certifications"
   | "career_goals"
@@ -176,6 +178,19 @@ export const TimelineStatsHeader: React.FC<TimelineStatsHeaderProps> = ({
             >
               {logsCount}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeViewMode("timeline")}
+            className={`px-3 py-1.5 rounded-[6px] text-[13px] font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors ${
+              viewMode === "timeline"
+                ? "bg-accent-subtle text-accent border border-border-strong"
+                : "text-text-secondary hover:text-text-primary hover:bg-panel/60 border border-transparent"
+            }`}
+          >
+            <GitBranch className="w-4 h-4 shrink-0" />
+            <span>{language === "en" ? "Timeline" : "Línea de Tiempo"}</span>
           </button>
 
           <button

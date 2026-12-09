@@ -193,4 +193,39 @@ describe("timelineUtils", () => {
     expect(formatRelativeUpdatedTime(nowMs - 3 * 3600_000, nowMs, "es")).toBe("hace 3 h");
     expect(formatRelativeUpdatedTime(nowMs - 3 * 3600_000, nowMs, "en")).toBe("3h ago");
   });
+
+  test("computeTotalBulletsCount, groupLogsByExperience, and filterTimelineLogs tolerate undefined fields safely", () => {
+    const exp = makeExp({
+      id: "exp-1",
+      company: undefined as unknown as string,
+      bullets: [undefined as unknown as string, "Delivered resilient payments pipeline"],
+    });
+    const unlinkedLog = makeLog({
+      id: "log-unlinked",
+      experienceId: undefined,
+      client: undefined as unknown as string,
+      project: undefined as unknown as string,
+      title: undefined as unknown as string,
+      impact: undefined as unknown as string,
+      tags: undefined as unknown as string[],
+    });
+
+    expect(() => computeTotalBulletsCount([exp], [unlinkedLog])).not.toThrow();
+    expect(computeTotalBulletsCount([exp], [unlinkedLog])).toBe(1);
+
+    const grouped = groupLogsByExperience([exp], [unlinkedLog]);
+    expect(grouped.result[0].logs).toEqual([]);
+    expect(grouped.unassigned.map((l) => l.id)).toEqual(["log-unlinked"]);
+
+    expect(() =>
+      filterTimelineLogs([unlinkedLog], {
+        search: "payments",
+        selectedClient: "all",
+        selectedCategory: "Todas",
+        selectedTag: "#AWS",
+        selectedVisibility: "all",
+        dateRange: "all",
+      })
+    ).not.toThrow();
+  });
 });

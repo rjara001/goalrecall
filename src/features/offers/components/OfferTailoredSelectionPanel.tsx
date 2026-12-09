@@ -99,7 +99,9 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
   const gapLabelsLower = useMemo(
     () =>
       new Set(
-        (offer.honestAlignment?.gap || []).map((g) => g.requirementLabel.trim().toLowerCase())
+        (offer.honestAlignment?.gap || []).map((g) =>
+          (typeof g.requirementLabel === "string" ? g.requirementLabel : "").trim().toLowerCase()
+        )
       ),
     [offer.honestAlignment?.gap]
   );
@@ -245,7 +247,7 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
             : null,
           achievements: scope.logs.map((l) => ({
             id: l.id,
-            label: (l.title || l.logro || l.impact || l.project).trim(),
+            label: (l.title || l.logro || l.impact || l.project || "").trim(),
             date: l.date || "",
             isSelected: selectedLogSet.has(l.id),
             experienceId: l.experienceId || primaryExp?.id,

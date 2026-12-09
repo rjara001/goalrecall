@@ -7,13 +7,18 @@ import { LogEntry, STARStory, XYZBullet } from "../types";
 export const generateXYZBullets = (logs: LogEntry[]): XYZBullet[] => {
   return logs.map((log) => {
     // Clean and normalize strings
-    const accomplishment = log.title.replace(/^(migrated|shipped|resolved|implemented|built|designed|refactored|cut)\s+/i, "");
-    const impact = log.impact.trim();
-    const actionPart = log.description 
-      ? log.description.split(".")[0].trim() 
-      : `leveraging ${log.tags.join(", ") || "targeted architectural patterns"}`;
+    const safeTitle = typeof log.title === "string" ? log.title : "";
+    const safeImpact = typeof log.impact === "string" ? log.impact : "";
+    const safeDescription = typeof log.description === "string" ? log.description : "";
+    const safeTags = Array.isArray(log.tags) ? log.tags : [];
 
-    const verb = log.title.split(" ")[0] || "Engineered";
+    const accomplishment = safeTitle.replace(/^(migrated|shipped|resolved|implemented|built|designed|refactored|cut)\s+/i, "");
+    const impact = safeImpact.trim();
+    const actionPart = safeDescription
+      ? (safeDescription.split(".")[0] || "").trim()
+      : `leveraging ${safeTags.join(", ") || "targeted architectural patterns"}`;
+
+    const verb = safeTitle.split(" ")[0] || "Engineered";
     const bullet = `${verb} ${accomplishment}, resulting in ${impact.toLowerCase()} by ${actionPart.toLowerCase()}.`;
 
     return {

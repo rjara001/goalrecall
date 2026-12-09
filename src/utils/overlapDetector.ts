@@ -474,7 +474,7 @@ export function detectTimelineOverlaps(
     const childLogs = childrenByExpId.get(exp.id) || [];
     intervals.push({
       organizationKey: normalizeOrganizationKey(exp.organization),
-      displayName: exp.organization.trim(),
+      displayName: (typeof exp.organization === "string" ? exp.organization : "").trim(),
       startMonthIndex: span.startMonthIndex,
       endMonthIndex: span.endMonthIndex,
       isOngoing: span.isOngoing,
@@ -506,7 +506,7 @@ export function detectTimelineOverlaps(
         if (current) intervals.push(current);
         current = {
           organizationKey: orgKey,
-          displayName: entry.item.organization.trim(),
+          displayName: (typeof entry.item.organization === "string" ? entry.item.organization : "").trim(),
           startMonthIndex: entry.span.startMonthIndex,
           endMonthIndex: entry.span.endMonthIndex,
           isOngoing: entry.span.isOngoing,
@@ -792,8 +792,8 @@ export function buildOverlapSelectableItems({
     items.push({
       id: log.id,
       kind: "log",
-      organization: parentExp ? parentExp.company : log.client,
-      roleOrTitle: (log.title || log.logro || log.impact || log.project).trim(),
+      organization: (parentExp ? parentExp.company : log.client) || "",
+      roleOrTitle: (log.title || log.logro || log.impact || log.project || "").trim(),
       experienceId: parentExp?.id,
       isPersonalProjects: isPersonal,
       date: log.date,

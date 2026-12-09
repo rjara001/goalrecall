@@ -1105,6 +1105,7 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
   >();
 
   const registerTechEvidence = (rawTech: string, entity: AuditEntityRef) => {
+    if (typeof rawTech !== "string") return;
     const key = normalizeTagToken(rawTech);
     if (!key || key.length < 2 || TECH_STOPWORDS.has(key)) return;
     const existing = evidenceTechUsage.get(key);

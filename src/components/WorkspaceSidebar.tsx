@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   FileUp,
+  GitBranch,
   Home,
   Layers,
   LogOut,
@@ -25,6 +26,7 @@ interface SidebarExtraLabels {
   privateWorkspace: string;
   publicPresence: string;
   guidesAndSystem: string;
+  timeline: string;
   qaBank: string;
   validator: string;
   exportCv: string;
@@ -37,6 +39,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "Espacio privado",
     publicPresence: "Presencia pública",
     guidesAndSystem: "Guías y sistema",
+    timeline: "Línea de Tiempo",
     qaBank: "Banco Q&A",
     validator: "Validador",
     exportCv: "Exportar CV",
@@ -47,6 +50,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "Private workspace",
     publicPresence: "Public presence",
     guidesAndSystem: "Guides & system",
+    timeline: "Timeline",
     qaBank: "Q&A Bank",
     validator: "Validator",
     exportCv: "Export CV",
@@ -57,6 +61,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "Espaço privado",
     publicPresence: "Presença pública",
     guidesAndSystem: "Guias e sistema",
+    timeline: "Linha do Tempo",
     qaBank: "Banco Q&A",
     validator: "Validador",
     exportCv: "Exportar CV",
@@ -67,6 +72,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "Espace privé",
     publicPresence: "Présence publique",
     guidesAndSystem: "Guides et système",
+    timeline: "Chronologie",
     qaBank: "Banque Q&A",
     validator: "Validateur",
     exportCv: "Exporter le CV",
@@ -77,6 +83,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "Privater Bereich",
     publicPresence: "Öffentliche Präsenz",
     guidesAndSystem: "Hilfe & System",
+    timeline: "Zeitachse",
     qaBank: "Q&A-Datenbank",
     validator: "Validator",
     exportCv: "CV exportieren",
@@ -87,6 +94,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     privateWorkspace: "プライベート空間",
     publicPresence: "公開プロフィール",
     guidesAndSystem: "ガイドとシステム",
+    timeline: "タイムライン",
     qaBank: "Q&Aバンク",
     validator: "整合性チェック",
     exportCv: "履歴書を出力",
@@ -220,6 +228,21 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                 }`}
               />
               <span className="truncate">{t.nav.logbook}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigateAndClose(() => onNavigateView("timeline"))}
+            className={navItemClass(activeView === "timeline")}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <GitBranch
+                className={`w-4 h-4 shrink-0 ${
+                  activeView === "timeline" ? "text-accent" : "text-text-secondary"
+                }`}
+              />
+              <span className="truncate">{labels.timeline}</span>
             </span>
           </button>
 

@@ -258,4 +258,56 @@ describe("bulletToLogMapper", () => {
     expect(reorderLogsWithinGroup(allLogs, [a, b, c], "a", "a", "before")).toBeNull();
     expect(reorderLogsWithinGroup(allLogs, [a, b, c], "missing", "a", "before")).toBeNull();
   });
+
+  test("handles undefined or empty client, company, title, and bullets without throwing trim errors", () => {
+    const expMissingCompany = {
+      id: "exp-missing",
+      company: undefined as unknown as string,
+      role: "Engineer",
+      startDate: "2024",
+      bullets: [undefined as unknown as string, "Valid bullet entry for legacy test"],
+      createdAt: 1,
+      updatedAt: 1,
+    } as WorkExperience;
+
+    const expValid = {
+      id: "exp-valid",
+      company: "Acme Corp",
+      role: "Engineer",
+      startDate: "2024",
+      bullets: [],
+      createdAt: 1,
+      updatedAt: 1,
+    } as WorkExperience;
+
+    const logMissingClient = {
+      id: "log-no-client",
+      experienceId: undefined,
+      date: "2024-05-01",
+      client: undefined as unknown as string,
+      project: undefined as unknown as string,
+      category: "Feature ✨",
+      title: undefined as unknown as string,
+      impact: undefined as unknown as string,
+      tags: undefined as unknown as string[],
+      isPublic: false,
+      createdAt: 1,
+      updatedAt: 1,
+    } as LogEntry;
+
+    expect(() => getExperienceBulletItems(expMissingCompany, [logMissingClient])).not.toThrow();
+    expect(() => getExperienceBulletItems(expValid, [logMissingClient])).not.toThrow();
+    expect(getExperienceBulletItems(expValid, [logMissingClient])).toEqual([]);
+    expect(() =>
+      healExperiencesFromLogs([expMissingCompany, expValid], [logMissingClient])
+    ).not.toThrow();
+    expect(
+      buildLogFromExtractedBullet({
+        experienceId: "exp-1",
+        company: "Acme",
+        role: "Dev",
+        bulletText: undefined as unknown as string,
+      })
+    ).toBeNull();
+  });
 });

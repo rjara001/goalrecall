@@ -100,17 +100,23 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
   // Compute dynamic date range from all segments (no hardcoded 2022-2026)
   // Use tracksResult.segments directly so this runs at render regardless of filterMode
   const allTracks = tracksResult.segments.flatMap((seg) => seg.tracks);
-  const minMonthIndex = allTracks.reduce(
-    (min, track) => Math.min(min, track.startMonthIndex ?? Infinity),
-    Infinity
-  );
-  const maxMonthIndex = allTracks.reduce(
-    (max, track) => Math.max(max, track.endMonthIndex ?? -Infinity),
-    -Infinity
-  );
-  const rangeSize = Math.max(maxMonthIndex - minMonthIndex + 1, 1);
+  const finiteStarts = allTracks
+    .map((track) => track.startMonthIndex)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const finiteEnds = allTracks
+    .map((track) => track.endMonthIndex)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const fallbackYear = (referenceDate || new Date()).getUTCFullYear();
+  const minMonthIndex =
+    finiteStarts.length > 0 ? Math.min(...finiteStarts) : fallbackYear * 12;
+  const maxMonthIndex =
+    finiteEnds.length > 0 ? Math.max(...finiteEnds) : fallbackYear * 12 + 11;
   const minYear = Math.floor(minMonthIndex / 12);
-  const maxYear = Math.floor(maxMonthIndex / 12);
+  const maxYear = Math.max(minYear, Math.floor(maxMonthIndex / 12));
+  const years = Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i);
+  const axisStartMonth = minYear * 12;
+  const axisEndMonth = maxYear * 12 + 11;
+  const axisRangeMonths = Math.max(axisEndMonth - axisStartMonth + 1, 1);
 
   // Keep selectedOrgKey valid if organizations list updates
   useEffect(() => {
@@ -167,13 +173,15 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
     track: TimelineTrack
   ) => {
     const isSelected = selectedAchSet ? selectedAchSet.has(ach.id) : false;
-    const hasDistinctImpact =
-      Boolean(ach.impact) &&
-      ach.impact.trim().toLowerCase() !== ach.title.trim().toLowerCase();
+    const safeTitle = typeof ach.title === "string" ? ach.title.trim().toLowerCase() : "";
+    const safeImpact = typeof ach.impact === "string" ? ach.impact.trim().toLowerCase() : "";
+    const safeDescription =
+      typeof ach.description === "string" ? ach.description.trim().toLowerCase() : "";
+    const hasDistinctImpact = Boolean(safeImpact) && safeImpact !== safeTitle;
     const hasDistinctDescription =
-      Boolean(ach.description) &&
-      ach.description!.trim().toLowerCase() !== ach.title.trim().toLowerCase() &&
-      ach.description!.trim().toLowerCase() !== ach.impact.trim().toLowerCase();
+      Boolean(safeDescription) &&
+      safeDescription !== safeTitle &&
+      safeDescription !== safeImpact;
 
     return (
       <div
@@ -644,123 +652,166 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
         </div>
 
       {/* Mapa de Trayectoria (Gantt Chart) */}
-      <div
-        className="gantt-section max-w-full bg-white rounded-xl border border-gray-200 overflow-hidden"
-      >
-        {/* Header */}
-        <div
-          className="px-4 py-3 border-b border-gray-200 flex items-center gap-3 bg-panel"
-        >
-          <h3
-            className="font-body text-[13px] font-semibold text-text-primary"
-          >
-            {isEn ? "Mapa de Trayectoria" : "Trajectory Map"}
-          </h3>
-          <span
-            className="text-[12px] text-text-2 font-mono tabular-nums"
-          >
-            {tracksResult.organizations.length} tracks
-          </span>
-        </div>
-
-        {/* X-axis: Years (dynamic range)}}
-        <div
-          className="px-4 py-2 border-b border-gray-200 flex gap-2 bg-[--canvas]"
-        >
-          {Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i).map(
-            (year) => (
-              <span
-                key={year}
-                className="text-[11px] text-text-2 font-mono tabular-num"
-              >
-                {year}
+      {tracksResult.organizations.length > 0 && (
+        <div className="gantt-section max-w-full bg-elevated rounded-[12px] border border-border overflow-hidden shadow-sm">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3 bg-panel">
+            <div className="flex items-center gap-2.5">
+              <h3 className="font-heading text-[14px] font-semibold text-text-primary">
+                {isEn ? "Trajectory Map" : "Mapa de Trayectoria"}
+              </h3>
+              <span className="text-[12px] text-text-secondary font-mono tabular-nums">
+                {tracksResult.organizations.length}{" "}
+                {isEn
+                  ? tracksResult.organizations.length === 1
+                    ? "track"
+                    : "tracks"
+                  : tracksResult.organizations.length === 1
+                    ? "carril"
+                    : "carriles"}
               </span>
-            )
-          )}
-        </div>
+            </div>
+            <span className="text-[11.5px] font-mono tabular-nums text-text-secondary">
+              {minYear === maxYear ? String(minYear) : `${minYear} – ${maxYear}`}
+            </span>
+          </div>
 
-        {/* Y-axis + bars */}
-        <div className="p-4 space-y-2">
-          {tracksResult.organizations.map(org => {
-            const orgTracks = tracksResult.segments.flatMap(
-              (segment) =>
-                segment.tracks.filter((track) => track.organization === org.name)
-            );
-            if (orgTracks.length === 0) return null;
-
-            const startYear = Math.min(
-              ...orgTracks.map(
-                (track) =>
-                  Number(
-                    (track.axisStartLabel?.split("–")[0] || "").trim() ||
-                      (track.periodLabel?.split("–")[0] || "").trim() ||
-                      "2022"
-                  )
-              )
-            );
-            const endYear = Math.max(
-              ...orgTracks.map(
-                (track) =>
-                  Number(
-                    (track.axisEndLabel?.split("–")[1] || "").trim() ||
-                      (track.periodLabel?.split("–")[1] || "").trim() ||
-                      "2022"
-                  )
-              )
-            );
-            const orgStartMonth = orgTracks.reduce(
-              (min, t) => Math.min(min, t.startMonthIndex ?? Infinity),
-              Infinity
-            );
-            const orgEndMonth = orgTracks.reduce(
-              (max, t) => Math.max(max, t.endMonthIndex ?? -Infinity),
-              -Infinity
-            );
-            const orgStartPct =
-              rangeSize > 0 ? ((orgStartMonth - minMonthIndex) / rangeSize) * 100 : 0;
-            const orgEndPct =
-              rangeSize > 0 ? ((orgEndMonth - minMonthIndex + 1) / rangeSize) * 100 : 100;
-            const barWidth = Math.max(orgEndPct - orgStartPct, 8);
-
-            return (
-              <div key={org.key} className="flex items-start gap-3">
-                {/* Colored dot on left side */}
-                <div
-                  className={`w-2 h-2 rounded-full bg-${org.key}-1 flex-shrink-0 mt-1`}
-                  style={{ backgroundColor: `--bar-${org.key}` }}
-                />
-                {/* Organization name */}
+          {/* X-axis: Years (dynamic range aligned to full year columns) */}
+          <div className="px-4 py-2 border-b border-border flex items-center gap-3 bg-canvas">
+            <div className="w-36 sm:w-48 shrink-0 text-[11px] font-mono uppercase tracking-[0.06em] text-text-muted">
+              {isEn ? "Organization" : "Organización"}
+            </div>
+            <div
+              className="flex-1 grid min-w-0"
+              style={{ gridTemplateColumns: `repeat(${years.length}, minmax(0, 1fr))` }}
+            >
+              {years.map((year) => (
                 <span
-                  className="text-[13px] font-medium text-text-primary flex-1"
+                  key={year}
+                  className="text-[11px] text-text-secondary font-mono tabular-nums pl-1 border-l border-border/70 first:border-l-0"
                 >
-                  {org.name}
+                  {year}
                 </span>
-                {/* Time bar container */}
-                <div
-                  className="flex-1 h-6 rounded-full overflow-hidden bg-gray-200 relative"
-                >
-                  {/* Bar */}
-                  <div
-                    className={`absolute bottom-0 start-0 h-full transition-colors duration-200 ease-out hover:scaleY-105 hover:shadow-lg ${org.key === "1"
-                      ? "bg-bar-1"
-                      : org.key === "2"
-                        ? "bg-bar-2"
-                        : "bg-bar-3"}`}
-                    style={{ width: `${barWidth}%`, left: `${startPct}%` }}
-                    title={isEn ? `${org.name}: ${startYear}-${endYear}` : `${org.name}: ${startYear}-${endYear}`}
-                  >
-                    <span
-                      className="text-[10px] font-mono text-white absolute left-1 bottom-1 px-1"
-                    >
-                      {`${startYear}-${endYear}`}
-                    </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Y-axis + bars */}
+          <div className="p-4 space-y-2.5">
+            {tracksResult.organizations
+              .map((org) => {
+                const orgTracks = tracksResult.segments.flatMap((segment) =>
+                  segment.tracks.filter((track) => track.organizationKey === org.key)
+                );
+                const datedTracks = orgTracks.filter(
+                  (t) =>
+                    typeof t.startMonthIndex === "number" &&
+                    Number.isFinite(t.startMonthIndex) &&
+                    typeof t.endMonthIndex === "number" &&
+                    Number.isFinite(t.endMonthIndex)
+                );
+                if (datedTracks.length === 0) return null;
+
+                const orgStartMonth = Math.min(
+                  ...datedTracks.map((t) => t.startMonthIndex as number)
+                );
+                const orgEndMonth = Math.max(
+                  ...datedTracks.map((t) => t.endMonthIndex as number)
+                );
+                return { org, datedTracks, orgStartMonth, orgEndMonth };
+              })
+              .filter((row): row is NonNullable<typeof row> => row !== null)
+              .sort((a, b) => {
+                if (a.orgEndMonth !== b.orgEndMonth) {
+                  return sortOrder === "desc"
+                    ? b.orgEndMonth - a.orgEndMonth
+                    : a.orgEndMonth - b.orgEndMonth;
+                }
+                return sortOrder === "desc"
+                  ? b.orgStartMonth - a.orgStartMonth
+                  : a.orgStartMonth - b.orgStartMonth;
+              })
+              .map(({ org, datedTracks }, orgIdx) => {
+                const barPalette = ["var(--bar-1)", "var(--bar-2)", "var(--bar-3)"];
+                const barColor = barPalette[orgIdx % barPalette.length];
+
+                return (
+                  <div key={org.key} className="flex items-center gap-3">
+                    {/* Organization name + color dot */}
+                    <div className="w-36 sm:w-48 shrink-0 flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: barColor }}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className="text-[13px] font-medium text-text-primary truncate"
+                        title={org.name}
+                      >
+                        {org.name}
+                      </span>
+                    </div>
+
+                    {/* Time bar container with aligned year gridlines */}
+                    <div className="flex-1 h-6 rounded-[6px] overflow-hidden bg-canvas border border-border relative min-w-0">
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-0 grid pointer-events-none"
+                        style={{ gridTemplateColumns: `repeat(${years.length}, minmax(0, 1fr))` }}
+                      >
+                        {years.map((year) => (
+                          <div
+                            key={year}
+                            className="border-l border-border/50 first:border-l-0 h-full"
+                          />
+                        ))}
+                      </div>
+
+                      {datedTracks.map((track) => {
+                        const trackStart = track.startMonthIndex as number;
+                        const trackEnd = Math.max(trackStart, track.endMonthIndex as number);
+                        const startYear = Math.floor(trackStart / 12);
+                        const endYear = Math.floor(trackEnd / 12);
+                        const startPct = Math.max(
+                          0,
+                          Math.min(100, ((trackStart - axisStartMonth) / axisRangeMonths) * 100)
+                        );
+                        const endPct = Math.max(
+                          startPct,
+                          Math.min(100, ((trackEnd - axisStartMonth + 1) / axisRangeMonths) * 100)
+                        );
+                        const rawWidth = endPct - startPct;
+                        const barWidth = Math.max(Math.min(100 - startPct, rawWidth), 4);
+                        const rangeLabel = track.isCurrent
+                          ? `${startYear}–${isEn ? "Now" : "Hoy"}`
+                          : startYear === endYear
+                            ? String(startYear)
+                            : `${startYear}–${endYear}`;
+
+                        return (
+                          <div
+                            key={track.id}
+                            className="absolute inset-y-0.5 rounded-[4px] transition-opacity duration-150 hover:opacity-90 flex items-center px-2 overflow-hidden"
+                            style={{
+                              width: `${barWidth}%`,
+                              left: `${startPct}%`,
+                              backgroundColor: barColor,
+                            }}
+                            title={`${org.name} · ${track.role} (${track.periodLabel || rangeLabel})`}
+                          >
+                            <span className="text-[10.5px] font-mono tabular-nums text-accent-text font-medium whitespace-nowrap truncate">
+                              {rangeLabel}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Empty Vault State */}
       {tracksResult.segments.length === 0 ? (

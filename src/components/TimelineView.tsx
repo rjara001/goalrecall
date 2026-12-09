@@ -31,6 +31,7 @@ import { TimelineProductsTab } from "./timeline/TimelineProductsTab";
 import { TimelineCertificationsTab } from "./timeline/TimelineCertificationsTab";
 import { TimelineCareerGoalsTab } from "./timeline/TimelineCareerGoalsTab";
 import { TimelineHistoryTab } from "./timeline/TimelineHistoryTab";
+import { ParallelTimelineView } from "./ParallelTimelineView";
 
 interface TimelineViewProps {
   logs: LogEntry[];
@@ -332,7 +333,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     [logs]
   );
   const allTags = useMemo(
-    () => Array.from(new Set(logs.flatMap((l) => l.tags))).filter(Boolean),
+    () => Array.from(new Set(logs.flatMap((l) => (Array.isArray(l.tags) ? l.tags : [])))).filter(Boolean),
     [logs]
   );
   const dynamicCategories = useMemo(() => {
@@ -555,6 +556,31 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           onDuplicateLog={(entry) =>
             void runMutation(() => onDuplicateLog(entry), "No se pudo duplicar el logro.")
           }
+        />
+      )}
+
+      {viewMode === "timeline" && (
+        <ParallelTimelineView
+          experiences={experiences}
+          projects={products}
+          achievements={logs}
+          language={language}
+          onAddExperience={onAddExperience}
+          onOpenQuickLog={onOpenQuickLog}
+          onEditItem={(item) => {
+            if (item.kind === "experience") {
+              onEditExperience(item.experience);
+            } else if (item.kind === "achievement") {
+              onEditLog(item.achievement);
+            } else if (
+              item.kind === "project" &&
+              item.project.source &&
+              "imageUrl" in item.project.source &&
+              onEditProduct
+            ) {
+              onEditProduct(item.project.source as Product);
+            }
+          }}
         />
       )}
 

@@ -11,6 +11,7 @@ import { PublicDeck } from "./components/PublicDeck";
 import { FeaturesView } from "./components/FeaturesView";
 import { OffersView } from "./components/OffersView";
 import { ConsistencyAuditView } from "./components/ConsistencyAuditView";
+import { ParallelTimelineView } from "./components/ParallelTimelineView";
 import { AppModals } from "./components/AppModals";
 import { AppFooter } from "./components/AppFooter";
 import { MyfeedinWidget } from "./components/MyfeedinWidget";
@@ -20,7 +21,7 @@ import { useToast } from "./hooks/useToast";
 import { ActiveView, useAppRouting } from "./hooks/useAppRouting";
 import { useAppModals } from "./hooks/useAppModals";
 import { useWorkspaceData } from "./hooks/useWorkspaceData";
-import { AuditEntityRef } from "./types";
+import { AuditEntityRef, Product } from "./types";
 import {
   computeAuditSummaryStats,
   runConsistencyAudit,
@@ -32,7 +33,7 @@ declare const APP_VERSION: string | undefined;
 const currentAppVersion = typeof APP_VERSION !== "undefined" ? APP_VERSION : FALLBACK_APP_VERSION;
 
 export default function App() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { toast, showToast } = useToast();
   const routing = useAppRouting();
   const modals = useAppModals();
@@ -632,6 +633,66 @@ export default function App() {
               onChangeWorkspaceSection={(section) =>
                 routing.handleNavigateView(section === "qa_bank" ? "qa_bank" : "offers")
               }
+            />
+          )
+        )}
+
+        {routing.activeView === "timeline" && (
+          !workspace.isAuthReady || workspace.isHydrating ? (
+            <div className="py-24 text-center max-w-md mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-[9px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+              <h3 className="font-heading text-[18px] font-semibold text-text-primary">Sincronizando tu Bóveda Privada...</h3>
+              <p className="text-[13px] text-text-secondary">
+                Verificando tu sesión y cargando tus registros...
+              </p>
+            </div>
+          ) : !workspace.user ? (
+            <div className="py-20 text-center max-w-md mx-auto space-y-6">
+              <div className="w-14 h-14 rounded-[12px] bg-accent-subtle border border-border flex items-center justify-center text-accent mx-auto">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="font-heading text-[22px] font-semibold text-text-primary">{t.app.privateSpaceProtected}</h3>
+                <p className="text-text-secondary text-[14px]">{t.app.privateSpaceDesc}</p>
+              </div>
+              <div className="flex justify-center gap-3">
+                <button
+                  onClick={() => modals.setIsAuthOpen(true)}
+                  className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] transition-colors shadow-sm"
+                >
+                  {t.app.signInToAccess}
+                </button>
+                <button
+                  onClick={() => routing.handleNavigateView("landing")}
+                  className="px-4 py-2.5 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-semibold rounded-[6px] transition-colors"
+                >
+                  {t.app.backToHome}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <ParallelTimelineView
+              experiences={workspace.experiences}
+              projects={workspace.products}
+              achievements={workspace.logs}
+              language={language}
+              onAddExperience={modals.openAddExperience}
+              onOpenQuickLog={() => modals.openQuickLog()}
+              onEditItem={(item) => {
+                if (item.kind === "experience") {
+                  modals.openEditExperience(item.experience);
+                } else if (item.kind === "achievement") {
+                  modals.openEditLog(item.achievement);
+                } else if (
+                  item.kind === "project" &&
+                  item.project.source &&
+                  "imageUrl" in item.project.source
+                ) {
+                  modals.openEditProduct(item.project.source as Product);
+                }
+              }}
             />
           )
         )}

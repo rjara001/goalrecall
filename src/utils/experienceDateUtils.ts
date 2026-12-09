@@ -14,11 +14,12 @@ const DATE_FRAGMENT_REGEX =
   /(?:(?:19|20)\d{2}|\b\d{1,2}[/-](?:19|20)?\d{2,4}\b)/;
 
 export function isPresentDateToken(value?: string | null): boolean {
-  if (!value) return false;
+  if (typeof value !== "string" || !value) return false;
   return PRESENT_TOKEN_REGEX.test(value.trim());
 }
 
 function looksLikeDateEndpoint(token: string, allowPresent: boolean): boolean {
+  if (typeof token !== "string") return false;
   const clean = token.trim();
   if (!clean) return false;
   if (allowPresent && isPresentDateToken(clean)) return true;
@@ -28,6 +29,7 @@ function looksLikeDateEndpoint(token: string, allowPresent: boolean): boolean {
 }
 
 function stripTrailingNonDateSuffix(raw: string): string {
+  if (typeof raw !== "string") return "";
   const parts = raw
     .split(/\s*[·|]\s*/)
     .map((p) => p.trim())

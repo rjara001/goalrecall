@@ -63,7 +63,10 @@ export const cleanExperienceBullets = (
   const orderedExpLogs = [...expLogs].sort(compareLogEntriesByOrder);
   const activeLogBullets = orderedExpLogs
     .filter(isLogIncludedInCv)
-    .map((l) => (l.title || l.logro || l.impact || "").trim())
+    .map((l) => {
+      const raw = l.title || l.logro || l.impact || "";
+      return typeof raw === "string" ? raw.trim() : "";
+    })
     .filter(Boolean);
 
   const legacyUnlinked = findLegacyUnlinkedBullets(exp, orderedExpLogs);
@@ -108,13 +111,14 @@ export const filterTimelineLogs = (
   return logs.filter((log) => {
     if (search) {
       const query = search.toLowerCase();
+      const safeTags = Array.isArray(log.tags) ? log.tags : [];
       const matches =
-        log.title.toLowerCase().includes(query) ||
-        log.impact.toLowerCase().includes(query) ||
-        (log.description && log.description.toLowerCase().includes(query)) ||
-        log.client.toLowerCase().includes(query) ||
-        log.project.toLowerCase().includes(query) ||
-        log.tags.some((t) => t.toLowerCase().includes(query));
+        (typeof log.title === "string" && log.title.toLowerCase().includes(query)) ||
+        (typeof log.impact === "string" && log.impact.toLowerCase().includes(query)) ||
+        (typeof log.description === "string" && log.description.toLowerCase().includes(query)) ||
+        (typeof log.client === "string" && log.client.toLowerCase().includes(query)) ||
+        (typeof log.project === "string" && log.project.toLowerCase().includes(query)) ||
+        safeTags.some((t) => typeof t === "string" && t.toLowerCase().includes(query));
       if (!matches) return false;
     }
 
@@ -126,7 +130,7 @@ export const filterTimelineLogs = (
       return false;
     }
 
-    if (selectedTag !== "all" && !log.tags.includes(selectedTag)) {
+    if (selectedTag !== "all" && !(Array.isArray(log.tags) && log.tags.includes(selectedTag))) {
       return false;
     }
 

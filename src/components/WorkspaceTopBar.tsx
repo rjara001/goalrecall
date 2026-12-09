@@ -5,6 +5,7 @@ import { SupportedLanguage, useI18n } from "../i18n";
 
 interface TopBarLabels {
   openNav: string;
+  timelineTitle: string;
   qaBankTitle: string;
   validatorTitle: string;
   privateScope: string;
@@ -16,6 +17,7 @@ interface TopBarLabels {
 const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   es: {
     openNav: "Abrir menú de navegación",
+    timelineTitle: "Línea de Tiempo",
     qaBankTitle: "Banco Q&A",
     validatorTitle: "Validador de Consistencia",
     privateScope: "Bóveda privada",
@@ -25,6 +27,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   },
   en: {
     openNav: "Open navigation menu",
+    timelineTitle: "Career Timeline",
     qaBankTitle: "Q&A Bank",
     validatorTitle: "Consistency Validator",
     privateScope: "Private vault",
@@ -34,6 +37,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   },
   pt: {
     openNav: "Abrir menu de navegação",
+    timelineTitle: "Linha do Tempo",
     qaBankTitle: "Banco Q&A",
     validatorTitle: "Validador de Consistência",
     privateScope: "Cofre privado",
@@ -43,6 +47,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   },
   fr: {
     openNav: "Ouvrir le menu de navigation",
+    timelineTitle: "Chronologie",
     qaBankTitle: "Banque Q&A",
     validatorTitle: "Validateur de Cohérence",
     privateScope: "Coffre privé",
@@ -52,6 +57,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   },
   de: {
     openNav: "Navigationsmenü öffnen",
+    timelineTitle: "Zeitachse",
     qaBankTitle: "Q&A-Datenbank",
     validatorTitle: "Konsistenz-Validator",
     privateScope: "Privater Tresor",
@@ -61,6 +67,7 @@ const TOPBAR_LABELS: Record<SupportedLanguage, TopBarLabels> = {
   },
   ja: {
     openNav: "ナビゲーションを開く",
+    timelineTitle: "タイムライン",
     qaBankTitle: "Q&Aバンク",
     validatorTitle: "整合性チェック",
     privateScope: "プライベート保管庫",
@@ -88,6 +95,8 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
 
   const getContextMeta = () => {
     switch (activeView) {
+      case "timeline":
+        return { title: labels.timelineTitle, scope: labels.privateScope };
       case "offers":
         return { title: t.nav.offers, scope: labels.privateScope };
       case "qa_bank":
