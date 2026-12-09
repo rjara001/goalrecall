@@ -734,6 +734,8 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
               .map(({ org, datedTracks }, orgIdx) => {
                 const barPalette = ["var(--bar-1)", "var(--bar-2)", "var(--bar-3)"];
                 const barColor = barPalette[orgIdx % barPalette.length];
+                const primaryExp = datedTracks.find((t) => t.sourceExperience)?.sourceExperience;
+                const canEditOrg = Boolean(onEditItem && primaryExp);
 
                 return (
                   <div key={org.key} className="flex items-center gap-3">
@@ -744,12 +746,25 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
                         style={{ backgroundColor: barColor }}
                         aria-hidden="true"
                       />
-                      <span
-                        className="text-[13px] font-medium text-text-primary truncate"
-                        title={org.name}
-                      >
-                        {org.name}
-                      </span>
+                      {canEditOrg ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onEditItem?.({ kind: "experience", experience: primaryExp! })
+                          }
+                          className="text-[13px] font-medium text-text-primary hover:text-accent transition-colors truncate text-left cursor-pointer"
+                          title={org.name}
+                        >
+                          {org.name}
+                        </button>
+                      ) : (
+                        <span
+                          className="text-[13px] font-medium text-text-primary truncate"
+                          title={org.name}
+                        >
+                          {org.name}
+                        </span>
+                      )}
                     </div>
 
                     {/* Time bar container with aligned year gridlines */}
@@ -788,7 +803,30 @@ export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({
                             ? String(startYear)
                             : `${startYear}–${endYear}`;
 
-                        return (
+                        const expSource = track.sourceExperience;
+                        const canEditTrack = Boolean(onEditItem && expSource);
+
+                        return canEditTrack ? (
+                          <button
+                            key={track.id}
+                            type="button"
+                            onClick={() =>
+                              onEditItem?.({ kind: "experience", experience: expSource! })
+                            }
+                            className="absolute inset-y-0.5 rounded-[4px] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent flex items-center px-2 overflow-hidden cursor-pointer text-left"
+                            style={{
+                              width: `${barWidth}%`,
+                              left: `${startPct}%`,
+                              backgroundColor: barColor,
+                            }}
+                            title={`${org.name} · ${track.role} (${track.periodLabel || rangeLabel})`}
+                            aria-label={`${isEn ? "Edit dates for" : "Editar fechas de"} ${org.name} · ${track.role}`}
+                          >
+                            <span className="text-[10.5px] font-mono tabular-nums text-accent-text font-medium whitespace-nowrap truncate">
+                              {rangeLabel}
+                            </span>
+                          </button>
+                        ) : (
                           <div
                             key={track.id}
                             className="absolute inset-y-0.5 rounded-[4px] transition-opacity duration-150 hover:opacity-90 flex items-center px-2 overflow-hidden"

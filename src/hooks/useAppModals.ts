@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CareerGoal,
+  EditFocusTarget,
+  EditModalOptions,
   EntityRevision,
   ExperienceRevisionSnapshot,
   InboxAchievementDraft,
@@ -81,6 +83,9 @@ export const useAppModals = () => {
     undefined
   );
   const [editingLog, setEditingLog] = useState<LogEntry | null>(null);
+  const [logFocusTarget, setLogFocusTarget] = useState<EditFocusTarget | null>(null);
+  const [experienceFocusTarget, setExperienceFocusTarget] =
+    useState<EditFocusTarget | null>(null);
   const [restoredLogDraft, setRestoredLogDraft] = useState<RestoredLogDraft | null>(null);
   const [restoredExperienceDraft, setRestoredExperienceDraft] =
     useState<RestoredExperienceDraft | null>(null);
@@ -106,6 +111,7 @@ export const useAppModals = () => {
       options?: { draft?: InboxAchievementDraft; sourceInboxId?: string }
     ) => {
       setEditingLog(null);
+      setLogFocusTarget(null);
       setRestoredLogDraft(null);
       setInitialExperienceIdForLog(experienceId);
       setInitialBulletTextForLog(initialBulletText);
@@ -116,8 +122,9 @@ export const useAppModals = () => {
     []
   );
 
-  const openEditLog = useCallback((log: LogEntry) => {
+  const openEditLog = useCallback((log: LogEntry, options?: EditModalOptions) => {
     setEditingLog(log);
+    setLogFocusTarget(options?.focus === "dates" ? "dates" : null);
     setRestoredLogDraft(null);
     setInitialBulletTextForLog(undefined);
     setInitialDraftForLog(null);
@@ -137,12 +144,14 @@ export const useAppModals = () => {
 
   const openAddExperience = useCallback(() => {
     setEditingExperience(null);
+    setExperienceFocusTarget(null);
     setRestoredExperienceDraft(null);
     setIsExperienceModalOpen(true);
   }, []);
 
-  const openEditExperience = useCallback((exp: WorkExperience) => {
+  const openEditExperience = useCallback((exp: WorkExperience, options?: EditModalOptions) => {
     setEditingExperience(exp);
+    setExperienceFocusTarget(options?.focus === "dates" ? "dates" : null);
     setRestoredExperienceDraft(null);
     setIsExperienceModalOpen(true);
   }, []);
@@ -363,6 +372,16 @@ export const useAppModals = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Reset focus targets whenever their modal closes (any close path),
+  // so a later open without options never inherits a stale focus.
+  useEffect(() => {
+    if (!isQuickLogOpen) setLogFocusTarget(null);
+  }, [isQuickLogOpen]);
+
+  useEffect(() => {
+    if (!isExperienceModalOpen) setExperienceFocusTarget(null);
+  }, [isExperienceModalOpen]);
+
   return {
     isQuickLogOpen,
     setIsQuickLogOpen,
@@ -396,6 +415,8 @@ export const useAppModals = () => {
     sourceInboxMessageIdForLog,
     editingLog,
     setEditingLog,
+    logFocusTarget,
+    experienceFocusTarget,
     restoredLogDraft,
     setRestoredLogDraft,
     historyTarget,

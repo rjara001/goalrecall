@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, X, Sparkles, Eye, Lock, Zap, Loader2, FileText, History, RotateCcw, Trash2 } from "lucide-react";
-import { InboxAchievementDraft, LogEntry, RevisionSource, WorkExperience } from "../types";
+import {
+  EditFocusTarget,
+  InboxAchievementDraft,
+  LogEntry,
+  RevisionSource,
+  WorkExperience,
+} from "../types";
 import type { RestoredLogDraft } from "../hooks/useAppModals";
 import { useI18n } from "../i18n";
 import { VIEW_LOCALES } from "../i18n/viewLocales";
@@ -41,6 +47,8 @@ interface QuickLogModalProps {
   initialExperienceId?: string;
   initialBulletText?: string;
   initialDraft?: InboxAchievementDraft | null;
+  /** When "dates", open the context panel and focus the milestone date. */
+  focusTarget?: EditFocusTarget | null;
 }
 
 export const QuickLogModal: React.FC<QuickLogModalProps> = ({
@@ -57,10 +65,12 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   initialExperienceId,
   initialBulletText,
   initialDraft,
+  focusTarget = null,
 }) => {
   const { t, language } = useI18n();
   const tl = VIEW_LOCALES[language]?.timeline || VIEW_LOCALES.en.timeline;
   const titleInputRef = useRef<HTMLTextAreaElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const templatesDropdownRef = useRef<HTMLDivElement>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -85,6 +95,8 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     onCreateExperience,
     onClose,
     titleInputRef,
+    focusTarget,
+    dateInputRef,
   });
 
   const { isListening, speechSupported, toggleListening } = useSpeechRecognition(
@@ -307,6 +319,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
           <QuickLogContextPanel
             language={language}
             isContextVisible={form.isContextVisible}
+            dateInputRef={dateInputRef}
             setIsContextVisible={form.setIsContextVisible}
             companyLabel={form.companyLabel}
             category={form.category}

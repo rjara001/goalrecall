@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   Building,
@@ -24,7 +24,7 @@ import {
   History,
   RotateCcw,
 } from "lucide-react";
-import { WorkExperience, LogEntry, RevisionSource } from "../types";
+import { WorkExperience, LogEntry, RevisionSource, EditFocusTarget } from "../types";
 import type { RestoredExperienceDraft } from "../hooks/useAppModals";
 import { useI18n } from "../i18n";
 import { MODALS_LOCALES } from "../i18n/modalsLocales";
@@ -54,6 +54,8 @@ interface ExperienceModalProps {
   restoredDraft?: RestoredExperienceDraft | null;
   onOpenHistory?: () => void;
   existingLogs?: LogEntry[];
+  /** When "dates", open the dates accordion, scroll it into view and focus the start date. */
+  focusTarget?: EditFocusTarget | null;
 }
 
 interface ExperienceBulletDraftRow {
@@ -72,6 +74,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
   restoredDraft,
   onOpenHistory,
   existingLogs = [],
+  focusTarget = null,
 }) => {
   const { t, language } = useI18n();
   const ml = MODALS_LOCALES[language]?.experienceModal || MODALS_LOCALES.en.experienceModal;
@@ -103,6 +106,12 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Auto-focus support (e.g. opened from the timeline to fix dates)
+  const datesSectionRef = useRef<HTMLDivElement>(null);
+  const startDateInputRef = useRef<HTMLInputElement>(null);
+  const hasAutoFocusedRef = useRef(false);
+  const shouldFocusDates = focusTarget === "dates";
 
   useEffect(() => {
     if (!isOpen) return;
@@ -157,7 +166,9 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           : [{ key: `new-${Date.now()}`, text: "", includeInCv: true }]
       );
       setIsCompanyRoleOpen(true);
-      setIsDatesOpen(Boolean(snap.startDate || snap.endDate || snap.isCurrent));
+      setIsDatesOpen(
+        shouldFocusDates || Boolean(snap.startDate || snap.endDate || snap.isCurrent)
+      );
       setIsLocationTechOpen(Boolean(snap.location || snap.technologies.length > 0));
     } else if (initialData) {
       const normalizedInitPeriod = normalizeExperiencePeriod(initialData);
@@ -195,7 +206,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           : [{ key: `new-${Date.now()}`, text: "", includeInCv: true }]
       );
       setIsCompanyRoleOpen(false);
-      setIsDatesOpen(false);
+      setIsDatesOpen(shouldFocusDates);
       setIsLocationTechOpen(false);
     } else {
       setCompany("");
@@ -218,7 +229,27 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
     setPasteBuffer("");
     setIsSaving(false);
     setSaveError(null);
-  }, [initialData, restoredDraft, isOpen, existingLogs]);
+  }, [initialData, restoredDraft, isOpen, existingLogs, shouldFocusDates]);
+
+  // Once per opening: scroll the dates section into view and focus the start date.
+  useEffect(() => {
+    if (!isOpen) {
+      hasAutoFocusedRef.current = false;
+      return;
+    }
+    if (!shouldFocusDates || !isDatesOpen || hasAutoFocusedRef.current) return;
+
+    const frame = requestAnimationFrame(() => {
+      hasAutoFocusedRef.current = true;
+      datesSectionRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      const input = startDateInputRef.current;
+      if (input) {
+        input.focus({ preventScroll: true });
+        input.select();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, shouldFocusDates, isDatesOpen]);
 
   if (!isOpen) return null;
 
@@ -756,7 +787,10 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
           </div>
 
           {/* 4. ACORDEÓN OPCIONAL 2: Fechas */}
-          <div className="border border-border rounded-[9px] overflow-hidden bg-panel">
+          <div
+            ref={datesSectionRef}
+            className="border border-border rounded-[9px] overflow-hidden bg-panel scroll-mt-4"
+          >
             {!isDatesOpen ? (
               <button
                 type="button"
@@ -801,6 +835,7 @@ export const ExperienceModal: React.FC<ExperienceModalProps> = ({
                     <div className="relative">
                       <Calendar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
+                        ref={startDateInputRef}
                         type="text"
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}

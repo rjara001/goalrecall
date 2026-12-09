@@ -682,9 +682,9 @@ export default function App() {
               onOpenQuickLog={() => modals.openQuickLog()}
               onEditItem={(item) => {
                 if (item.kind === "experience") {
-                  modals.openEditExperience(item.experience);
+                  modals.openEditExperience(item.experience, { focus: "dates" });
                 } else if (item.kind === "achievement") {
-                  modals.openEditLog(item.achievement);
+                  modals.openEditLog(item.achievement, { focus: "dates" });
                 } else if (
                   item.kind === "project" &&
                   item.project.source &&
@@ -771,6 +771,7 @@ export default function App() {
         onAiQuotaUpdated={workspace.setAiQuota}
         isQuickLogOpen={modals.isQuickLogOpen}
         editingLog={modals.editingLog}
+        logFocusTarget={modals.logFocusTarget}
         restoredLogDraft={modals.restoredLogDraft}
         onOpenLogHistory={modals.openLogHistory}
         initialExperienceIdForLog={modals.initialExperienceIdForLog}
@@ -793,6 +794,7 @@ export default function App() {
         onCreateQuickExperience={workspace.handleCreateQuickExperience}
         isExperienceModalOpen={modals.isExperienceModalOpen}
         editingExperience={modals.editingExperience}
+        experienceFocusTarget={modals.experienceFocusTarget}
         restoredExperienceDraft={modals.restoredExperienceDraft}
         onOpenExperienceHistory={(exp) =>
           modals.openExperienceHistory(exp, workspace.logs)

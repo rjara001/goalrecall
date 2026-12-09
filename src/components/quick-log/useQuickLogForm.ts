@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
+  EditFocusTarget,
   InboxAchievementDraft,
   LogCategory,
   LogEntry,
@@ -34,6 +35,9 @@ interface UseQuickLogFormOptions {
   ) => Promise<WorkExperience>;
   onClose: () => void;
   titleInputRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** When "dates", open the context panel and focus the date input instead of the title. */
+  focusTarget?: EditFocusTarget | null;
+  dateInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
 export function useQuickLogForm({
@@ -49,7 +53,10 @@ export function useQuickLogForm({
   onCreateExperience,
   onClose,
   titleInputRef,
+  focusTarget = null,
+  dateInputRef,
 }: UseQuickLogFormOptions) {
+  const shouldFocusDates = focusTarget === "dates";
   const [title, setTitle] = useState("");
   const [whatWasSought, setWhatWasSought] = useState("");
   const [whyImportant, setWhyImportant] = useState("");
@@ -116,7 +123,7 @@ export function useQuickLogForm({
     setIsHowAppliedOpen(false);
     setIsImpactOpen(false);
     setIsDescriptionOpen(false);
-    setIsContextVisible(false);
+    setIsContextVisible(shouldFocusDates);
     setIsTemplatesOpen(false);
     setIsCreatingNewExp(false);
     setNewExpCompany("");
@@ -217,7 +224,15 @@ export function useQuickLogForm({
       setIncludeInCv(true);
     }
 
-    setTimeout(() => titleInputRef.current?.focus(), 100);
+    setTimeout(() => {
+      const dateInput = dateInputRef?.current;
+      if (shouldFocusDates && dateInput) {
+        dateInput.scrollIntoView({ block: "center", behavior: "smooth" });
+        dateInput.focus({ preventScroll: true });
+        return;
+      }
+      titleInputRef.current?.focus();
+    }, 100);
   }, [
     initialData,
     restoredDraft,
@@ -228,6 +243,8 @@ export function useQuickLogForm({
     experiences,
     existingProjects,
     titleInputRef,
+    shouldFocusDates,
+    dateInputRef,
   ]);
 
   const handleAddCustomCategory = () => {

@@ -439,6 +439,13 @@ export * from "./cv";
 export * from "./qaBank";
 export * from "./audit";
 
+/** Section an edit modal should auto-expand, scroll to and focus when opened. */
+export type EditFocusTarget = "dates";
+
+export interface EditModalOptions {
+  focus?: EditFocusTarget;
+}
+
 
 
 

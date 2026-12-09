@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, Trash2, X } from "lucide-react";
 import {
   CareerGoal,
   CareerGoalStatus,
+  EditModalOptions,
   LogCategory,
   LogEntry,
   Product,
@@ -53,7 +54,7 @@ interface TimelineViewProps {
     position: "before" | "after",
     experienceId?: string
   ) => Promise<void> | void;
-  onEditLog: (entry: LogEntry) => void;
+  onEditLog: (entry: LogEntry, options?: EditModalOptions) => void;
   onOpenLogHistory?: (entry: LogEntry) => void;
   onDeleteLog: (id: string) => Promise<void> | void;
   onDuplicateLog: (entry: LogEntry) => Promise<void> | void;
@@ -62,7 +63,7 @@ interface TimelineViewProps {
   onOpenCvUpload: () => void;
   onOpenCvExport?: () => void;
   onAddExperience: () => void;
-  onEditExperience: (exp: WorkExperience) => void;
+  onEditExperience: (exp: WorkExperience, options?: EditModalOptions) => void;
   onOpenExperienceHistory?: (exp: WorkExperience) => void;
   onDeleteExperience: (id: string) => Promise<void> | void;
   onImportExperienceJson?: (
@@ -569,9 +570,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           onOpenQuickLog={onOpenQuickLog}
           onEditItem={(item) => {
             if (item.kind === "experience") {
-              onEditExperience(item.experience);
+              onEditExperience(item.experience, { focus: "dates" });
             } else if (item.kind === "achievement") {
-              onEditLog(item.achievement);
+              onEditLog(item.achievement, { focus: "dates" });
             } else if (
               item.kind === "project" &&
               item.project.source &&

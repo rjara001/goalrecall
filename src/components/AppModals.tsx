@@ -26,6 +26,7 @@ import { ParsedBackupBundle } from "../utils/storage/backupStorage";
 import {
   AiUsageRecord,
   CareerGoal,
+  EditFocusTarget,
   EntityRevision,
   ExtractedCvData,
   InboxAchievementDraft,
@@ -55,6 +56,7 @@ export interface AppModalsProps {
   onAiQuotaUpdated: (quota: AiUsageRecord) => void;
   isQuickLogOpen: boolean;
   editingLog: LogEntry | null;
+  logFocusTarget?: EditFocusTarget | null;
   restoredLogDraft?: RestoredLogDraft | null;
   onOpenLogHistory?: (log: LogEntry) => void;
   initialExperienceIdForLog?: string;
@@ -71,6 +73,7 @@ export interface AppModalsProps {
   ) => Promise<WorkExperience>;
   isExperienceModalOpen: boolean;
   editingExperience: WorkExperience | null;
+  experienceFocusTarget?: EditFocusTarget | null;
   restoredExperienceDraft?: RestoredExperienceDraft | null;
   onOpenExperienceHistory?: (exp: WorkExperience) => void;
   onCloseExperienceModal: () => void;
@@ -156,6 +159,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onAiQuotaUpdated,
   isQuickLogOpen,
   editingLog,
+  logFocusTarget,
   restoredLogDraft,
   onOpenLogHistory,
   initialExperienceIdForLog,
@@ -167,6 +171,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
   onCreateQuickExperience,
   isExperienceModalOpen,
   editingExperience,
+  experienceFocusTarget,
   restoredExperienceDraft,
   onOpenExperienceHistory,
   onCloseExperienceModal,
@@ -246,6 +251,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
         initialExperienceId={initialExperienceIdForLog}
         initialBulletText={initialBulletTextForLog}
         initialDraft={initialDraftForLog}
+        focusTarget={logFocusTarget}
       />
 
       <ExperienceModal
@@ -260,6 +266,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
             : undefined
         }
         existingLogs={logs}
+        focusTarget={experienceFocusTarget}
       />
 
       <CvUploadModal

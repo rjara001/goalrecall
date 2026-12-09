@@ -14,6 +14,7 @@ import { SupportedLanguage } from "../../i18n";
 interface QuickLogContextPanelProps {
   language: SupportedLanguage;
   isContextVisible: boolean;
+  dateInputRef?: React.Ref<HTMLInputElement>;
   setIsContextVisible: (v: boolean) => void;
   companyLabel: string;
   category: LogCategory;
@@ -49,6 +50,7 @@ interface QuickLogContextPanelProps {
 export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
   language,
   isContextVisible,
+  dateInputRef,
   setIsContextVisible,
   companyLabel,
   category,
@@ -158,6 +160,7 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                 Fecha del Hito
               </label>
               <input
+                ref={dateInputRef}
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
