@@ -2,11 +2,18 @@ import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import {
   getAuth,
   GoogleAuthProvider,
+  GithubAuthProvider,
+  OAuthProvider,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   onAuthStateChanged,
   signOut as firebaseSignOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  sendEmailVerification,
+  updateProfile,
   connectAuthEmulator,
   Auth,
 } from "firebase/auth";
@@ -42,6 +49,8 @@ let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
 let googleProvider: GoogleAuthProvider | null = null;
+let githubProvider: GithubAuthProvider | null = null;
+let linkedinProvider: OAuthProvider | null = null;
 
 if (typeof window !== "undefined") {
   try {
@@ -93,6 +102,15 @@ if (typeof window !== "undefined") {
       googleProvider.setCustomParameters({
         prompt: "select_account",
       });
+
+      githubProvider = new GithubAuthProvider();
+      githubProvider.addScope("user:email");
+      githubProvider.addScope("read:user");
+
+      linkedinProvider = new OAuthProvider("oidc.linkedin.com");
+      linkedinProvider.addScope("openid");
+      linkedinProvider.addScope("profile");
+      linkedinProvider.addScope("email");
     } else {
       console.warn(
         "[Firebase] Configuration missing or incomplete in firebase-applet-config.json."
@@ -125,9 +143,16 @@ export {
   auth,
   db,
   googleProvider,
+  githubProvider,
+  linkedinProvider,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   onAuthStateChanged,
   firebaseSignOut as signOut,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  sendEmailVerification,
+  updateProfile,
 };

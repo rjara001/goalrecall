@@ -4,19 +4,6 @@ import { BrandLogo } from "./BrandLogo";
 import { User as FirebaseAuthUser } from "firebase/auth";
 import { UserProfile } from "../types";
 import { useI18n } from "../i18n";
-import {
-  auth,
-  googleProvider,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  isFirebaseConfigured,
-} from "../firebase";
-import {
-  describeAuthError,
-  shouldUseRedirectFallback,
-  isUserCancellation,
-} from "../utils/authErrors";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import { useUsernameAvailability } from "../hooks/useUsernameAvailability";
 import { AUTH_TEXTS, sanitizeUsernameHandle } from "./auth/authLocales";
@@ -45,8 +32,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const { t, language } = useI18n();
   const at = AUTH_TEXTS[language] || AUTH_TEXTS.en;
 
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [isAuthBusy, setIsAuthBusy] = useState(false);
 
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -69,7 +55,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setGoogleError(null);
       setProfileSaveError(null);
     }
   }, [isOpen]);
@@ -82,63 +67,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   });
 
   if (!isOpen) return null;
-
-  const handleGoogleLogin = async () => {
-    setGoogleError(null);
-    if (!isFirebaseConfigured() || !auth || !googleProvider) {
-      setGoogleError(t.auth.firebaseNotConfigured);
-      return;
-    }
-    setIsGoogleLoading(true);
-
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const fbUser = result.user;
-
-      if (!fbUser.emailVerified) {
-        await signOut(auth).catch(() => undefined);
-        setGoogleError(
-          "Tu cuenta de Google debe tener el correo electrónico verificado para iniciar sesión."
-        );
-        return;
-      }
-
-      await onLogin(fbUser);
-      onClose();
-    } catch (err: unknown) {
-      console.error("[AuthModal] Google Sign In error:", err);
-
-      const errObj = err as { code?: string; message?: string };
-      if (
-        shouldUseRedirectFallback(errObj?.code || errObj?.message) &&
-        auth &&
-        googleProvider
-      ) {
-        try {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        } catch (redirectErr) {
-          console.error(
-            "[AuthModal] signInWithRedirect fallback also failed:",
-            redirectErr
-          );
-        }
-      }
-
-      if (isUserCancellation(errObj?.code || errObj?.message)) {
-        setGoogleError(t.auth.popupClosedByUser);
-      } else {
-        const errorInfo = describeAuthError(err);
-        const authStrings = t.auth as unknown as Record<string, string>;
-        const localizedMsg =
-          authStrings[errorInfo.key] ||
-          formatFirestoreUiError(err, errorInfo.fallbackMessage);
-        setGoogleError(localizedMsg);
-      }
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,14 +115,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <p className="text-[12px] text-text-secondary">
                 {currentUser
                   ? `${at.connectedAs} ${currentUser.name}`
-                  : "Acceso privado y sincronización automática con tu cuenta de Google"}
+                  : "Acceso privado y sincronización automática con tu cuenta"}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            disabled={isGoogleLoading || isSavingProfile}
+            disabled={isAuthBusy || isSavingProfile}
             onClick={onClose}
             className="p-1.5 text-text-secondary hover:text-text-primary rounded-[6px] hover:bg-accent-subtle transition-colors disabled:opacity-40 cursor-pointer"
           >
@@ -235,9 +163,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <UnauthenticatedAuthView
               at={at}
               tAuth={t.auth}
-              isGoogleLoading={isGoogleLoading}
-              googleError={googleError}
-              onGoogleLogin={handleGoogleLogin}
+              onLogin={onLogin}
+              onClose={onClose}
+              onBusyChange={setIsAuthBusy}
             />
           )}
         </div>

@@ -22,6 +22,12 @@ import {
   ParsedExperienceJson,
   reconcileImportedExperienceJson,
 } from "../utils/experienceJson";
+import {
+  getProviderLabel,
+  isAuthenticatedUserEligible,
+  isEmailVerificationRequired,
+  resolveAuthProvider,
+} from "../services/authService";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import {
   alignLogDatesBatchFirestore,
@@ -235,13 +241,10 @@ export const useWorkspaceData = ({
       fbUser: FirebaseAuthUser,
       options?: { navigate?: boolean; showToastMessage?: boolean }
     ) => {
-      if (!fbUser.emailVerified) {
-        if (auth) {
-          await signOut(auth).catch(() => undefined);
-        }
+      if (isEmailVerificationRequired(fbUser)) {
         resetLocalState();
         throw new Error(
-          "Tu cuenta de Google debe tener el correo electrónico verificado para acceder."
+          "Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada."
         );
       }
 
@@ -274,7 +277,12 @@ export const useWorkspaceData = ({
           setQaBank(workspace.qaBank);
 
           if (options?.showToastMessage) {
-            showToastRef.current(`${workspace.user.name} · Google ✨`, "success");
+            const providerLabel = getProviderLabel(
+              workspace.user.authProvider && workspace.user.authProvider !== "custom"
+                ? workspace.user.authProvider
+                : resolveAuthProvider(fbUser)
+            );
+            showToastRef.current(`${workspace.user.name} · ${providerLabel} ✨`, "success");
           }
           if (options?.navigate) {
             onAuthenticatedNavigateRef.current();
@@ -333,15 +341,10 @@ export const useWorkspaceData = ({
         return;
       }
 
-      if (!fbUser.emailVerified) {
-        await signOut(firebaseAuth).catch(() => undefined);
+      if (isEmailVerificationRequired(fbUser)) {
         resetLocalState();
         setIsHydrating(false);
         setIsAuthReady(true);
-        showToastRef.current(
-          "Tu cuenta de Google debe tener el correo verificado para operar en GoalRecall.",
-          "error"
-        );
         return;
       }
 
@@ -1954,9 +1957,9 @@ export const useWorkspaceData = ({
     async (bundle: ParsedBackupBundle): Promise<number> => {
       try {
         const writtenCount = await importBackupBundleToFirestore(bundle);
-        if (auth?.currentUser && auth.currentUser.emailVerified) {
+        if (isAuthenticatedUserEligible(auth?.currentUser)) {
           hydratedUidRef.current = null;
-          await hydrateFromFirebaseUser(auth.currentUser, {
+          await hydrateFromFirebaseUser(auth!.currentUser!, {
             navigate: false,
             showToastMessage: false,
           });
@@ -2037,7 +2040,7 @@ export const useWorkspaceData = ({
     };
 
     try {
-      if (auth?.currentUser?.emailVerified) {
+      if (isAuthenticatedUserEligible(auth?.currentUser)) {
         const created = await createAuditDismissalFirestore(payload);
         setAuditDismissals((prev) => [
           created,
@@ -2068,7 +2071,7 @@ export const useWorkspaceData = ({
 
   const handleRestoreAuditDismissal = useCallback(async (dismissalId: string) => {
     try {
-      if (auth?.currentUser?.emailVerified) {
+      if (isAuthenticatedUserEligible(auth?.currentUser)) {
         await deleteAuditDismissalFirestore(dismissalId);
       }
       setAuditDismissals((prev) => prev.filter((d) => d.id !== dismissalId));
@@ -2082,7 +2085,7 @@ export const useWorkspaceData = ({
 
   const handleRecordAuditAiUsage = useCallback(async (): Promise<AiUsageRecord> => {
     try {
-      if (auth?.currentUser?.emailVerified) {
+      if (isAuthenticatedUserEligible(auth?.currentUser)) {
         const nextRecord = await recordAuditAiUsageFirestore();
         setAuditAiQuota(nextRecord);
         return nextRecord;
@@ -2178,7 +2181,7 @@ export const useWorkspaceData = ({
             targetDate: targetById.get(l.id)!,
           }));
 
-          const now = auth?.currentUser?.emailVerified
+          const now = isAuthenticatedUserEligible(auth?.currentUser)
             ? await alignLogDatesBatchFirestore(validUpdates)
             : Date.now();
 

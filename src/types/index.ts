@@ -174,7 +174,7 @@ export interface UserProfile {
   socialLinks?: EmploymentSocialLinks;
   availabilityStatus?: string;
   skills: { name: string; category: SkillCategory }[];
-  authProvider?: "google" | "custom";
+  authProvider?: "google" | "password" | "github" | "linkedin" | "custom";
   plan?: "free" | "pro"; // Default "free"
   aiUsage?: AiUsageRecord;
   isDemoUser?: boolean;

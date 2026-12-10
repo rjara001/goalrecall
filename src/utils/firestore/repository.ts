@@ -14,6 +14,11 @@ import {
 import { User as FirebaseAuthUser } from "firebase/auth";
 import { auth, db } from "../../firebase";
 import {
+  isAuthenticatedUserEligible,
+  isEmailVerificationRequired,
+  resolveAuthProvider,
+} from "../../services/authService";
+import {
   AiUsageRecord,
   AuditDismissal,
   CareerGoal,
@@ -142,10 +147,12 @@ function getDbOrThrow() {
 export function requireVerifiedUid(expectedUid?: string): string {
   const current = auth?.currentUser;
   if (!current) {
-    throw new Error("auth_required: Debes iniciar sesión con Google para continuar.");
+    throw new Error("auth_required: Debes iniciar sesión para continuar.");
   }
-  if (!current.emailVerified) {
-    throw new Error("email_not_verified: Tu cuenta de Google debe tener el correo verificado.");
+  if (isEmailVerificationRequired(current)) {
+    throw new Error(
+      "email_not_verified: Debes verificar tu correo electrónico antes de continuar."
+    );
   }
   if (expectedUid && expectedUid !== current.uid) {
     throw new Error("auth_mismatch: La sesión activa no coincide con el propietario del recurso.");
@@ -173,21 +180,24 @@ async function listUserSubcollection<T>(
 }
 
 function buildInitialProfileFromAuth(fbUser: FirebaseAuthUser): UserProfile {
-  const name = fbUser.displayName?.trim() || "Profesional Técnico";
   const email = fbUser.email?.trim() || "usuario@goalrecall.app";
+  const emailPrefix = email.split("@")[0]?.trim() || "";
+  const name = fbUser.displayName?.trim() || emailPrefix || "Profesional Técnico";
+  const authProvider = resolveAuthProvider(fbUser);
+  const avatar =
+    fbUser.photoURL?.trim() ||
+    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80";
   return {
     id: fbUser.uid,
     username: generateDefaultUsernameHandle(name, email),
     name,
     email,
-    avatar:
-      fbUser.photoURL ||
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+    avatar,
     title: "",
     bio: "",
     location: "",
     skills: [],
-    authProvider: "google",
+    authProvider,
     plan: "free",
     createdAt: Date.now(),
   };
@@ -248,7 +258,7 @@ export async function saveUserProfileFirestore(
         ...existingData,
         ...profile,
         id: uid,
-        authProvider: "google",
+        authProvider: existingData.authProvider || profile.authProvider || "google",
         plan: existingData.plan || "free",
       };
     } else {
@@ -256,7 +266,7 @@ export async function saveUserProfileFirestore(
       return {
         ...profile,
         id: uid,
-        authProvider: "google",
+        authProvider: profile.authProvider || "google",
         plan: "free",
       };
     }
@@ -2327,7 +2337,7 @@ export async function getAiQuotaFirestore(): Promise<AiUsageRecord> {
   const now = new Date();
   const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const current = auth?.currentUser;
-  if (!db || !current || !current.emailVerified) {
+  if (!db || !current || !isAuthenticatedUserEligible(current)) {
     return { monthKey, count: 0, lastUsed: 0 };
   }
 

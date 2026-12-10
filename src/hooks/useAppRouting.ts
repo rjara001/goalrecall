@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogEntry, Product, TechnicalCertification, UserProfile } from "../types";
 import { auth } from "../firebase";
+import { isAuthenticatedUserEligible } from "../services/authService";
 import { getPublicShowcaseFirestore } from "../utils/firestore/repository";
 import { parseSharedDeckFromUrl } from "../utils/publicDeckShare";
 
@@ -78,7 +79,7 @@ export const useAppRouting = () => {
     return resolveInitialActiveView(
       window.location.pathname,
       window.location.hash,
-      Boolean(auth?.currentUser?.emailVerified)
+      isAuthenticatedUserEligible(auth?.currentUser)
     );
   });
 
@@ -231,7 +232,7 @@ export const useAppRouting = () => {
       } else if (p === "/quarters" || h === "#quarters") {
         setActiveView("quarters");
       } else {
-        setActiveView(auth?.currentUser?.emailVerified ? "quarters" : "landing");
+        setActiveView(isAuthenticatedUserEligible(auth?.currentUser) ? "quarters" : "landing");
       }
     };
 

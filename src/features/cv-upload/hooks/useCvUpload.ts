@@ -21,6 +21,7 @@ import {
   saveProWaitlistEmailFirestore,
 } from "../../../utils/firestore/repository";
 import { auth } from "../../../firebase";
+import { isAuthenticatedUserEligible } from "../../../services/authService";
 import { SAMPLE_CV_TEXT } from "../data/sampleCv";
 import {
   normalizeCvText,
@@ -104,7 +105,7 @@ export function useCvUpload({
   // Sync AI usage counter from Firestore when modal opens or user/quota changes
   useEffect(() => {
     setAiUsage(getAiUsage(new Date(), aiQuota));
-    if (isOpen && auth?.currentUser?.emailVerified) {
+    if (isOpen && isAuthenticatedUserEligible(auth?.currentUser)) {
       getAiQuotaFirestore()
         .then((record) => {
           setAiUsage(record);
@@ -149,7 +150,7 @@ export function useCvUpload({
       try {
         const result = await extractCvWithAi(payload, { idToken });
 
-        if (result.usedAi && auth?.currentUser?.emailVerified) {
+        if (result.usedAi && isAuthenticatedUserEligible(auth?.currentUser)) {
           try {
             const updatedQuota = await recordAiUsageFirestore();
             setAiUsage(updatedQuota);
@@ -410,9 +411,9 @@ export function useCvUpload({
   const handleSaveAndApply = useCallback(async () => {
     if (!extractedCv || isSaving) return;
 
-    if (!auth?.currentUser || !auth.currentUser.emailVerified) {
+    if (!isAuthenticatedUserEligible(auth?.currentUser)) {
       setSaveError(
-        "Debes iniciar sesión con una cuenta de Google verificada para guardar tu CV."
+        "Debes iniciar sesión con una cuenta verificada para guardar tu CV."
       );
       return;
     }

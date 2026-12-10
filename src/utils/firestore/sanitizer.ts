@@ -267,12 +267,26 @@ function buildUserProfileBase(profile: Partial<UserProfile>, uid: string) {
   return { payload, uid };
 }
 
+function resolveSanitizedAuthProvider(
+  rawProvider: unknown
+): "google" | "password" | "github" | "linkedin" {
+  if (
+    rawProvider === "google" ||
+    rawProvider === "password" ||
+    rawProvider === "github" ||
+    rawProvider === "linkedin"
+  ) {
+    return rawProvider;
+  }
+  return "google";
+}
+
 export function buildUserProfileCreatePayload(profile: Partial<UserProfile>, uid: string) {
   const { payload } = buildUserProfileBase(profile, uid);
   return {
     id: uid,
     ...payload,
-    authProvider: "google" as const,
+    authProvider: resolveSanitizedAuthProvider(profile.authProvider),
     plan: "free" as const,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -308,7 +322,7 @@ export function docToUserProfile(raw: Record<string, unknown>, uid: string): Use
     skills: Array.isArray(raw.skills)
       ? (raw.skills as { name: string; category: string }[])
       : [],
-    authProvider: "google",
+    authProvider: resolveSanitizedAuthProvider(raw.authProvider),
     plan: raw.plan === "pro" ? "pro" : "free",
     createdAt: timestampToMillis(raw.createdAt),
   };

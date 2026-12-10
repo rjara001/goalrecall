@@ -27,7 +27,9 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isSignedIn() && isVerifiedEmail() && request.auth.uid == userId;
+      return isSignedIn()
+        && (isVerifiedEmail() || request.auth.firebase.sign_in_provider != 'password')
+        && request.auth.uid == userId;
     }
 
     function isSelf(userId) {
@@ -100,7 +102,7 @@ service cloud.firestore {
       && isValidString(data.bio, 0, 4000)
       && isValidString(data.location, 0, 200)
       && isBoundedMapList(data.skills, 40)
-      && data.authProvider == 'google'
+      && data.authProvider in ['google', 'password', 'github', 'linkedin']
       && data.plan in ['free', 'pro']
       && data.createdAt is timestamp
       && data.updatedAt is timestamp
