@@ -119,7 +119,14 @@ export async function signUpWithEmail(params: {
     await updateProfile(cred.user, { displayName: trimmedName });
   }
 
-  await sendEmailVerification(cred.user);
+  try {
+    await sendEmailVerification(cred.user);
+  } catch (err) {
+    console.error("[authService] sendEmailVerification (signUpWithEmail) failed:", err);
+    await signOut(firebaseAuth).catch(() => undefined);
+    throw err;
+  }
+
   await signOut(firebaseAuth).catch(() => undefined);
 
   return { email: trimmedEmail };
@@ -148,7 +155,12 @@ export async function signInWithEmail(params: {
 }
 
 export async function resendVerificationEmail(user: FirebaseAuthUser): Promise<void> {
-  await sendEmailVerification(user);
+  try {
+    await sendEmailVerification(user);
+  } catch (err) {
+    console.error("[authService] sendEmailVerification (resendVerificationEmail) failed:", err);
+    throw err;
+  }
   if (auth) {
     await signOut(auth).catch(() => undefined);
   }
@@ -156,5 +168,10 @@ export async function resendVerificationEmail(user: FirebaseAuthUser): Promise<v
 
 export async function resetPassword(email: string): Promise<void> {
   const firebaseAuth = assertAuthReady();
-  await sendPasswordResetEmail(firebaseAuth, email.trim());
+  try {
+    await sendPasswordResetEmail(firebaseAuth, email.trim());
+  } catch (err) {
+    console.error("[authService] sendPasswordResetEmail (resetPassword) failed:", err);
+    throw err;
+  }
 }

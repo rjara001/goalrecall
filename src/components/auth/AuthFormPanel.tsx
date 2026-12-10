@@ -78,15 +78,24 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
     setMode(nextMode);
   };
 
-  const handleAuthError = (err: unknown) => {
+  const handleAuthError = (err: unknown, contextLabel = "auth") => {
+    console.error(`[AuthFormPanel] ${contextLabel} error:`, err);
     const errObj = err as { code?: string; message?: string };
-    if (isUserCancellation(errObj?.code || errObj?.message)) {
+    const rawCode = errObj?.code?.trim();
+    const rawMessage = errObj?.message?.trim();
+    if (isUserCancellation(rawCode || rawMessage)) {
       setErrorMessage(
         "Se cerró la ventana de autenticación antes de completar el inicio de sesión."
       );
       return;
     }
     const errorInfo = describeAuthError(err);
+    if (rawCode) {
+      const detail =
+        rawMessage && rawMessage !== errorInfo.fallbackMessage ? ` — ${rawMessage}` : "";
+      setErrorMessage(`${errorInfo.fallbackMessage} [${rawCode}${detail}]`);
+      return;
+    }
     setErrorMessage(formatFirestoreUiError(err, errorInfo.fallbackMessage));
   };
 
@@ -140,7 +149,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
           `Enviamos un enlace de recuperación a ${trimmedEmail}. Revisa tu bandeja de entrada o carpeta de spam.`
         );
       } catch (err) {
-        handleAuthError(err);
+        handleAuthError(err, "resetPassword");
       } finally {
         setIsSubmittingEmail(false);
         updateBusy(false);
@@ -182,7 +191,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
           `Cuenta creada para ${registeredEmail}. Te enviamos un correo de verificación; confírmalo antes de iniciar sesión.`
         );
       } catch (err) {
-        handleAuthError(err);
+        handleAuthError(err, "signUpWithEmail");
       } finally {
         setIsSubmittingEmail(false);
         updateBusy(false);
@@ -205,7 +214,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
       await onLogin(res.user);
       onClose?.();
     } catch (err) {
-      handleAuthError(err);
+      handleAuthError(err, "signInWithEmail");
     } finally {
       setIsSubmittingEmail(false);
       updateBusy(false);
@@ -224,7 +233,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
         "Correo de verificación reenviado. Revisa tu bandeja de entrada y luego inicia sesión."
       );
     } catch (err) {
-      handleAuthError(err);
+      handleAuthError(err, "resendVerificationEmail");
     } finally {
       setIsResendingVerification(false);
       updateBusy(false);

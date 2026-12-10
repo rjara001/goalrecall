@@ -138,6 +138,18 @@ export function describeAuthError(error: any): { key: string; fallbackMessage: s
   }
 
   if (
+    code.includes("auth/invalid-continue-uri") ||
+    code.includes("auth/unauthorized-continue-uri") ||
+    code.includes("auth/missing-continue-uri")
+  ) {
+    return {
+      key: "invalid_continue_uri",
+      fallbackMessage:
+        "La URL de redirección para el correo de verificación no es válida o no está autorizada en Firebase Auth.",
+    };
+  }
+
+  if (
     code.includes("auth/configuration-not-found") ||
     code.includes("auth/invalid-api-key") ||
     code.includes("auth/operation-not-allowed")

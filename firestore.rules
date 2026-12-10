@@ -23,12 +23,21 @@ service cloud.firestore {
     }
 
     function isVerifiedEmail() {
-      return request.auth.token.email_verified == true;
+      return 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
       return isSignedIn()
-        && (isVerifiedEmail() || request.auth.firebase.sign_in_provider != 'password')
+        && (
+          isVerifiedEmail()
+          || (
+            'firebase' in request.auth.token
+            && request.auth.token.firebase is map
+            && 'sign_in_provider' in request.auth.token.firebase
+            && request.auth.token.firebase.sign_in_provider != 'password'
+          )
+        )
         && request.auth.uid == userId;
     }
 
