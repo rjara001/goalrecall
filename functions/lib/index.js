@@ -33,11 +33,12 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.apiExtractCv = void 0;
+exports.apiMyfeedin = exports.apiExtractCv = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
 const genai_1 = require("@google/genai");
 const dotenv = __importStar(require("dotenv"));
+const myfeedinClient_1 = require("./myfeedinClient");
 dotenv.config();
 if (!admin.apps.length) {
     admin.initializeApp({ projectId: "goalrecall-bb4d0" });
@@ -450,6 +451,96 @@ Devuelve estrictamente un JSON válido y conciso conforme al schema.`;
                 ? "La clave configurada para el análisis inteligente no es válida. Verifícala en Settings > Secrets."
                 : "Error en el servicio de análisis inteligente. Puedes reintentar o usar el lector local.",
         });
+    }
+});
+async function resolveVerifiedSlugOwner(uid, requestedSlug) {
+    const db = admin.firestore();
+    const userSnap = await db.collection("users").doc(uid).get();
+    const profileUsername = typeof userSnap.data()?.username === "string"
+        ? userSnap.data().username.trim().toLowerCase()
+        : "";
+    const cleanRequested = typeof requestedSlug === "string" ? requestedSlug.trim().toLowerCase() : "";
+    const candidate = cleanRequested || profileUsername;
+    if (!candidate) {
+        throw new Error("MISSING_SLUG: Configura tu slug público antes de sincronizar con Myfeedin.");
+    }
+    const validSlug = (0, myfeedinClient_1.validateAgentId)(candidate);
+    if (profileUsername && profileUsername === validSlug) {
+        return validSlug;
+    }
+    const showcaseSnap = await db.collection("publicShowcases").doc(validSlug).get();
+    const showcaseData = showcaseSnap.data();
+    if (showcaseData && (showcaseData.ownerId === uid || showcaseData.userId === uid)) {
+        return validSlug;
+    }
+    throw new Error("FORBIDDEN_SLUG: No tienes permiso para gestionar este slug público.");
+}
+exports.apiMyfeedin = (0, https_1.onRequest)({
+    cors: true,
+    invoker: "public",
+    maxInstances: 10,
+    timeoutSeconds: 30,
+    memory: "256MiB",
+}, async (req, res) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        res.status(401).json({ error: "Acceso no autorizado. Se requiere iniciar sesión." });
+        return;
+    }
+    const idToken = authHeader.split("Bearer ")[1].trim();
+    let uid = "";
+    try {
+        const decoded = await admin.auth().verifyIdToken(idToken);
+        uid = decoded.uid;
+    }
+    catch {
+        res.status(401).json({ error: "Token de autenticación inválido o expirado." });
+        return;
+    }
+    const path = (req.path || "").replace(/\/+$/, "");
+    try {
+        if ((req.method === "PUT" || req.method === "POST") && path.endsWith("/sync")) {
+            const body = (req.body || {});
+            const slug = await resolveVerifiedSlugOwner(uid, body.slug);
+            const agent = await (0, myfeedinClient_1.syncCustomAgent)({
+                ...body,
+                slug,
+                displayName: typeof body.displayName === "string" ? body.displayName : slug,
+            });
+            res.status(200).json({ ok: true, agent });
+            return;
+        }
+        if (req.method === "DELETE" && path.endsWith("/agent")) {
+            const requestedSlug = (typeof req.query?.slug === "string" ? req.query.slug : "") ||
+                (typeof req.body?.slug === "string" ? req.body.slug : "");
+            const slug = await resolveVerifiedSlugOwner(uid, requestedSlug);
+            const hard = req.query?.hard === "true";
+            await (0, myfeedinClient_1.removeCustomAgent)(slug, hard);
+            res.status(200).json({ ok: true, agentId: slug, status: hard ? "deleted" : "inactive" });
+            return;
+        }
+        if (req.method === "GET" && path.endsWith("/tickets")) {
+            const requestedSlug = typeof req.query?.slug === "string" ? req.query.slug : "";
+            const slug = await resolveVerifiedSlugOwner(uid, requestedSlug);
+            const status = typeof req.query?.status === "string" ? req.query.status : undefined;
+            const limit = req.query?.limit ? Number(req.query.limit) : undefined;
+            const offset = req.query?.offset ? Number(req.query.offset) : undefined;
+            const result = await (0, myfeedinClient_1.fetchAgentTickets)(slug, { status, limit, offset });
+            res.status(200).json(result);
+            return;
+        }
+        res.status(404).json({ error: "Ruta de Myfeedin no encontrada." });
+    }
+    catch (err) {
+        const message = err instanceof Error ? err.message : "Error interno en Myfeedin API.";
+        const status = message.startsWith("FORBIDDEN_SLUG")
+            ? 403
+            : message.startsWith("INVALID_AGENT_ID") || message.startsWith("MISSING_SLUG")
+                ? 400
+                : message.startsWith("MYFEEDIN_CONFIG_MISSING")
+                    ? 503
+                    : 502;
+        res.status(status).json({ error: message });
     }
 });
 //# sourceMappingURL=index.js.map

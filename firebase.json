@@ -48,6 +48,10 @@
         "function": "apiPublicShowcase"
       },
       {
+        "source": "/api/myfeedin/**",
+        "function": "apiMyfeedin"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

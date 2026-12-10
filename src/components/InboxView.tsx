@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Inbox,
   Trash2,
@@ -17,12 +17,15 @@ import {
   ChevronUp,
   AlertCircle,
   Loader2,
+  MessageSquare,
+  RefreshCw,
 } from "lucide-react";
-import { UserProfile, VisitorMessage } from "../types";
+import { MyfeedinTicket, UserProfile, VisitorMessage } from "../types";
 import { useI18n } from "../i18n";
 import { MODALS_LOCALES } from "../i18n/modalsLocales";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import { EcosystemIngestPanel } from "./inbox/EcosystemIngestPanel";
+import { fetchMyfeedinTickets } from "../services/myfeedinService";
 
 interface InboxViewProps {
   messages: VisitorMessage[];
@@ -54,6 +57,36 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [expandedStarIds, setExpandedStarIds] = useState<Record<string, boolean>>({});
   const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [myfeedinTickets, setMyfeedinTickets] = useState<MyfeedinTicket[]>([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [ticketsError, setTicketsError] = useState<string | null>(null);
+
+  const publicSlug =
+    userProfile && !userProfile.isDemoUser && typeof userProfile.username === "string"
+      ? userProfile.username.trim().toLowerCase()
+      : "";
+
+  const loadMyfeedinTickets = useCallback(async () => {
+    if (!publicSlug) {
+      setMyfeedinTickets([]);
+      setTicketsError(null);
+      return;
+    }
+    setTicketsLoading(true);
+    setTicketsError(null);
+    try {
+      const data = await fetchMyfeedinTickets(publicSlug);
+      setMyfeedinTickets(data.tickets);
+    } catch (err) {
+      setTicketsError(err instanceof Error ? err.message : "No se pudieron cargar los recados.");
+    } finally {
+      setTicketsLoading(false);
+    }
+  }, [publicSlug]);
+
+  useEffect(() => {
+    void loadMyfeedinTickets();
+  }, [loadMyfeedinTickets]);
 
   const runInboxAction = async (id: string, fn: () => Promise<void> | void, fallbackMsg: string) => {
     setBusyMessageId(id);
@@ -187,6 +220,102 @@ export const InboxView: React.FC<InboxViewProps> = ({
             Ocultar
           </button>
         </div>
+      )}
+
+      {/* Recados / Mensajes recibidos (Myfeedin CustomAgent Pull API) */}
+      {publicSlug && (
+        <section className="rounded-[9px] border border-border bg-panel p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-[7px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-heading text-[16px] font-semibold text-text-primary flex items-center gap-2">
+                  <span>Recados / Mensajes recibidos</span>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-elevated border border-border text-text-secondary tabular-nums">
+                    {myfeedinTickets.length}
+                  </span>
+                </h3>
+                <p className="text-[12px] text-text-secondary">
+                  Mensajes dejados por visitantes en tu asistente de vitrina (`/u/{publicSlug}`).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadMyfeedinTickets()}
+              disabled={ticketsLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] border border-border bg-elevated hover:bg-accent-subtle text-[12px] font-medium text-text-primary transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${ticketsLoading ? "animate-spin" : ""}`} />
+              <span>Actualizar</span>
+            </button>
+          </div>
+
+          {ticketsError && (
+            <div className="p-3 rounded-[7px] bg-accent-subtle border border-border-strong text-[12px] text-text-primary flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-accent shrink-0" />
+              <span>{ticketsError}</span>
+            </div>
+          )}
+
+          {!ticketsError && ticketsLoading && myfeedinTickets.length === 0 && (
+            <div className="py-6 text-center text-[13px] text-text-secondary flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-accent" />
+              <span>Cargando recados recibidos...</span>
+            </div>
+          )}
+
+          {!ticketsError && !ticketsLoading && myfeedinTickets.length === 0 && (
+            <div className="py-5 text-center text-[13px] text-text-secondary border border-dashed border-border rounded-[7px] bg-elevated/50">
+              Aún no tienes recados recibidos en tu asistente público.
+            </div>
+          )}
+
+          {myfeedinTickets.length > 0 && (
+            <div className="space-y-2.5">
+              {myfeedinTickets.map((ticket) => {
+                const senderLabel =
+                  ticket.agentName?.trim() ||
+                  (ticket.userEmail ? ticket.userEmail.split("@")[0] : "Visitante");
+                const formattedDate = ticket.createdAt
+                  ? new Date(ticket.createdAt).toLocaleString()
+                  : "Fecha no disponible";
+
+                return (
+                  <article
+                    key={ticket.id}
+                    className="p-4 rounded-[8px] border border-border bg-elevated space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-text-primary truncate">
+                          {senderLabel}
+                        </p>
+                        <p className="text-[12px] font-mono text-text-secondary truncate">
+                          {ticket.userEmail || "Sin email"}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-mono text-text-muted flex items-center gap-1 whitespace-nowrap">
+                        <Clock className="w-3 h-3" />
+                        <span>{formattedDate}</span>
+                      </span>
+                    </div>
+                    {ticket.title && (
+                      <p className="text-[13px] font-medium text-text-primary">{ticket.title}</p>
+                    )}
+                    {ticket.description && (
+                      <p className="text-[13px] text-text-secondary whitespace-pre-wrap leading-relaxed">
+                        {ticket.description}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       {/* Messages List */}

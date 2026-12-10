@@ -65,6 +65,7 @@ import {
   updateLogMetadataFirestore,
   updateProductFirestore,
 } from "../utils/firestore/repository";
+import { syncPublicPortfolioToMyfeedin } from "../services/myfeedinService";
 import {
   AiUsageRecord,
   AuditDismissal,
@@ -200,14 +201,28 @@ export const useWorkspaceData = ({
       const targetUser = overrides?.userProfile ?? stateRef.current.user;
       if (!targetUser?.username || !targetUser.id) return;
       try {
-        await syncPublicShowcaseFirestore({
+        const nextLogs = overrides?.logs ?? stateRef.current.logs;
+        const nextProducts = overrides?.products ?? stateRef.current.products;
+        const nextCertifications = overrides?.certifications ?? stateRef.current.certifications;
+        const published = await syncPublicShowcaseFirestore({
           username: targetUser.username,
           userProfile: targetUser,
-          logs: overrides?.logs ?? stateRef.current.logs,
-          products: overrides?.products ?? stateRef.current.products,
-          certifications: overrides?.certifications ?? stateRef.current.certifications,
+          logs: nextLogs,
+          products: nextProducts,
+          certifications: nextCertifications,
           createIfMissing: overrides?.createIfMissing ?? false,
         });
+        if (published) {
+          syncPublicPortfolioToMyfeedin({
+            slug: targetUser.username,
+            userProfile: targetUser,
+            logs: nextLogs,
+            products: nextProducts,
+            certifications: nextCertifications,
+          }).catch((syncErr) => {
+            console.warn("[Myfeedin] CustomAgent sync notice:", syncErr);
+          });
+        }
       } catch (err) {
         console.warn("[Firestore] Public showcase sync notice:", err);
       }

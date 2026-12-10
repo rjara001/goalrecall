@@ -5,15 +5,11 @@ import {
   Tag, 
   Zap, 
   Eye, 
-  Mail, 
-  Send, 
   Github, 
   Linkedin, 
   MapPin, 
   CheckCircle2, 
-  Bot, 
   Filter, 
-  MessageSquare,
   ShieldCheck,
   Compass,
   Target,
@@ -34,11 +30,9 @@ import {
   Pencil,
   Trash2,
   EyeOff,
-  AlertCircle,
-  Loader2
+  AlertCircle
 } from "lucide-react";
-import { LogCategory, LogEntry, UserProfile, VisitorMessage, Product, TechnicalCertification } from "../types";
-import { FirstMateChat } from "./FirstMateChat";
+import { LogCategory, LogEntry, UserProfile, Product, TechnicalCertification } from "../types";
 import { ProductCard } from "./ProductCard";
 import { ShareDeckModal } from "./ShareDeckModal";
 import { getCertificationValidityStatus } from "../utils/storage/certificationsStorage";
@@ -50,7 +44,6 @@ interface PublicDeckProps {
   products?: Product[];
   certifications?: TechnicalCertification[];
   userProfile: UserProfile;
-  onSendVisitorMessage: (msg: Omit<VisitorMessage, "id" | "date" | "read" | "replied">) => Promise<void> | void;
   onBackToLanding?: () => void;
   onOpenAuth?: () => void;
   isVisitorPreview?: boolean;
@@ -73,7 +66,6 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
   products = EMPTY_PRODUCTS,
   certifications = EMPTY_CERTIFICATIONS,
   userProfile,
-  onSendVisitorMessage,
   onBackToLanding,
   onOpenAuth,
   isVisitorPreview,
@@ -119,7 +111,6 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
   const [selectedTag, setSelectedTag] = useState<string>("all");
   const [selectedTech, setSelectedTech] = useState<string>("all");
   const [highlightedLogId, setHighlightedLogId] = useState<string | null>(null);
-  const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
   const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
   const [showOtherNetworks, setShowOtherNetworks] = useState<boolean>(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState<boolean>(false);
@@ -159,14 +150,6 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
     setExpandedFields((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Form State for "Leave a Note for the Captain"
-  const [visitorName, setVisitorName] = useState("");
-  const [visitorEmail, setVisitorEmail] = useState("");
-  const [visitorOrg, setVisitorOrg] = useState("");
-  const [visitorMessage, setVisitorMessage] = useState("");
-  const [noteSent, setNoteSent] = useState(false);
-  const [isSendingNote, setIsSendingNote] = useState(false);
-  const [noteError, setNoteError] = useState<string | null>(null);
   const [ownerActionError, setOwnerActionError] = useState<string | null>(null);
 
   const runOwnerAction = async (fn: (() => Promise<void> | void) | undefined, fallbackMsg: string) => {
@@ -209,57 +192,11 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
     });
   }, [publicProducts, selectedTech]);
 
-  const handleNoteSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!visitorName.trim() || !visitorEmail.trim() || !visitorMessage.trim() || isSendingNote) return;
-
-    setIsSendingNote(true);
-    setNoteError(null);
-    try {
-      await onSendVisitorMessage({
-        name: visitorName.trim(),
-        email: visitorEmail.trim(),
-        organization: visitorOrg.trim() || undefined,
-        message: visitorMessage.trim(),
-      });
-
-      setNoteSent(true);
-      setVisitorName("");
-      setVisitorEmail("");
-      setVisitorOrg("");
-      setVisitorMessage("");
-
-      setTimeout(() => {
-        setNoteSent(false);
-      }, 5000);
-    } catch (err) {
-      setNoteError(
-        formatFirestoreUiError(
-          err,
-          "No se pudo enviar el recado. Requiere sesión autenticada."
-        )
-      );
-    } finally {
-      setIsSendingNote(false);
-    }
-  };
-
-  const handleSelectFromChat = (log: LogEntry) => {
+  const handleSelectLog = (log: LogEntry) => {
     setActiveTab("achievements");
     setHighlightedLogId(log.id);
     setTimeout(() => {
       const element = document.getElementById(`public-log-${log.id}`);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-    }, 100);
-  };
-
-  const handleSelectProductFromChat = (prod: Product) => {
-    setActiveTab("products");
-    setHighlightedProductId(prod.id);
-    setTimeout(() => {
-      const element = document.getElementById(`public-product-${prod.id}`);
       if (element) {
         element.scrollIntoView({ behavior: "smooth", block: "center" });
       }
@@ -469,14 +406,6 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Compartir Vitrina</span>
               </button>
-
-              <a
-                href="#leave-note"
-                className="flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-accent-subtle border border-border-strong text-text-primary font-semibold rounded-[6px] text-[13px] transition-all"
-              >
-                <Mail className="w-4 h-4" />
-                <span>Dejar un Recado</span>
-              </a>
             </div>
 
             {/* Secondary networks expandable bar */}
@@ -519,11 +448,9 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
         </div>
       </div>
 
-      {/* Main Two-Column Layout: Public Showcase Tabs + First Mate Assistant */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left Column: Showcase Container (7 Cols) */}
-        <div className="lg:col-span-7 space-y-6">
+      {/* Main Editorial Showcase Layout */}
+      <div className="space-y-6">
+        <div className="space-y-6">
           {ownerActionError && (
             <div
               role="alert"
@@ -866,17 +793,15 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
                 <div className="space-y-6">
                   {filteredPublicProducts.map((prod) => {
                     const relatedLogs = publicLogs.filter((l) => prod.relatedAchievementIds?.includes(l.id));
-                    const isHighlighted = highlightedProductId === prod.id;
                     return (
                       <div
                         id={`public-product-${prod.id}`}
                         key={prod.id}
-                        className={isHighlighted ? "ring-2 ring-accent rounded-[9px]" : ""}
                       >
                         <ProductCard
                           product={prod}
                           relatedLogs={relatedLogs}
-                          onSelectLog={handleSelectFromChat}
+                          onSelectLog={handleSelectLog}
                           isOwner={isOwner}
                           onEdit={onEditProduct}
                           onDelete={
@@ -1060,116 +985,6 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
               )}
             </div>
           )}
-        </div>
-
-        {/* Right Column: First Mate AI Agent & Leave Note Form (5 Cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          
-          {/* First Mate AI Widget */}
-          <FirstMateChat
-            publicLogs={publicLogs}
-            publicProducts={publicProducts}
-            userProfile={userProfile}
-            activeTab={activeTab}
-            onSelectLog={handleSelectFromChat}
-            onSelectProduct={handleSelectProductFromChat}
-            onOpenLeaveNote={() => {
-              const el = document.getElementById("leave-note");
-              el?.scrollIntoView({ behavior: "smooth" });
-            }}
-          />
-
-          {/* Contact / Note Form */}
-          <div id="leave-note" className="p-6 bg-panel border border-border rounded-[9px] shadow-sm space-y-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-[6px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
-                <MessageSquare className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-heading text-[16px] leading-[1.3] font-semibold text-text-primary">
-                  {t.publicDeck.recruiterNoteTitle}
-                </h3>
-                <p className="text-[13px] text-text-secondary">
-                  {t.publicDeck.recruiterNoteSubtitle}
-                </p>
-              </div>
-            </div>
-
-            {noteSent ? (
-              <div className="p-4 bg-accent-subtle border border-border-strong rounded-[9px] text-center space-y-2 animate-in fade-in">
-                <CheckCircle2 className="w-8 h-8 text-accent mx-auto" />
-                <p className="text-[14px] font-semibold text-text-primary">{t.publicDeck.noteSentSuccess}</p>
-              </div>
-            ) : (
-              <form onSubmit={handleNoteSubmit} className="space-y-3 text-[13px]">
-                {noteError && (
-                  <div
-                    role="alert"
-                    className="p-3 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-start gap-2"
-                  >
-                    <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                    <span>{noteError}</span>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-text-primary font-semibold mb-1">{t.common.role} / {t.auth.nameLabel} *</label>
-                  <input
-                    type="text"
-                    required
-                    value={visitorName}
-                    onChange={(e) => setVisitorName(e.target.value)}
-                    placeholder={t.publicDeck.recruiterNamePlaceholder}
-                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-text-primary font-semibold mb-1">{t.auth.emailLabel} *</label>
-                  <input
-                    type="email"
-                    required
-                    value={visitorEmail}
-                    onChange={(e) => setVisitorEmail(e.target.value)}
-                    placeholder={t.publicDeck.recruiterEmailPlaceholder}
-                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-text-primary font-semibold mb-1">{t.common.company} ({t.common.optional})</label>
-                  <input
-                    type="text"
-                    value={visitorOrg}
-                    onChange={(e) => setVisitorOrg(e.target.value)}
-                    placeholder={t.publicDeck.recruiterCompanyPlaceholder}
-                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-text-primary font-semibold mb-1">{t.common.notes} *</label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={visitorMessage}
-                    onChange={(e) => setVisitorMessage(e.target.value)}
-                    placeholder={t.publicDeck.recruiterMessagePlaceholder}
-                    className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[14px] text-text-primary placeholder-text-muted focus:outline-none focus:border-border-strong resize-none"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSendingNote}
-                  className="w-full py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold rounded-[6px] text-[13px] transition-all shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-60"
-                >
-                  {isSendingNote && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isSendingNote ? "Enviando..." : t.publicDeck.sendRecruiterNote}</span>
-                </button>
-              </form>
-            )}
-          </div>
         </div>
       </div>
 

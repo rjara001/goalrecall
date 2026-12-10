@@ -87,11 +87,18 @@ export const useAppRouting = () => {
 
   const [activeQuartersTab, setActiveQuartersTab] = useState<QuartersTab>("timeline");
   const [sharedDeck, setSharedDeck] = useState<SharedDeckState | null>(null);
+  const [publicShowcaseSlug, setPublicShowcaseSlug] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return extractPublicUsernameFromLocation(window.location.pathname, window.location.hash);
+  });
   const [usernameLookupError, setUsernameLookupError] = useState<string | null>(null);
   const [isLoadingPublicUser, setIsLoadingPublicUser] = useState<boolean>(false);
 
   const handleNavigateView = useCallback((view: ActiveView) => {
     setActiveView(view);
+    if (view !== "public") {
+      setPublicShowcaseSlug(null);
+    }
     if (typeof window !== "undefined") {
       const targetPath = resolvePathForView(view);
       if (window.location.pathname !== targetPath) {
@@ -104,6 +111,7 @@ export const useAppRouting = () => {
     const clean = targetUsername.toLowerCase().trim();
     if (!clean) return;
 
+    setPublicShowcaseSlug(clean);
     setIsLoadingPublicUser(true);
     setUsernameLookupError(null);
 
@@ -117,6 +125,7 @@ export const useAppRouting = () => {
           certifications: data.certifications || [],
         });
         setUsernameLookupError(null);
+        setPublicShowcaseSlug(clean);
         setActiveView("public");
         return;
       }
@@ -163,6 +172,7 @@ export const useAppRouting = () => {
           if (deck) {
             setSharedDeck(deck);
             setUsernameLookupError(null);
+      setPublicShowcaseSlug(null);
             setActiveView("public");
           }
         });
@@ -194,6 +204,7 @@ export const useAppRouting = () => {
           if (deck) {
             setSharedDeck(deck);
             setUsernameLookupError(null);
+      setPublicShowcaseSlug(null);
             setActiveView("public");
           }
         });
@@ -201,6 +212,7 @@ export const useAppRouting = () => {
       }
 
       setUsernameLookupError(null);
+      setPublicShowcaseSlug(null);
 
       if (p === "/docs" || h === "#docs" || p.startsWith("/docs")) {
         setActiveView("docs");
@@ -238,6 +250,7 @@ export const useAppRouting = () => {
     setActiveQuartersTab,
     sharedDeck,
     setSharedDeck,
+    publicShowcaseSlug,
     usernameLookupError,
     setUsernameLookupError,
     isLoadingPublicUser,

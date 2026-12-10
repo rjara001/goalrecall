@@ -25,6 +25,10 @@ import {
   saveUserProfileFirestore,
   syncPublicShowcaseFirestore,
 } from "../utils/firestore/repository";
+import {
+  deactivateMyfeedinAgent,
+  syncPublicPortfolioToMyfeedin,
+} from "../services/myfeedinService";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import { GitHubProfileExportPanel } from "./share/GitHubProfileExportPanel";
 
@@ -178,6 +182,15 @@ ${user.name || "Usuario"}`;
       if (published) {
         setIsLinkCreated(true);
         if (onShowcaseStatusChange) onShowcaseStatusChange(true);
+        syncPublicPortfolioToMyfeedin({
+          slug: userHandle,
+          userProfile: updatedUser,
+          logs,
+          products,
+          certifications,
+        }).catch((err) => {
+          console.warn("[Myfeedin] CustomAgent sync notice:", err);
+        });
       }
     } catch (err) {
       console.error("Error creating showcase link:", err);
@@ -197,6 +210,9 @@ ${user.name || "Usuario"}`;
       setIsLinkCreated(false);
       setShowDeleteConfirm(false);
       if (onShowcaseStatusChange) onShowcaseStatusChange(false);
+      deactivateMyfeedinAgent(userHandle).catch((err) => {
+        console.warn("[Myfeedin] CustomAgent deactivate notice:", err);
+      });
     } catch (err) {
       console.error("Error deleting showcase link:", err);
       setOperateError(

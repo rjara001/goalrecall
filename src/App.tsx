@@ -526,7 +526,6 @@ export default function App() {
               userProfile={
                 (routing.sharedDeck ? routing.sharedDeck.userProfile : workspace.user)!
               }
-              onSendVisitorMessage={workspace.handleSendVisitorMessage}
               onBackToLanding={routing.clearSharedDeckAndGoHome}
               onOpenAuth={() => modals.setIsAuthOpen(true)}
               isVisitorPreview={Boolean(routing.sharedDeck || !workspace.user)}
@@ -924,7 +923,11 @@ export default function App() {
       />
       </div>
 
-      <MyfeedinWidget user={workspace.user} isHidden={hasOpenModal} />
+      <MyfeedinWidget
+        user={workspace.user}
+        showcaseSlug={routing.activeView === "public" ? routing.publicShowcaseSlug : null}
+        isHidden={hasOpenModal}
+      />
     </div>
   );
 }

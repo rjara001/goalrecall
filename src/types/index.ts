@@ -446,6 +446,64 @@ export interface EditModalOptions {
   focus?: EditFocusTarget;
 }
 
+export interface MyfeedinTicket {
+  id: string;
+  projectId: string;
+  agentId: string | null;
+  agentName: string | null;
+  type: string;
+  title: string;
+  description: string;
+  userEmail: string;
+  status: string;
+  originUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyfeedinSyncPayload {
+  slug: string;
+  displayName: string;
+  role?: string;
+  bio?: string;
+  location?: string;
+  availabilityStatus?: string;
+  skills?: { name: string; category?: string }[];
+  socialLinks?: Record<string, string | undefined>;
+  logs?: Array<{
+    date: string;
+    client: string;
+    project: string;
+    category: string;
+    title: string;
+    impact: string;
+    tags: string[];
+    howApplied?: string;
+  }>;
+  products?: Array<{
+    title: string;
+    tagline: string;
+    description: string;
+    liveUrl?: string;
+    repoUrl?: string;
+    techStack: string[];
+    badge?: string;
+  }>;
+  certifications?: Array<{
+    name: string;
+    issuer: string;
+    issueDate: string;
+    skills: string[];
+  }>;
+}
+
+export interface MyfeedinTicketsResponse {
+  tickets: MyfeedinTicket[];
+  total: number;
+  agentId: string;
+}
+
+
 
 
 

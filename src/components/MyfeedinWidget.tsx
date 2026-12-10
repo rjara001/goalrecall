@@ -1,6 +1,20 @@
 import { useEffect, useRef } from "react";
 import { UserProfile } from "../types";
 
+declare global {
+  interface Window {
+    MyfeedinWidget?: {
+      setAgent: (agentId: string | null, options?: { fallbackToProject?: boolean }) => void;
+      configure: (options: {
+        projectId?: string | null;
+        agentId?: string | null;
+        userEmail?: string | null;
+        themeColor?: string | null;
+      }) => void;
+    };
+  }
+}
+
 export const DEFAULT_MYFEEDIN_SCRIPT_URL = "https://myfeedin.com/widget.js";
 export const MYFEEDIN_WIDGET_TAG = "myfeedin-widget";
 export const MYFEEDIN_SCRIPT_MARKER_ATTR = "data-goalrecall-myfeedin";
@@ -19,8 +33,10 @@ export interface MyfeedinUserPayload {
 
 export interface MyfeedinWidgetProps {
   user?: Pick<UserProfile, "email" | "name" | "isDemoUser"> | null;
+  showcaseSlug?: string | null;
   isHidden?: boolean;
   projectIdOverride?: string;
+  showcaseProjectIdOverride?: string;
   scriptUrlOverride?: string;
 }
 
@@ -111,6 +127,21 @@ export function syncMyfeedinWidgetElement(
   }
 }
 
+function callMyfeedinSetAgent(agentId: string | null): void {
+  if (typeof window !== "undefined" && typeof window.MyfeedinWidget?.setAgent === "function") {
+    window.MyfeedinWidget.setAgent(agentId);
+    return;
+  }
+  if (typeof document !== "undefined") {
+    const widgetEl = document.querySelector(MYFEEDIN_WIDGET_TAG) as
+      | (Element & { setAgent?: (id: string | null) => void })
+      | null;
+    if (typeof widgetEl?.setAgent === "function") {
+      widgetEl.setAgent(agentId);
+    }
+  }
+}
+
 function removeExistingMyfeedinNodes(): void {
   if (typeof document === "undefined") return;
 
@@ -125,17 +156,30 @@ function removeExistingMyfeedinNodes(): void {
 
 export function MyfeedinWidget({
   user,
+  showcaseSlug = null,
   isHidden = false,
   projectIdOverride,
+  showcaseProjectIdOverride,
   scriptUrlOverride,
 }: MyfeedinWidgetProps) {
   const isHiddenRef = useRef(isHidden);
   isHiddenRef.current = isHidden;
 
-  const envProjectId =
+  const cleanShowcaseSlug =
+    typeof showcaseSlug === "string" && showcaseSlug.trim().length > 0
+      ? showcaseSlug.trim().toLowerCase()
+      : null;
+
+  const supportProjectId =
     projectIdOverride !== undefined
       ? projectIdOverride
       : import.meta.env.VITE_MYFEEDIN_PROJECT_ID;
+  const showcaseProjectId =
+    showcaseProjectIdOverride !== undefined
+      ? showcaseProjectIdOverride
+      : import.meta.env.VITE_MYFEEDIN_SHOWCASE_PROJECT_ID;
+
+  const envProjectId = cleanShowcaseSlug ? showcaseProjectId : supportProjectId;
   const envScriptUrl =
     scriptUrlOverride !== undefined
       ? scriptUrlOverride
@@ -150,16 +194,19 @@ export function MyfeedinWidget({
   const projectId = config?.projectId ?? "";
   const scriptUrl = config?.scriptUrl ?? "";
   const host = config?.host ?? "";
-  const userEmail = userPayload.email ?? "";
-  const userName = userPayload.name ?? "";
+  const userEmail = cleanShowcaseSlug ? "" : (userPayload.email ?? "");
+  const userName = cleanShowcaseSlug ? "" : (userPayload.name ?? "");
 
   const userEmailRef = useRef(userEmail);
   userEmailRef.current = userEmail;
   const userNameRef = useRef(userName);
   userNameRef.current = userName;
+  const showcaseSlugRef = useRef<string | null>(cleanShowcaseSlug);
+  showcaseSlugRef.current = cleanShowcaseSlug;
 
   useEffect(() => {
     if (!projectId || !scriptUrl || typeof document === "undefined" || !document.body) {
+      removeExistingMyfeedinNodes();
       return;
     }
 
@@ -175,6 +222,9 @@ export function MyfeedinWidget({
     script.setAttribute("data-color", "#E85D2A");
     script.setAttribute("data-host", host);
 
+    if (showcaseSlugRef.current) {
+      script.setAttribute("data-agent", showcaseSlugRef.current);
+    }
     if (userEmailRef.current) {
       script.setAttribute("data-user-email", userEmailRef.current);
     }
@@ -183,6 +233,9 @@ export function MyfeedinWidget({
     }
 
     const handleLoad = () => {
+      if (showcaseSlugRef.current) {
+        callMyfeedinSetAgent(showcaseSlugRef.current);
+      }
       const widgetEl = document.querySelector(MYFEEDIN_WIDGET_TAG);
       syncMyfeedinWidgetElement(
         widgetEl,
@@ -205,6 +258,9 @@ export function MyfeedinWidget({
     return () => {
       script.removeEventListener("load", handleLoad);
       script.removeEventListener("error", handleError);
+      if (showcaseSlugRef.current) {
+        callMyfeedinSetAgent(null);
+      }
       if (script.parentNode) {
         script.parentNode.removeChild(script);
       }
@@ -219,6 +275,11 @@ export function MyfeedinWidget({
 
     const scriptEl = document.querySelector(MYFEEDIN_SCRIPT_SELECTOR);
     if (scriptEl) {
+      if (cleanShowcaseSlug) {
+        scriptEl.setAttribute("data-agent", cleanShowcaseSlug);
+      } else {
+        scriptEl.removeAttribute("data-agent");
+      }
       if (userEmail) {
         scriptEl.setAttribute("data-user-email", userEmail);
       } else {
@@ -231,6 +292,10 @@ export function MyfeedinWidget({
       }
     }
 
+    if (cleanShowcaseSlug) {
+      callMyfeedinSetAgent(cleanShowcaseSlug);
+    }
+
     const widgetEl = document.querySelector(MYFEEDIN_WIDGET_TAG);
     syncMyfeedinWidgetElement(
       widgetEl,
@@ -240,7 +305,7 @@ export function MyfeedinWidget({
       },
       isHidden
     );
-  }, [projectId, userEmail, userName, isHidden]);
+  }, [projectId, cleanShowcaseSlug, userEmail, userName, isHidden]);
 
   return null;
 }

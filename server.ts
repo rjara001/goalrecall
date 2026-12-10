@@ -6,6 +6,7 @@ import dotenv from "dotenv";
 import { createCvRouter } from "./server/routes/cv";
 import { createIntegrationsRouter } from "./server/routes/integrations";
 import { createAuditRouter } from "./server/routes/audit";
+import { createMyfeedinRouter } from "./server/routes/myfeedin";
 
 dotenv.config();
 
@@ -24,6 +25,7 @@ app.use(express.static(path.resolve(__dirname, "public")));
 app.use("/api/cv", createCvRouter());
 app.use("/api/integrations", createIntegrationsRouter());
 app.use("/api/audit", createAuditRouter());
+app.use("/api/myfeedin", createMyfeedinRouter());
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === "production";
