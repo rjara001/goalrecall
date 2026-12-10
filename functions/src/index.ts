@@ -1,5 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
+import { getFirestore } from "firebase-admin/firestore";
 import { GoogleGenAI, Type } from "@google/genai";
 import * as dotenv from "dotenv";
 import {
@@ -532,8 +533,12 @@ Devuelve estrictamente un JSON válido y conciso conforme al schema.`;
   }
 );
 
+const FIRESTORE_DATABASE_ID =
+  process.env.FIRESTORE_DATABASE_ID ||
+  "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
+
 async function resolveVerifiedSlugOwner(uid: string, requestedSlug?: string): Promise<string> {
-  const db = admin.firestore();
+  const db = getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
   const userSnap = await db.collection("users").doc(uid).get();
   const profileUsername =
     typeof userSnap.data()?.username === "string"

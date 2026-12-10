@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.apiMyfeedin = exports.apiExtractCv = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
+const firestore_1 = require("firebase-admin/firestore");
 const genai_1 = require("@google/genai");
 const dotenv = __importStar(require("dotenv"));
 const myfeedinClient_1 = require("./myfeedinClient");
@@ -453,8 +454,10 @@ Devuelve estrictamente un JSON válido y conciso conforme al schema.`;
         });
     }
 });
+const FIRESTORE_DATABASE_ID = process.env.FIRESTORE_DATABASE_ID ||
+    "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
 async function resolveVerifiedSlugOwner(uid, requestedSlug) {
-    const db = admin.firestore();
+    const db = (0, firestore_1.getFirestore)(admin.app(), FIRESTORE_DATABASE_ID);
     const userSnap = await db.collection("users").doc(uid).get();
     const profileUsername = typeof userSnap.data()?.username === "string"
         ? userSnap.data().username.trim().toLowerCase()
