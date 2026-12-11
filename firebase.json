@@ -52,6 +52,10 @@
         "function": "apiMyfeedin"
       },
       {
+        "source": "/api/auth/send-email",
+        "function": "sendAuthEmail"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

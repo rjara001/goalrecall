@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.apiMyfeedin = exports.apiExtractCv = void 0;
+exports.sendAuthEmail = exports.apiMyfeedin = exports.apiExtractCv = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
 const firestore_1 = require("firebase-admin/firestore");
@@ -546,4 +546,6 @@ exports.apiMyfeedin = (0, https_1.onRequest)({
         res.status(status).json({ error: message });
     }
 });
+var sendAuthEmail_1 = require("./email/sendAuthEmail");
+Object.defineProperty(exports, "sendAuthEmail", { enumerable: true, get: function () { return sendAuthEmail_1.sendAuthEmail; } });
 //# sourceMappingURL=index.js.map

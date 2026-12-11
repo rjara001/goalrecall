@@ -20,6 +20,7 @@ import {
 } from "../../services/authService";
 import { describeAuthError, isUserCancellation } from "../../utils/authErrors";
 import { formatFirestoreUiError } from "../../utils/firestore/errors";
+import { useI18n } from "../../i18n";
 
 type AuthMode = "signin" | "signup" | "reset";
 
@@ -40,6 +41,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
   signingInLabel = "Conectando...",
   firebaseNotConfiguredLabel = "El inicio de sesión no está configurado correctamente en este momento.",
 }) => {
+  const { language } = useI18n();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [activeSocial, setActiveSocial] = useState<SocialProviderKey | null>(null);
   const [isSubmittingEmail, setIsSubmittingEmail] = useState(false);
@@ -144,7 +146,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
       setIsSubmittingEmail(true);
       updateBusy(true);
       try {
-        await resetPassword(trimmedEmail);
+        await resetPassword(trimmedEmail, language);
         setSuccessMessage(
           `Enviamos un enlace de recuperación a ${trimmedEmail}. Revisa tu bandeja de entrada o carpeta de spam.`
         );
@@ -183,6 +185,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
           name,
           email: trimmedEmail,
           password,
+          locale: language,
         });
         setPassword("");
         setConfirmPassword("");
@@ -226,7 +229,7 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
     setIsResendingVerification(true);
     updateBusy(true);
     try {
-      await resendVerificationEmail(unverifiedUser);
+      await resendVerificationEmail(unverifiedUser, language);
       setUnverifiedUser(null);
       setErrorMessage(null);
       setSuccessMessage(

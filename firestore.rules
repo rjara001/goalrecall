@@ -1044,5 +1044,13 @@ service cloud.firestore {
         && isValidProWaitlist(incoming(), entryId)
         && incoming().createdAt == request.time;
     }
+
+    // -------------------------------------------------------------------------
+    // Internal Auth Email Rate Limits (/authEmailRateLimits/{bucketId})
+    // Written exclusively by Cloud Functions via firebase-admin.
+    // -------------------------------------------------------------------------
+    match /authEmailRateLimits/{bucketId} {
+      allow read, write: if false;
+    }
   }
 }

@@ -642,4 +642,7 @@ export const apiMyfeedin = onRequest(
   }
 );
 
+export { sendAuthEmail } from "./email/sendAuthEmail";
+
+
 

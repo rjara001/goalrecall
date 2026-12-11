@@ -9,11 +9,10 @@ import {
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
-  sendEmailVerification,
   updateProfile,
   isFirebaseConfigured,
 } from "../firebase";
+import { SupportedLanguage } from "../i18n/types";
 import { shouldUseRedirectFallback } from "../utils/authErrors";
 
 export type SocialProviderKey = "google" | "github" | "linkedin";
@@ -78,6 +77,96 @@ function assertAuthReady() {
   return auth;
 }
 
+function buildContinueUrl(): string | undefined {
+  if (typeof window === "undefined" || !window.location?.origin) {
+    return undefined;
+  }
+  return `${window.location.origin}/`;
+}
+
+function resolveSendAuthEmailEndpoint(): string {
+  const customEndpoint =
+    typeof import.meta !== "undefined" && import.meta.env?.VITE_AUTH_EMAIL_ENDPOINT;
+  if (typeof customEndpoint === "string" && customEndpoint.trim()) {
+    return customEndpoint.trim();
+  }
+
+  const isLoopback =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const useEmulator =
+    typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    (import.meta.env.VITE_EMULATOR === "true" ||
+      import.meta.env.VITE_FIREBASE_USE_EMULATOR === "true") &&
+    isLoopback;
+
+  if (useEmulator) {
+    const host = window.location.hostname;
+    const port = import.meta.env.VITE_FIREBASE_EMULATOR_FUNCTIONS_PORT || "5101";
+    return `http://${host}:${port}/goalrecall-bb4d0/us-central1/sendAuthEmail`;
+  }
+
+  return "/api/auth/send-email";
+}
+
+interface SendAuthEmailError extends Error {
+  code?: string;
+}
+
+async function requestSendAuthEmail(params: {
+  type: "verifyEmail" | "resetPassword";
+  email?: string;
+  locale?: SupportedLanguage;
+  idToken?: string;
+}): Promise<void> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (params.idToken) {
+    headers.Authorization = `Bearer ${params.idToken}`;
+  }
+
+  const response = await fetch(resolveSendAuthEmailEndpoint(), {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      type: params.type,
+      email: params.email,
+      locale: params.locale || "es",
+      continueUrl: buildContinueUrl(),
+    }),
+  });
+
+  if (response.ok) {
+    return;
+  }
+
+  let payload: { error?: string; retryAfterSeconds?: number } = {};
+  try {
+    payload = (await response.json()) as { error?: string; retryAfterSeconds?: number };
+  } catch {
+    // Ignore non-JSON error body
+  }
+
+  if (response.status === 429 || payload.error === "RATE_LIMITED") {
+    const waitMsg =
+      typeof payload.retryAfterSeconds === "number"
+        ? `Demasiados intentos. Espera ${payload.retryAfterSeconds} segundos antes de volver a intentarlo.`
+        : "Demasiados intentos. Espera unos minutos antes de volver a intentarlo.";
+    const err = new Error(waitMsg) as SendAuthEmailError;
+    err.code = "auth/too-many-requests";
+    throw err;
+  }
+
+  const err = new Error(
+    payload.error || `No se pudo enviar el correo de autenticación (HTTP ${response.status}).`
+  ) as SendAuthEmailError;
+  err.code = response.status === 400 && payload.error === "INVALID_EMAIL" ? "auth/invalid-email" : undefined;
+  throw err;
+}
+
 export async function signInWithSocialProvider(
   providerKey: SocialProviderKey
 ): Promise<{ user: FirebaseAuthUser | null; redirected: boolean }> {
@@ -104,6 +193,7 @@ export async function signUpWithEmail(params: {
   name: string;
   email: string;
   password: string;
+  locale?: SupportedLanguage;
 }): Promise<{ email: string }> {
   const firebaseAuth = assertAuthReady();
   const trimmedName = params.name.trim();
@@ -120,9 +210,14 @@ export async function signUpWithEmail(params: {
   }
 
   try {
-    await sendEmailVerification(cred.user);
+    const idToken = await cred.user.getIdToken(true);
+    await requestSendAuthEmail({
+      type: "verifyEmail",
+      locale: params.locale,
+      idToken,
+    });
   } catch (err) {
-    console.error("[authService] sendEmailVerification (signUpWithEmail) failed:", err);
+    console.error("[authService] sendAuthEmail (signUpWithEmail) failed:", err);
     await signOut(firebaseAuth).catch(() => undefined);
     throw err;
   }
@@ -154,11 +249,19 @@ export async function signInWithEmail(params: {
   return { status: "verified", user: cred.user };
 }
 
-export async function resendVerificationEmail(user: FirebaseAuthUser): Promise<void> {
+export async function resendVerificationEmail(
+  user: FirebaseAuthUser,
+  locale?: SupportedLanguage
+): Promise<void> {
   try {
-    await sendEmailVerification(user);
+    const idToken = await user.getIdToken();
+    await requestSendAuthEmail({
+      type: "verifyEmail",
+      locale,
+      idToken,
+    });
   } catch (err) {
-    console.error("[authService] sendEmailVerification (resendVerificationEmail) failed:", err);
+    console.error("[authService] sendAuthEmail (resendVerificationEmail) failed:", err);
     throw err;
   }
   if (auth) {
@@ -166,12 +269,19 @@ export async function resendVerificationEmail(user: FirebaseAuthUser): Promise<v
   }
 }
 
-export async function resetPassword(email: string): Promise<void> {
-  const firebaseAuth = assertAuthReady();
+export async function resetPassword(
+  email: string,
+  locale?: SupportedLanguage
+): Promise<void> {
+  assertAuthReady();
   try {
-    await sendPasswordResetEmail(firebaseAuth, email.trim());
+    await requestSendAuthEmail({
+      type: "resetPassword",
+      email: email.trim(),
+      locale,
+    });
   } catch (err) {
-    console.error("[authService] sendPasswordResetEmail (resetPassword) failed:", err);
+    console.error("[authService] sendAuthEmail (resetPassword) failed:", err);
     throw err;
   }
 }
