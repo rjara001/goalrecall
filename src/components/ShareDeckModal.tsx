@@ -156,7 +156,7 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
   }, [isOpen, user, logs, products, certifications, defaultUserHandle]);
 
   useEffect(() => {
-    if (!isOpen || !isHandleTakenByOther) return;
+    if (!isOpen || isCheckingStatus || isLinkCreated) return;
     const origin = typeof window !== "undefined" ? window.location.origin : "https://goalrecall.com";
     const clean = sanitizeUsernameHandle(editableHandle);
     setCleanHandleUrl(`${origin}/u/${clean || defaultUserHandle}`);
@@ -196,7 +196,7 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isOpen, isHandleTakenByOther, editableHandle, defaultUserHandle, user.id]);
+  }, [isOpen, isCheckingStatus, isLinkCreated, editableHandle, defaultUserHandle, user.id]);
 
   if (!isOpen) return null;
 
@@ -418,7 +418,7 @@ ${user.name || "Usuario"}`;
                   /* Botón Crear Link si no existe */
                   <button
                     type="button"
-                    disabled={isOperating || isCheckingEditable || (isHandleTakenByOther && editableHandleAvailable === false)}
+                    disabled={isOperating || isCheckingEditable || editableHandleAvailable === false}
                     onClick={handleCreateLink}
                     className="flex-1 sm:flex-none px-4 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
@@ -509,14 +509,20 @@ ${user.name || "Usuario"}`;
               </div>
             )}
 
-            {!isCheckingStatus && !isLinkCreated && isHandleTakenByOther && (
+            {!isCheckingStatus && !isLinkCreated && (
               <div className="p-3.5 rounded-[9px] bg-elevated border border-border-strong space-y-2.5">
-                <div className="flex items-start gap-2 text-[13px] text-text-primary">
-                  <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                  <span>
-                    El identificador <strong className="font-mono">/u/{defaultUserHandle}</strong> ya está en uso por otra cuenta. Elige otro enlace para tu vitrina:
-                  </span>
-                </div>
+                {isHandleTakenByOther ? (
+                  <div className="flex items-start gap-2 text-[13px] text-text-primary">
+                    <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                    <span>
+                      El identificador <strong className="font-mono">/u/{defaultUserHandle}</strong> ya está en uso por otra cuenta. Elige otro enlace para tu vitrina:
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-[12px] font-medium text-text-secondary">
+                    Personaliza tu identificador público antes de publicar:
+                  </p>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-mono text-text-secondary shrink-0">goalrecall.com/u/</span>
                   <input
