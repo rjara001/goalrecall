@@ -2,7 +2,11 @@ import * as admin from "firebase-admin";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { Resend } from "resend";
-import { AuthEmailType, normalizeEmailLocale } from "./i18n";
+import {
+  AuthEmailType,
+  buildAuthEmailTemplateVariables,
+  normalizeEmailLocale,
+} from "./i18n";
 import {
   checkResetPasswordRateLimit,
   checkVerifyEmailRateLimit,
@@ -19,6 +23,7 @@ const resendApiKey = defineSecret("RESEND_API_KEY");
 
 const DEFAULT_CONTINUE_URL = "https://goalrecall.com/";
 const DEFAULT_FROM_EMAIL = "GoalRecall <noreply@goalrecall.com>";
+const DEFAULT_RESEND_TEMPLATE_AUTH_ID = "email-verification";
 const ALLOWED_PRODUCTION_ORIGINS = new Set<string>([
   "https://goalrecall.com",
   "https://www.goalrecall.com",
@@ -199,7 +204,7 @@ export const sendAuthEmail = onRequest(
     }
 
     const actionLink = normalizeActionLinkDomain(rawActionLink);
-    const rendered = renderAuthEmail({
+    const variables = buildAuthEmailTemplateVariables({
       type: typedEmailType,
       locale,
       actionLink,
@@ -209,12 +214,19 @@ export const sendAuthEmail = onRequest(
     const apiKey = getResendApiKey();
     if (!apiKey) {
       if (isEmulatorRuntime()) {
+        const rendered = renderAuthEmail({
+          type: typedEmailType,
+          locale,
+          actionLink,
+          displayName,
+        });
         console.info("[sendAuthEmail] Emulator fallback (no RESEND_API_KEY configured):", {
           type: typedEmailType,
           to: targetEmail,
           locale,
           subject: rendered.subject,
           actionLink,
+          text: rendered.text,
         });
         res.status(200).json({ ok: true, emulated: true });
         return;
@@ -226,13 +238,18 @@ export const sendAuthEmail = onRequest(
     }
 
     const fromEmail = (process.env.RESEND_FROM_EMAIL || DEFAULT_FROM_EMAIL).trim();
+    const templateId =
+      (process.env.RESEND_TEMPLATE_AUTH_ID || DEFAULT_RESEND_TEMPLATE_AUTH_ID).trim() ||
+      DEFAULT_RESEND_TEMPLATE_AUTH_ID;
     const resend = new Resend(apiKey);
     const { error: resendError } = await resend.emails.send({
       from: fromEmail,
       to: [targetEmail],
-      subject: rendered.subject,
-      html: rendered.html,
-      text: rendered.text,
+      subject: variables.SUBJECT,
+      template: {
+        id: templateId,
+        variables,
+      },
     });
 
     if (resendError) {

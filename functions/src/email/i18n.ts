@@ -215,3 +215,50 @@ export function normalizeEmailLocale(raw?: unknown): SupportedEmailLocale {
 export function getAuthEmailCopy(type: AuthEmailType, locale: SupportedEmailLocale): AuthEmailCopy {
   return type === "verifyEmail" ? VERIFY_EMAIL_COPY[locale] : RESET_PASSWORD_COPY[locale];
 }
+
+export type AuthEmailTemplateVariables = Record<string, string | number> & {
+  LOCALE: SupportedEmailLocale;
+  SUBJECT: string;
+  BADGE: string;
+  TITLE: string;
+  GREETING: string;
+  BODY: string;
+  CTA_LABEL: string;
+  ACTION_LINK: string;
+  FALLBACK_NOTE: string;
+  FOOTER: string;
+};
+
+function escapeHtmlValue(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Builds the localized variables map for Resend Templates, escaping displayName to prevent XSS. */
+export function buildAuthEmailTemplateVariables(params: {
+  type: AuthEmailType;
+  locale: SupportedEmailLocale;
+  actionLink: string;
+  displayName?: string;
+}): AuthEmailTemplateVariables {
+  const copy = getAuthEmailCopy(params.type, params.locale);
+  const safeName = params.displayName?.trim() ? escapeHtmlValue(params.displayName.trim()) : "";
+  const greeting = safeName ? copy.greetingWithName(safeName) : copy.greetingGeneric;
+
+  return {
+    LOCALE: copy.lang,
+    SUBJECT: copy.subject,
+    BADGE: copy.eyebrow,
+    TITLE: copy.heading,
+    GREETING: greeting,
+    BODY: copy.body,
+    CTA_LABEL: copy.ctaLabel,
+    ACTION_LINK: params.actionLink,
+    FALLBACK_NOTE: copy.fallbackLabel,
+    FOOTER: `${copy.expiryNote} ${copy.securityNote} · ${copy.footer}`,
+  };
+}
