@@ -20,11 +20,13 @@ import {
 import { LogEntry, Product, TechnicalCertification, UserProfile } from "../types";
 import { generatePublicDeckShareUrl } from "../utils/publicDeckShare";
 import {
+  checkUsernameAvailabilityFirestore,
   deletePublicShowcaseFirestore,
   getPublicShowcaseFirestore,
   saveUserProfileFirestore,
   syncPublicShowcaseFirestore,
 } from "../utils/firestore/repository";
+import { sanitizeUsernameHandle } from "../utils/firestore/sanitizer";
 import {
   deactivateMyfeedinAgent,
   syncPublicPortfolioToMyfeedin,
@@ -63,6 +65,12 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
   // Showcase link existence state
   const [isLinkCreated, setIsLinkCreated] = useState<boolean>(false);
   const [isCheckingStatus, setIsCheckingStatus] = useState<boolean>(true);
+  const [isHandleTakenByOther, setIsHandleTakenByOther] = useState<boolean>(false);
+  const [handleSuggestions, setHandleSuggestions] = useState<string[]>([]);
+  const [editableHandle, setEditableHandle] = useState<string>("");
+  const [isCheckingEditable, setIsCheckingEditable] = useState<boolean>(false);
+  const [editableHandleAvailable, setEditableHandleAvailable] = useState<boolean | null>(null);
+  const [editableHandleReason, setEditableHandleReason] = useState<string | null>(null);
   const [isOperating, setIsOperating] = useState<boolean>(false);
   const [operateError, setOperateError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
@@ -73,7 +81,10 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
   const publicProducts = products.filter((p) => p.isPublic !== false);
   const publicCertifications = certifications.filter((c) => c.isPublic !== false);
 
-  const userHandle = user.username || (user.email ? user.email.split("@")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "") : "usuario");
+  const defaultUserHandle = sanitizeUsernameHandle(
+    user.username || (user.email ? user.email.split("@")[0] : "")
+  ) || "usuario";
+  const activeHandle = sanitizeUsernameHandle(editableHandle) || defaultUserHandle;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -81,11 +92,16 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
     let isMounted = true;
     setIsGenerating(true);
     setIsCheckingStatus(true);
+    setIsHandleTakenByOther(false);
+    setHandleSuggestions([]);
+    setEditableHandle(defaultUserHandle);
+    setEditableHandleAvailable(null);
+    setEditableHandleReason(null);
     setShowDeleteConfirm(false);
     setOperateError(null);
 
     const origin = typeof window !== "undefined" ? window.location.origin : "https://goalrecall.com";
-    setCleanHandleUrl(`${origin}/u/${userHandle}`);
+    setCleanHandleUrl(`${origin}/u/${defaultUserHandle}`);
 
     generatePublicDeckShareUrl(user, logs, products, certifications)
       .then((url) => {
@@ -97,21 +113,39 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
       .catch((err) => {
         console.error("Error generating share url:", err);
         if (isMounted) {
-          setShareUrl(`${origin}/u/${userHandle}`);
+          setShareUrl(`${origin}/u/${defaultUserHandle}`);
           setIsGenerating(false);
         }
       });
 
-    getPublicShowcaseFirestore(userHandle)
-      .then((showcase) => {
+    getPublicShowcaseFirestore(defaultUserHandle)
+      .then(async (showcase) => {
+        if (!isMounted) return;
+        const isOwnShowcase = Boolean(showcase && showcase.ownerId === user.id);
+        const takenByOther = Boolean(showcase && showcase.ownerId !== user.id);
+        setIsLinkCreated(isOwnShowcase);
+        setIsHandleTakenByOther(takenByOther);
+
+        if (takenByOther) {
+          setEditableHandleAvailable(false);
+          setEditableHandleReason(`El enlace /u/${defaultUserHandle} ya pertenece a otra cuenta.`);
+          try {
+            const avail = await checkUsernameAvailabilityFirestore(defaultUserHandle, user.id);
+            if (isMounted && avail.suggestions) {
+              setHandleSuggestions(avail.suggestions);
+            }
+          } catch {
+            // Non-blocking suggestion lookup
+          }
+        }
         if (isMounted) {
-          setIsLinkCreated(Boolean(showcase));
           setIsCheckingStatus(false);
         }
       })
       .catch(() => {
         if (isMounted) {
           setIsLinkCreated(false);
+          setIsHandleTakenByOther(false);
           setIsCheckingStatus(false);
         }
       });
@@ -119,7 +153,50 @@ export const ShareDeckModal: React.FC<ShareDeckModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, user, logs, products, certifications, userHandle]);
+  }, [isOpen, user, logs, products, certifications, defaultUserHandle]);
+
+  useEffect(() => {
+    if (!isOpen || !isHandleTakenByOther) return;
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://goalrecall.com";
+    const clean = sanitizeUsernameHandle(editableHandle);
+    setCleanHandleUrl(`${origin}/u/${clean || defaultUserHandle}`);
+
+    if (!clean || clean.length < 3) {
+      setEditableHandleAvailable(false);
+      setEditableHandleReason("Mínimo 3 caracteres alfanuméricos.");
+      setIsCheckingEditable(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsCheckingEditable(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await checkUsernameAvailabilityFirestore(clean, user.id);
+        if (!cancelled) {
+          setEditableHandleAvailable(res.available);
+          setEditableHandleReason(res.available ? null : res.reason || "Esta URL no está disponible.");
+          if (res.suggestions && res.suggestions.length > 0) {
+            setHandleSuggestions(res.suggestions);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setEditableHandleAvailable(null);
+          setEditableHandleReason(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsCheckingEditable(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, isHandleTakenByOther, editableHandle, defaultUserHandle, user.id]);
 
   if (!isOpen) return null;
 
@@ -163,15 +240,16 @@ ${user.name || "Usuario"}`;
     setIsOperating(true);
     setOperateError(null);
     try {
+      const targetHandle = activeHandle;
       const updatedUser: UserProfile = {
         ...user,
-        username: userHandle,
+        username: targetHandle,
       };
       if (updatedUser.username !== user.username) {
         await saveUserProfileFirestore(updatedUser);
       }
       const published = await syncPublicShowcaseFirestore({
-        username: userHandle,
+        username: targetHandle,
         userProfile: updatedUser,
         logs,
         products,
@@ -181,9 +259,10 @@ ${user.name || "Usuario"}`;
 
       if (published) {
         setIsLinkCreated(true);
+        setIsHandleTakenByOther(false);
         if (onShowcaseStatusChange) onShowcaseStatusChange(true);
         syncPublicPortfolioToMyfeedin({
-          slug: userHandle,
+          slug: targetHandle,
           userProfile: updatedUser,
           logs,
           products,
@@ -206,11 +285,11 @@ ${user.name || "Usuario"}`;
     setIsOperating(true);
     setOperateError(null);
     try {
-      await deletePublicShowcaseFirestore(userHandle);
+      await deletePublicShowcaseFirestore(activeHandle);
       setIsLinkCreated(false);
       setShowDeleteConfirm(false);
       if (onShowcaseStatusChange) onShowcaseStatusChange(false);
-      deactivateMyfeedinAgent(userHandle).catch((err) => {
+      deactivateMyfeedinAgent(activeHandle).catch((err) => {
         console.warn("[Myfeedin] CustomAgent deactivate notice:", err);
       });
     } catch (err) {
@@ -339,7 +418,7 @@ ${user.name || "Usuario"}`;
                   /* Botón Crear Link si no existe */
                   <button
                     type="button"
-                    disabled={isOperating}
+                    disabled={isOperating || isCheckingEditable || (isHandleTakenByOther && editableHandleAvailable === false)}
                     onClick={handleCreateLink}
                     className="flex-1 sm:flex-none px-4 py-2.5 bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] rounded-[6px] shadow-sm transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
@@ -430,6 +509,55 @@ ${user.name || "Usuario"}`;
               </div>
             )}
 
+            {!isCheckingStatus && !isLinkCreated && isHandleTakenByOther && (
+              <div className="p-3.5 rounded-[9px] bg-elevated border border-border-strong space-y-2.5">
+                <div className="flex items-start gap-2 text-[13px] text-text-primary">
+                  <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                  <span>
+                    El identificador <strong className="font-mono">/u/{defaultUserHandle}</strong> ya está en uso por otra cuenta. Elige otro enlace para tu vitrina:
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[12px] font-mono text-text-secondary shrink-0">goalrecall.com/u/</span>
+                  <input
+                    type="text"
+                    value={editableHandle}
+                    onChange={(e) => setEditableHandle(sanitizeUsernameHandle(e.target.value))}
+                    placeholder="tu-handle"
+                    aria-label="Nuevo identificador público"
+                    className="flex-1 bg-canvas border border-border-strong rounded-[6px] px-2.5 py-1.5 text-[13px] font-mono text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                {isCheckingEditable ? (
+                  <p className="text-[12px] text-text-secondary flex items-center gap-1.5">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Verificando disponibilidad...</span>
+                  </p>
+                ) : editableHandleAvailable === false && editableHandleReason ? (
+                  <p className="text-[12px] text-text-secondary">{editableHandleReason}</p>
+                ) : editableHandleAvailable === true ? (
+                  <p className="text-[12px] text-accent font-medium">
+                    Disponible: goalrecall.com/u/{activeHandle}
+                  </p>
+                ) : null}
+                {handleSuggestions.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[12px] text-text-secondary">Sugerencias:</span>
+                    {handleSuggestions.map((sug) => (
+                      <button
+                        key={sug}
+                        type="button"
+                        onClick={() => setEditableHandle(sug)}
+                        className="px-2 py-0.5 text-[12px] font-mono rounded-full bg-canvas border border-border hover:border-accent text-text-primary transition-colors"
+                      >
+                        {sug}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {operateError && (
               <div
                 role="alert"
@@ -442,7 +570,7 @@ ${user.name || "Usuario"}`;
 
             <p className="text-[13px] text-text-secondary">
               {isLinkCreated ? (
-                <span>Quien abra este enlace verá únicamente tus logros y productos públicos en <strong className="text-text-primary font-mono">goalrecall/u/{userHandle}</strong>.</span>
+                <span>Quien abra este enlace verá únicamente tus logros y productos públicos en <strong className="text-text-primary font-mono">goalrecall/u/{activeHandle}</strong>.</span>
               ) : (
                 <span>Tu enlace aún no está publicado. Haz clic en <strong className="text-text-primary">Crear Link</strong> para activar tu vitrina pública interactiva.</span>
               )}

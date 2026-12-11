@@ -203,6 +203,45 @@ function buildInitialProfileFromAuth(fbUser: FirebaseAuthUser): UserProfile {
   };
 }
 
+export async function resolveAvailableUsernameHandle(
+  baseCandidate: string,
+  uid: string,
+  checkAvailability: (
+    candidate: string,
+    currentUid?: string
+  ) => Promise<{ available: boolean }> = checkUsernameAvailabilityFirestore
+): Promise<string> {
+  const cleanBase = sanitizeUsernameHandle(baseCandidate);
+  const safeBase = isValidUsernameHandle(cleanBase) ? cleanBase : "user";
+  const uidSuffix = uid.replace(/[^a-z0-9]/gi, "").slice(0, 4).toLowerCase() || "0001";
+
+  const candidates = Array.from(
+    new Set(
+      [
+        safeBase,
+        `${safeBase.slice(0, 25)}_${uidSuffix}`,
+        `${safeBase.slice(0, 27)}001`,
+        `${safeBase.slice(0, 27)}002`,
+        `${safeBase.slice(0, 27)}003`,
+        `user_${uid.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}`,
+      ].filter((c) => isValidUsernameHandle(c))
+    )
+  );
+
+  for (const candidate of candidates) {
+    try {
+      const res = await checkAvailability(candidate, uid);
+      if (res.available) {
+        return candidate;
+      }
+    } catch {
+      return safeBase;
+    }
+  }
+
+  return candidates[candidates.length - 1] || safeBase;
+}
+
 export async function ensureUserProfileDoc(
   fbUser: FirebaseAuthUser
 ): Promise<UserProfile> {
@@ -223,6 +262,7 @@ export async function ensureUserProfileDoc(
   }
 
   const initial = buildInitialProfileFromAuth(fbUser);
+  initial.username = await resolveAvailableUsernameHandle(initial.username || "", uid);
   const createPayload = buildUserProfileCreatePayload(initial, uid);
   try {
     await setDoc(userRef, createPayload);
