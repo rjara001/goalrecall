@@ -23,7 +23,7 @@ const FIRESTORE_DATABASE_ID =
   "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const DEFAULT_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_MONTHLY_PARSE_LIMIT = 15;
 const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
 
