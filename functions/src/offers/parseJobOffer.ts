@@ -33,6 +33,7 @@ Rules:
 - If a field is missing or unclear, return null (or "unknown" / empty array as required by schema).
 - Resolve relative dates (e.g. "hace 3 días", "2 days ago") to YYYY-MM-DD ONLY if capturedAt is provided; otherwise null.
 - Keep list items concise (max 3-5 words per item).
+- For workMode: always classify as "remote" if full remote work is an available option (including "remote or hybrid" / "remote/office"); use "hybrid" only when partial on-site attendance is required.
 - redFlags: max 4 concise items only if genuinely present (e.g. ambiguous hybrid/onsite, unpaid trial, legacy stack without plan).`;
 
 const DEFAULT_ALLOWED_ORIGINS = [

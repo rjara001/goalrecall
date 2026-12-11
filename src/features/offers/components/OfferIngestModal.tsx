@@ -280,7 +280,14 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
 
     try {
       const resolvedCompany = overrideCompany.trim() || parsedDraft.company;
-      const resolvedRole = overrideRole.trim() || parsedDraft.role;
+      const resolvedRole =
+        overrideRole.trim() ||
+        parsedDraft.role ||
+        (stackCore.length > 0 || stackNice.length > 0 || stackAi.length > 0
+          ? isEn
+            ? "Unspecified role"
+            : "Rol sin especificar"
+          : undefined);
       const resolvedLocation = overrideLocation.trim() || parsedDraft.location;
       const resolvedModality = (overrideModality || parsedDraft.modality) as
         | OfferModality
@@ -379,43 +386,35 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] isolate flex items-center justify-center p-4 bg-[#2B1810]/35 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-[#2B1810]/60 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-elevated border border-border rounded-[12px] p-6 sm:p-7 max-w-2xl w-full space-y-5 shadow-lg max-h-[90vh] overflow-y-auto relative">
-        <button
-          type="button"
-          disabled={isSaving || isAnalyzing}
-          onClick={onClose}
-          className="absolute top-5 right-5 text-text-secondary hover:text-text-primary p-1 disabled:opacity-40"
-          aria-label={isEn ? "Close" : "Cerrar"}
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="space-y-1 pr-8">
-          <h3 className="font-heading text-[22px] font-semibold tracking-[-0.01em] leading-[1.2] text-text-primary">
-            {isEn ? "Add Job Opportunity" : "Ingresar oferta laboral"}
-          </h3>
-          <p className="text-[14px] text-text-secondary leading-[1.5]">
-            {isEn
-              ? "Paste the job text to analyze it automatically or fill in the fields manually."
-              : "Pega el texto de la oferta para analizarla automáticamente o completa los campos manualmente."}
-          </p>
+      <div className="bg-elevated border border-border rounded-[12px] max-w-2xl w-full shadow-lg max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-4 border-b border-border bg-panel">
+          <div className="space-y-1">
+            <h3 className="font-heading text-[20px] sm:text-[22px] font-semibold tracking-[-0.01em] leading-[1.2] text-text-primary">
+              {isEn ? "Add Job Opportunity" : "Ingresar oferta laboral"}
+            </h3>
+            <p className="text-[13px] sm:text-[14px] text-text-secondary leading-[1.45]">
+              {isEn
+                ? "Paste the job text to analyze it automatically or fill in the fields manually."
+                : "Pega el texto de la oferta para analizarla automáticamente o completa los campos manualmente."}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isSaving || isAnalyzing}
+            onClick={onClose}
+            className="text-text-secondary hover:text-text-primary p-1 -mr-1 disabled:opacity-40 shrink-0"
+            aria-label={isEn ? "Close" : "Cerrar"}
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {errorMsg && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-start gap-2"
-          >
-            <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 min-h-0 flex flex-col">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-5 space-y-4">
           {/* Top AI Offer Extraction Block */}
           <div className="p-4 rounded-[9px] bg-panel border border-border space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -678,32 +677,45 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
               </div>
             )}
           </div>
+          </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-            <button
-              type="button"
-              disabled={isSaving || isAnalyzing}
-              onClick={onClose}
-              className="px-4 py-2 rounded-[6px] bg-transparent border border-border-strong text-text-primary hover:bg-accent-subtle text-[13px] font-semibold transition-colors disabled:opacity-40"
-            >
-              {isEn ? "Cancel" : "Cancelar"}
-            </button>
-            <button
-              type="submit"
-              disabled={!hasAnySavableContent || isSaving || isAnalyzing}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>
-                {isSaving
-                  ? isEn
-                    ? "Saving..."
-                    : "Guardando..."
-                  : isEn
-                    ? "Save offer"
-                    : "Guardar oferta"}
-              </span>
-            </button>
+          <div className="shrink-0 px-6 py-4 border-t border-border bg-panel space-y-3">
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3 rounded-[9px] bg-accent-subtle border border-border-strong text-text-primary text-[13px] flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={isSaving || isAnalyzing}
+                onClick={onClose}
+                className="px-4 py-2 rounded-[6px] bg-transparent border border-border-strong text-text-primary hover:bg-accent-subtle text-[13px] font-semibold transition-colors disabled:opacity-40"
+              >
+                {isEn ? "Cancel" : "Cancelar"}
+              </button>
+              <button
+                type="submit"
+                disabled={!hasAnySavableContent || isSaving || isAnalyzing}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>
+                  {isSaving
+                    ? isEn
+                      ? "Saving..."
+                      : "Guardando..."
+                    : isEn
+                      ? "Save offer"
+                      : "Guardar oferta"}
+                </span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

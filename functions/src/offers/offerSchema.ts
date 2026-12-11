@@ -1,6 +1,6 @@
 import { Schema, Type } from "@google/genai";
 
-export const OFFER_SCHEMA_VERSION = "2026-12-11.v1";
+export const OFFER_SCHEMA_VERSION = "2026-12-11.v2";
 
 export type ParsedOfferSeniority =
   | "junior"
