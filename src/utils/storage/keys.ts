@@ -27,12 +27,15 @@ export const RESERVED_USERNAMES = new Set([
   "goalrecall", "support", "billing", "dashboard", "app",
 ]);
 
+export const DEFAULT_NEUTRAL_AVATAR =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' fill='%231e293b'/%3E%3Ccircle cx='60' cy='46' r='20' fill='%2364748b'/%3E%3Cpath d='M24 108c0-20 16-34 36-34s36 14 36 34' fill='%2364748b'/%3E%3C/svg%3E";
+
 export const INITIAL_USER: UserProfile = {
   id: "usr-guest",
   username: "usuario",
   name: "Usuario",
   email: "",
-  avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+  avatar: DEFAULT_NEUTRAL_AVATAR,
   title: "",
   bio: "",
   location: "",

@@ -93,6 +93,7 @@ import {
   sanitizeDocId,
   sanitizeUsernameHandle,
 } from "./sanitizer";
+import { DEFAULT_NEUTRAL_AVATAR } from "../storage/keys";
 import {
   compareLogEntriesByOrder,
   inferCategoryForSavedExperienceBullet,
@@ -184,9 +185,7 @@ function buildInitialProfileFromAuth(fbUser: FirebaseAuthUser): UserProfile {
   const emailPrefix = email.split("@")[0]?.trim() || "";
   const name = fbUser.displayName?.trim() || emailPrefix || "Profesional Técnico";
   const authProvider = resolveAuthProvider(fbUser);
-  const avatar =
-    fbUser.photoURL?.trim() ||
-    "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80";
+  const avatar = fbUser.photoURL?.trim() || DEFAULT_NEUTRAL_AVATAR;
   return {
     id: fbUser.uid,
     username: generateDefaultUsernameHandle(name, email),
@@ -268,6 +267,15 @@ export async function ensureUserProfileDoc(
     await setDoc(userRef, createPayload);
     return initial;
   } catch (error) {
+    // Handle concurrent creation race (e.g. onAuthStateChanged + explicit login handler)
+    try {
+      const retrySnap = await getDoc(userRef);
+      if (retrySnap.exists()) {
+        return docToUserProfile(retrySnap.data() as Record<string, unknown>, uid);
+      }
+    } catch {
+      // Ignore retry read error and surface original create error
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }

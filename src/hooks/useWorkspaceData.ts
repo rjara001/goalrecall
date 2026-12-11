@@ -146,6 +146,7 @@ export const useWorkspaceData = ({
   const [qaBank, setQaBank] = useState<QaEntry[]>([]);
 
   const hydratedUidRef = useRef<string | null>(null);
+  const hydratingUidRef = useRef<string | null>(null);
   const hydratingPromiseRef = useRef<Promise<void> | null>(null);
 
   const stateRef = useRef({
@@ -179,6 +180,7 @@ export const useWorkspaceData = ({
 
   const resetLocalState = useCallback(() => {
     hydratedUidRef.current = null;
+    hydratingUidRef.current = null;
     setUser(null);
     setStoredCv(null);
     setAiQuota(null);
@@ -248,6 +250,27 @@ export const useWorkspaceData = ({
         );
       }
 
+      if (hydratingPromiseRef.current !== null && hydratingUidRef.current === fbUser.uid) {
+        await hydratingPromiseRef.current;
+        if (hydratedUidRef.current === fbUser.uid) {
+          if (options?.showToastMessage) {
+            const resolvedName =
+              stateRef.current.user?.name || fbUser.displayName || fbUser.email || "Usuario";
+            const providerLabel = getProviderLabel(
+              stateRef.current.user?.authProvider &&
+                stateRef.current.user.authProvider !== "custom"
+                ? stateRef.current.user.authProvider
+                : resolveAuthProvider(fbUser)
+            );
+            showToastRef.current(`${resolvedName} · ${providerLabel} ✨`, "success");
+          }
+          if (options?.navigate) {
+            onAuthenticatedNavigateRef.current();
+          }
+        }
+        return;
+      }
+
       if (hydratedUidRef.current === fbUser.uid && hydratingPromiseRef.current === null) {
         if (options?.navigate) {
           onAuthenticatedNavigateRef.current();
@@ -256,6 +279,7 @@ export const useWorkspaceData = ({
       }
 
       setIsHydrating(true);
+      hydratingUidRef.current = fbUser.uid;
       const task = (async () => {
         try {
           const workspace = await loadWorkspaceFromFirestore(fbUser);
@@ -296,6 +320,7 @@ export const useWorkspaceData = ({
           throw err;
         } finally {
           setIsHydrating(false);
+          hydratingUidRef.current = null;
           hydratingPromiseRef.current = null;
         }
       })();

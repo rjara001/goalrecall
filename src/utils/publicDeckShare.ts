@@ -1,4 +1,5 @@
 import { LogEntry, Product, TechnicalCertification, UserProfile } from "../types";
+import { DEFAULT_NEUTRAL_AVATAR } from "./storage/keys";
 
 export interface SharedDeckPayload {
   version: "1.0";
@@ -251,7 +252,7 @@ export async function parseSharedDeckFromUrl(): Promise<{
       name: parsed.u.n || "Profesional Técnico",
       title: parsed.u.t || "Arquitecto / Desarrollador de Software",
       bio: parsed.u.b || "",
-      avatar: parsed.u.a || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+      avatar: parsed.u.a || DEFAULT_NEUTRAL_AVATAR,
       location: parsed.u.l || "Remoto / Global",
       linkedin: parsed.u.li,
       github: parsed.u.gh,

@@ -14,6 +14,7 @@ import { CareerGoalModal } from "./CareerGoalModal";
 import { RevisionHistoryFlyout } from "./revisions/RevisionHistoryFlyout";
 import { RevisionDiffModal } from "./revisions/RevisionDiffModal";
 import { CvExportModal } from "../features/cv-export";
+import { DEFAULT_NEUTRAL_AVATAR } from "../utils/storage/keys";
 import {
   CertificationPrefillDraft,
   DiffModalState,
@@ -320,10 +321,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
       <AvatarModal
         isOpen={isAvatarModalOpen}
         onClose={onCloseAvatarModal}
-        currentAvatar={
-          user?.avatar ||
-          "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
-        }
+        currentAvatar={user?.avatar || DEFAULT_NEUTRAL_AVATAR}
         userName={user?.name || "Usuario"}
         onSaveAvatar={onSaveAvatar}
       />

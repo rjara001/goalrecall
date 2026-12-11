@@ -91,7 +91,17 @@ export const AuthenticatedProfileView: React.FC<AuthenticatedProfileViewProps> =
               </h4>
               <span className="text-[12px] font-mono px-[9px] py-[3px] rounded-full bg-accent-subtle text-accent border border-border-strong font-medium flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
-                <span>Cuenta de Google</span>
+                <span>
+                  {currentUser.authProvider === "google"
+                    ? "Cuenta de Google"
+                    : currentUser.authProvider === "github"
+                      ? "Cuenta de GitHub"
+                      : currentUser.authProvider === "linkedin"
+                        ? "Cuenta de LinkedIn"
+                        : currentUser.authProvider === "password"
+                          ? "Cuenta de Email"
+                          : "Cuenta verificada"}
+                </span>
               </span>
             </div>
 
