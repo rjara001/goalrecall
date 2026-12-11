@@ -8,6 +8,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { UserProfile } from "../../types";
+import { resolveAvatarUrl } from "../../utils/storage/keys";
 import { AuthLocaleText, UsernameCheckStatus, sanitizeUsernameHandle } from "./authLocales";
 
 interface AuthenticatedProfileViewProps {
@@ -67,7 +68,7 @@ export const AuthenticatedProfileView: React.FC<AuthenticatedProfileViewProps> =
         <div className="flex items-start gap-3.5">
           <div className="relative group shrink-0">
             <img
-              src={currentUser.avatar}
+              src={resolveAvatarUrl(currentUser.avatar)}
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"

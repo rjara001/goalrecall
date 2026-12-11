@@ -1,4 +1,5 @@
 import { deleteField, serverTimestamp } from "firebase/firestore";
+import { resolveAvatarUrl } from "../storage/keys";
 import {
   AiUsageRecord,
   AuditDimension,
@@ -307,7 +308,7 @@ export function docToUserProfile(raw: Record<string, unknown>, uid: string): Use
     username: typeof raw.username === "string" ? raw.username : undefined,
     name: nonEmptyString(raw.name, 150, "Profesional Técnico"),
     email: clampString(raw.email, 254),
-    avatar: clampString(raw.avatar, 150000),
+    avatar: resolveAvatarUrl(clampString(raw.avatar, 150000)),
     title: clampString(raw.title, 200),
     bio: clampString(raw.bio, 4000),
     location: clampString(raw.location, 200),

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { UserProfile } from "../types";
+import { resolveAvatarUrl } from "../utils/storage/keys";
 import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
 import { SupportedLanguage, LanguageSelector, useI18n } from "../i18n";
 import { BrandLogo } from "./BrandLogo";
@@ -450,7 +451,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             aria-label={t.nav.changeAvatar}
           >
             <img
-              src={user.avatar}
+              src={resolveAvatarUrl(user.avatar)}
               alt={user.name}
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-[6px] object-cover border border-border group-hover:border-border-strong transition-colors"

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { resolveAvatarUrl } from "../utils/storage/keys";
 import {
   Plus,
   FileUp,
@@ -260,7 +261,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   aria-label="User profile and settings"
                 >
                   <img
-                    src={user.avatar}
+                    src={resolveAvatarUrl(user.avatar)}
                     alt=""
                     aria-hidden="true"
                     referrerPolicy="no-referrer"
@@ -282,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="px-4 py-2.5 border-b border-border">
                       <div className="flex items-center gap-2.5">
                         <img
-                          src={user.avatar}
+                          src={resolveAvatarUrl(user.avatar)}
                           alt=""
                           referrerPolicy="no-referrer"
                           className="w-9 h-9 rounded-[9px] object-cover border border-border"
