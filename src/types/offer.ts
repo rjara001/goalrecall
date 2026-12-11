@@ -134,6 +134,63 @@ export interface OfferSalaryExpectation {
   period: "mensual" | "anual" | "hora";
 }
 
+export type ParsedOfferSeniority =
+  | "junior"
+  | "mid"
+  | "senior"
+  | "lead"
+  | "staff"
+  | "unknown";
+
+export type ParsedOfferWorkMode =
+  | "remote"
+  | "hybrid"
+  | "onsite"
+  | "flexible"
+  | "unknown";
+
+export type ParsedOfferSalaryPeriod = "year" | "month" | "day" | "hour";
+
+export interface ParsedJobOfferSalary {
+  min: number | null;
+  max: number | null;
+  currency: string | null;
+  period: ParsedOfferSalaryPeriod | null;
+  raw: string | null;
+}
+
+export interface ParsedJobOfferStack {
+  core: string[];
+  niceToHave: string[];
+  aiTools: string[];
+}
+
+export interface ParsedJobOffer {
+  publishedAt: string | null;
+  company: string | null;
+  role: string;
+  seniority: ParsedOfferSeniority;
+  workMode: ParsedOfferWorkMode;
+  locations: string[];
+  salary: ParsedJobOfferSalary;
+  stack: ParsedJobOfferStack;
+  benefits: string[];
+  highlights: string[];
+  redFlags: string[];
+}
+
+export interface OfferParserQuota {
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface ParseJobOfferResponse {
+  offer: ParsedJobOffer;
+  quota: OfferParserQuota;
+  cached: boolean;
+}
+
 export interface OfferParsedDraft {
   sourceType: OfferSourceType;
   rawInput: string;
@@ -184,6 +241,13 @@ export interface JobOffer {
   contractType?: OfferContractType;
   salaryExpectation?: OfferSalaryExpectation;
   extraConditions?: string;
+  publishedAt?: string;
+  seniority?: ParsedOfferSeniority;
+  salaryRaw?: string;
+  stack?: ParsedJobOfferStack;
+  benefits?: string[];
+  highlights?: string[];
+  redFlags?: string[];
   status: JobOfferStatus;
 
   // Curaduría honesta y selección enfocada sin mutar la bóveda

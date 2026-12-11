@@ -36,6 +36,8 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
   const [company, setCompany] = useState(offer.company || "");
   const [url, setUrl] = useState(offer.url || "");
   const [location, setLocation] = useState(offer.location || "");
+  const [publishedAt, setPublishedAt] = useState(offer.publishedAt || "");
+  const [salaryRaw, setSalaryRaw] = useState(offer.salaryRaw || "");
   const [modality, setModality] = useState<"" | OfferModality>(offer.modality || "");
   const [contractType, setContractType] = useState<"" | OfferContractType>(
     offer.contractType || ""
@@ -49,6 +51,8 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
     setCompany(offer.company || "");
     setUrl(offer.url || "");
     setLocation(offer.location || "");
+    setPublishedAt(offer.publishedAt || "");
+    setSalaryRaw(offer.salaryRaw || "");
     setModality(offer.modality || "");
     setContractType(offer.contractType || "");
     setDescription(offer.description || "");
@@ -73,6 +77,8 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
       company: company.trim() || undefined,
       url: url.trim() || undefined,
       location: location.trim() || undefined,
+      publishedAt: publishedAt.trim() || undefined,
+      salaryRaw: salaryRaw.trim() || undefined,
       modality: modality || undefined,
       contractType: contractType || undefined,
       description,
@@ -164,6 +170,30 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
               </option>
             ))}
           </select>
+        </div>
+        <div>
+          <label className="block font-mono text-[12px] text-text-secondary mb-1">
+            {isEn ? "Published date (optional)" : "Fecha de publicación (opcional)"}
+          </label>
+          <input
+            type="text"
+            value={publishedAt}
+            onChange={(e) => setPublishedAt(e.target.value)}
+            placeholder="YYYY-MM-DD"
+            className="w-full px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
+          />
+        </div>
+        <div>
+          <label className="block font-mono text-[12px] text-text-secondary mb-1">
+            {isEn ? "Salary (optional)" : "Salario (opcional)"}
+          </label>
+          <input
+            type="text"
+            value={salaryRaw}
+            onChange={(e) => setSalaryRaw(e.target.value)}
+            placeholder={isEn ? "Unspecified" : "Sin especificar"}
+            className="w-full px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
+          />
         </div>
       </div>
 

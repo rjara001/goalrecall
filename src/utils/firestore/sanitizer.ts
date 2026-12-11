@@ -1320,6 +1320,62 @@ function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
   if (extraConditions) out.extraConditions = extraConditions;
   else if (isUpdate) out.extraConditions = deleteField();
 
+  const publishedAt = optionalTrimmedString(offer.publishedAt, 40);
+  if (publishedAt) out.publishedAt = publishedAt;
+  else if (isUpdate) out.publishedAt = deleteField();
+
+  if (
+    typeof offer.seniority === "string" &&
+    ["junior", "mid", "senior", "lead", "staff", "unknown"].includes(offer.seniority)
+  ) {
+    out.seniority = offer.seniority;
+  } else if (isUpdate) {
+    out.seniority = deleteField();
+  }
+
+  const salaryRaw = optionalTrimmedString(offer.salaryRaw, 200);
+  if (salaryRaw) out.salaryRaw = salaryRaw;
+  else if (isUpdate) out.salaryRaw = deleteField();
+
+  if (offer.stack && typeof offer.stack === "object") {
+    out.stack = stripUndefinedDeep({
+      core: Array.isArray(offer.stack.core) ? offer.stack.core.slice(0, 20) : [],
+      niceToHave: Array.isArray(offer.stack.niceToHave)
+        ? offer.stack.niceToHave.slice(0, 15)
+        : [],
+      aiTools: Array.isArray(offer.stack.aiTools) ? offer.stack.aiTools.slice(0, 12) : [],
+    });
+  } else if (isUpdate) {
+    out.stack = deleteField();
+  }
+
+  if (Array.isArray(offer.benefits) && offer.benefits.length > 0) {
+    out.benefits = offer.benefits
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => item.trim().slice(0, 160))
+      .slice(0, 12);
+  } else if (isUpdate) {
+    out.benefits = deleteField();
+  }
+
+  if (Array.isArray(offer.highlights) && offer.highlights.length > 0) {
+    out.highlights = offer.highlights
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => item.trim().slice(0, 200))
+      .slice(0, 10);
+  } else if (isUpdate) {
+    out.highlights = deleteField();
+  }
+
+  if (Array.isArray(offer.redFlags) && offer.redFlags.length > 0) {
+    out.redFlags = offer.redFlags
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => item.trim().slice(0, 200))
+      .slice(0, 8);
+  } else if (isUpdate) {
+    out.redFlags = deleteField();
+  }
+
   if (Array.isArray(offer.requirements)) {
     out.requirements = stripUndefinedDeep(offer.requirements.slice(0, 60));
   } else if (isUpdate) {
@@ -1421,6 +1477,26 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
         ? (raw.salaryExpectation as JobOffer["salaryExpectation"])
         : undefined,
     extraConditions: optionalTrimmedString(raw.extraConditions, 3000),
+    publishedAt: optionalTrimmedString(raw.publishedAt, 40),
+    seniority:
+      typeof raw.seniority === "string" &&
+      ["junior", "mid", "senior", "lead", "staff", "unknown"].includes(raw.seniority)
+        ? (raw.seniority as JobOffer["seniority"])
+        : undefined,
+    salaryRaw: optionalTrimmedString(raw.salaryRaw, 200),
+    stack:
+      raw.stack && typeof raw.stack === "object"
+        ? (raw.stack as JobOffer["stack"])
+        : undefined,
+    benefits: Array.isArray(raw.benefits)
+      ? (raw.benefits.filter((x): x is string => typeof x === "string"))
+      : undefined,
+    highlights: Array.isArray(raw.highlights)
+      ? (raw.highlights.filter((x): x is string => typeof x === "string"))
+      : undefined,
+    redFlags: Array.isArray(raw.redFlags)
+      ? (raw.redFlags.filter((x): x is string => typeof x === "string"))
+      : undefined,
     status,
     requirements: Array.isArray(raw.requirements)
       ? (raw.requirements as JobOffer["requirements"])

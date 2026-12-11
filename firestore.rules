@@ -426,6 +426,8 @@ service cloud.firestore {
         'id', 'userId', 'schemaVersion', 'sourceType', 'rawInput',
         'company', 'role', 'description', 'summary', 'url', 'location',
         'modality', 'contractType', 'salaryExpectation', 'extraConditions',
+        'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
+        'highlights', 'redFlags',
         'status', 'requirements', 'honestAlignment', 'tailoredSelection',
         'atsAnalysis', 'tailoredCv', 'interviewPrep',
         'appliedDate', 'notes', 'createdAt', 'updatedAt'
@@ -448,6 +450,13 @@ service cloud.firestore {
       && (!('contractType' in data) || data.contractType in ['B2B / Contractor', 'Dependencia Directa', 'Freelance', 'Indefinido'])
       && (!('salaryExpectation' in data) || data.salaryExpectation is map)
       && (!('extraConditions' in data) || isValidString(data.extraConditions, 0, 3000))
+      && (!('publishedAt' in data) || isValidString(data.publishedAt, 0, 40))
+      && (!('seniority' in data) || data.seniority in ['junior', 'mid', 'senior', 'lead', 'staff', 'unknown'])
+      && (!('salaryRaw' in data) || isValidString(data.salaryRaw, 0, 200))
+      && (!('stack' in data) || data.stack is map)
+      && (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 12))
+      && (!('highlights' in data) || (data.highlights is list && data.highlights.size() <= 10))
+      && (!('redFlags' in data) || (data.redFlags is list && data.redFlags.size() <= 8))
       && (!('requirements' in data) || (
         data.requirements is list
         && data.requirements.size() <= 60
@@ -886,6 +895,8 @@ service cloud.firestore {
             'schemaVersion', 'sourceType', 'rawInput', 'company', 'role',
             'description', 'summary', 'url', 'location', 'modality',
             'contractType', 'salaryExpectation', 'extraConditions', 'status',
+            'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
+            'highlights', 'redFlags',
             'requirements', 'honestAlignment', 'tailoredSelection',
             'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes',
             'updatedAt'
@@ -997,6 +1008,14 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(dismissalId) && hasParentUser(userId);
       }
+
+      // Subcollection: Monthly Usage & Quota (/users/{userId}/usage/{period})
+      // Read-only for the authenticated owner; written exclusively by Cloud Functions via firebase-admin.
+      match /usage/{period} {
+        allow get: if isOwner(userId) && isValidId(period);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -1050,6 +1069,14 @@ service cloud.firestore {
     // Written exclusively by Cloud Functions via firebase-admin.
     // -------------------------------------------------------------------------
     match /authEmailRateLimits/{bucketId} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Internal Parsed Offer Cache (/parsedOfferCache/{hash})
+    // Accessed exclusively by Cloud Functions via firebase-admin.
+    // -------------------------------------------------------------------------
+    match /parsedOfferCache/{hash} {
       allow read, write: if false;
     }
   }

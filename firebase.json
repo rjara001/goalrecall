@@ -56,6 +56,10 @@
         "function": "sendAuthEmail"
       },
       {
+        "source": "/api/offers/parse",
+        "function": "parseJobOffer"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

@@ -14,6 +14,12 @@
 - **Señales explícitas al usuario (UI/Sesión):** Como no puedes cambiar el selector de modelo de la interfaz ni abrir una sesión nueva por tu cuenta, **avisa con una línea clara** cuando:
   1. Convenga cambiar el selector a `Gemini 4 Hydrogen (Medium)` o `Claude Sonnet 5.5 (Medium)` (por ejemplo, tras un fallo o para ahorrar cuota).
   2. Convenga abrir una sesión nueva (`+`) por cierre de tarea o exceso de contexto (~6–8 turnos).
+
+### Disciplina de Ingeniería, Verificación y Comunicación:
+- **Idioma de comunicación:** Comunicarse con el usuario en **español neutro** (términos técnicos como funciones, rutas, hooks, tipos o commits se mantienen en inglés).
+- **Leer antes de modificar y actualizar todos los call sites:** Nunca editar un archivo sin leerlo primero; al cambiar una firma, tipo o ruta, buscar y actualizar todos los consumidores y tests afectados.
+- **Control de alcance (hallazgos secundarios):** Si encuentras un bug o mejora no relacionada con la tarea actual, **no** la mezcles en el diff; regístrala en `docs/issues/` según su prioridad.
+- **Cero alucinación y evidencia obligatoria:** No declarar éxito ni reportar tests/builds como aprobados sin haberlos ejecutado y observado su salida real tras el último cambio.
   
 ### Cloud Functions (2nd Gen) - Nueva implementación:
 - Usar `onRequest` from `firebase-functions/v2/https` con configuración explícita: `{ cors, invoker, maxInstances, timeoutSeconds, memory }`.
@@ -191,6 +197,7 @@ if (import.meta.env.VITE_EMULATOR === "true" && window.location.hostname === "lo
 7. ✗ `admin.initializeApp()` sin antes verificar `admin.apps.length === 0`
 8. ✗ Saltarse el Paso 1 (plan) o Paso 2 (aprobación) del protocolo de issues
 9. ✗ Reutilizar hilos largos (>6–8 turnos) para múltiples features o dejar `Neon High` / `Carbon` / `Opus` / `Orchestrator` fijos sin necesidad
+10. ✗ Ejecutar o proponer `firebase deploy` manual → el CD de Git despliega automáticamente al hacer push a `main`
 
 ---
 
@@ -218,6 +225,8 @@ Antes de marcar una tarea como terminada, el agente debe verificar:
 - [ ] No se introdujeron anti-patrones de la sección ➍
 
 Si alguna validación falla, detener y corregir antes de proseguir.
+
+> **Despliegue vía Git CD:** No ejecutar ni proponer `firebase deploy` manual al cerrar una tarea; el pipeline de CD en Git despliega automáticamente al hacer push a `main`.
 
 ---
 
