@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
 import { UserProfile } from "../types";
+import { APP_VERSION as FALLBACK_APP_VERSION } from "../constants/version";
+
+declare const APP_VERSION: string | undefined;
+const currentAppVersion = typeof APP_VERSION !== "undefined" ? APP_VERSION : FALLBACK_APP_VERSION;
 
 declare global {
   interface Window {
@@ -154,6 +158,21 @@ function removeExistingMyfeedinNodes(): void {
   });
 }
 
+export function shouldEnableAutoErrorCapture(params: {
+  isProd: boolean;
+  hostname?: string;
+  showcaseSlug?: string | null;
+}): boolean {
+  if (!params.isProd || params.showcaseSlug) {
+    return false;
+  }
+  const hostname = (params.hostname ?? "").trim().toLowerCase();
+  if (!hostname || hostname === "localhost" || hostname === "127.0.0.1") {
+    return false;
+  }
+  return true;
+}
+
 export function MyfeedinWidget({
   user,
   showcaseSlug = null,
@@ -224,6 +243,16 @@ export function MyfeedinWidget({
 
     if (showcaseSlugRef.current) {
       script.setAttribute("data-agent", showcaseSlugRef.current);
+    }
+    if (
+      shouldEnableAutoErrorCapture({
+        isProd: Boolean(import.meta.env?.PROD),
+        hostname: typeof window !== "undefined" ? window.location.hostname : "",
+        showcaseSlug: showcaseSlugRef.current,
+      })
+    ) {
+      script.setAttribute("data-auto-error-capture", "true");
+      script.setAttribute("data-release", currentAppVersion);
     }
     if (userEmailRef.current) {
       script.setAttribute("data-user-email", userEmailRef.current);

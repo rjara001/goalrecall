@@ -3,6 +3,7 @@ import {
   DEFAULT_MYFEEDIN_SCRIPT_URL,
   resolveMyfeedinConfig,
   resolveMyfeedinUserPayload,
+  shouldEnableAutoErrorCapture,
   syncMyfeedinWidgetElement,
 } from "./MyfeedinWidget";
 
@@ -103,5 +104,23 @@ describe("MyfeedinWidget config & privacy helpers", () => {
     expect(attrs.has("data-user-name")).toBe(false);
     expect(renderCalls).toBe(2);
     expect(listenerCalls).toBe(2);
+  });
+
+  test("enables auto error capture only in production outside localhost and outside public showcase mode", () => {
+    expect(
+      shouldEnableAutoErrorCapture({ isProd: true, hostname: "goalrecall.app", showcaseSlug: null })
+    ).toBe(true);
+    expect(
+      shouldEnableAutoErrorCapture({ isProd: false, hostname: "goalrecall.app", showcaseSlug: null })
+    ).toBe(false);
+    expect(
+      shouldEnableAutoErrorCapture({ isProd: true, hostname: "localhost", showcaseSlug: null })
+    ).toBe(false);
+    expect(
+      shouldEnableAutoErrorCapture({ isProd: true, hostname: "127.0.0.1", showcaseSlug: null })
+    ).toBe(false);
+    expect(
+      shouldEnableAutoErrorCapture({ isProd: true, hostname: "goalrecall.app", showcaseSlug: "ada" })
+    ).toBe(false);
   });
 });
