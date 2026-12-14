@@ -1,8 +1,8 @@
 import { Schema, Type } from "@google/genai";
 
 export const OFFER_SCHEMA_VERSION = "2026-12-11.v2";
-export const OFFER_PARSE_AND_MATCH_SCHEMA_VERSION = "2026-12-14.parse_and_match.v1";
-export const OFFER_MATCH_SCHEMA_VERSION = "2026-12-14.match.v1";
+export const OFFER_PARSE_AND_MATCH_SCHEMA_VERSION = "2026-12-14.parse_and_match.v2";
+export const OFFER_MATCH_SCHEMA_VERSION = "2026-12-14.match.v2";
 
 export type ParsedOfferSeniority =
   | "junior"
@@ -153,6 +153,7 @@ export interface OfferHonestAlignment {
 export interface ParseJobOfferResponse {
   offer: ParsedJobOffer;
   alignment?: OfferHonestAlignment;
+  tailoredSummary?: string;
   quota: OfferParserQuota;
   cached: boolean;
   usage: OfferTokenUsage;
@@ -160,6 +161,7 @@ export interface ParseJobOfferResponse {
 
 export interface MatchJobOfferResponse {
   alignment: OfferHonestAlignment;
+  tailoredSummary?: string;
   quota: OfferParserQuota;
   cached: boolean;
   usage: OfferTokenUsage;
@@ -297,13 +299,23 @@ export const OFFER_ALIGNMENT_RESPONSE_SCHEMA: Schema = {
   required: ["matched", "partial", "gap"],
 };
 
+export const OFFER_MATCH_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    alignment: OFFER_ALIGNMENT_RESPONSE_SCHEMA,
+    tailoredSummary: { type: Type.STRING, nullable: true },
+  },
+  required: ["alignment", "tailoredSummary"],
+};
+
 export const OFFER_PARSE_AND_MATCH_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
     offer: OFFER_RESPONSE_SCHEMA,
     alignment: OFFER_ALIGNMENT_RESPONSE_SCHEMA,
+    tailoredSummary: { type: Type.STRING, nullable: true },
   },
-  required: ["offer", "alignment"],
+  required: ["offer", "alignment", "tailoredSummary"],
 };
 
 const VALID_SENIORITY = new Set<ParsedOfferSeniority>([

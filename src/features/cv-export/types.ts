@@ -46,6 +46,8 @@ export interface CvExportDraft {
   includeLanguages: boolean;
   sectionOrder: CvExportSectionKey[];
   parallelHandlingMode?: OfferParallelHandlingConfig;
+  tailoredSummarySuggestion?: string;
+  baseSummary?: string;
   offerContext?: {
     offerId: string;
     company: string;

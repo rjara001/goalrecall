@@ -314,13 +314,18 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
           schemaVersion: 2,
           requirements: reqsToUse,
           honestAlignment: result.alignment,
+          tailoredSummary: result.tailoredSummary ?? currentOffer.tailoredSummary,
           tailoredSelection: draftSelection || suggestedSelection,
           aiUsage: nextAiUsage,
         },
         {
-          toastMessage: isEn
-            ? "History match updated"
-            : "Match con tu historial actualizado",
+          toastMessage: result.cached
+            ? isEn
+              ? "Match & tailored summary loaded from cache (0 quota used)"
+              : "Match y resumen adaptado cargados desde caché (0 cuota consumida)"
+            : isEn
+              ? "History match & tailored summary regenerated with AI"
+              : "Match y resumen adaptado regenerados con IA",
         }
       );
       setIsSelectionDirty(false);
@@ -380,6 +385,73 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
       setIsSelectionDirty(false);
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : "No se pudo guardar la curaduría.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSaveTailoredSummary = async (nextTailoredSummary: string) => {
+    if (!currentOffer || isBusy) return;
+    setIsBusy(true);
+    setWorkspaceError(null);
+    try {
+      const cleaned = nextTailoredSummary.trim();
+      await onSaveOffer(
+        {
+          ...currentOffer,
+          schemaVersion: 2,
+          tailoredSummary: cleaned || undefined,
+        },
+        {
+          toastMessage: isEn
+            ? "Tailored summary draft saved"
+            : "Borrador de resumen adaptado guardado",
+        }
+      );
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : "No se pudo guardar el resumen adaptado."
+      );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleApplyTailoredSummaryToCv = async (
+    summaryToApply: string | undefined
+  ) => {
+    if (!currentOffer || !computedForCurrent || isBusy) return;
+    setIsBusy(true);
+    setWorkspaceError(null);
+    try {
+      const cleaned = summaryToApply?.trim() || undefined;
+      const nextSelection: OfferTailoredSelection = {
+        ...(draftSelection || computedForCurrent.defaultSelection),
+        targetSummary: cleaned,
+        updatedAt: Date.now(),
+      };
+      await onSaveOffer(
+        {
+          ...currentOffer,
+          schemaVersion: 2,
+          tailoredSelection: nextSelection,
+        },
+        {
+          toastMessage: cleaned
+            ? isEn
+              ? "Tailored summary applied to this offer's CV"
+              : "Resumen adaptado aplicado al CV de esta oferta"
+            : isEn
+              ? "Restored base profile summary for this offer"
+              : "Resumen base restaurado para esta oferta",
+        }
+      );
+      setDraftSelection(nextSelection);
+      setIsSelectionDirty(false);
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error ? err.message : "No se pudo aplicar el resumen al CV."
+      );
     } finally {
       setIsBusy(false);
     }
@@ -712,6 +784,12 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                           requirements={computedForCurrent.requirements}
                           onRecalculate={handleRecalculateAlignment}
                           onUpdateRequirements={handleUpdateRequirements}
+                          onSaveTailoredSummary={handleSaveTailoredSummary}
+                          onApplyTailoredSummaryToCv={handleApplyTailoredSummaryToCv}
+                          appliedTargetSummary={
+                            (draftSelection || computedForCurrent.defaultSelection)
+                              .targetSummary
+                          }
                           isBusy={isBusy}
                           language={language}
                         />

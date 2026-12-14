@@ -450,7 +450,7 @@ service cloud.firestore {
         'modality', 'contractType', 'salaryExpectation', 'extraConditions',
         'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
         'highlights', 'redFlags',
-        'status', 'requirements', 'honestAlignment', 'tailoredSelection', 'aiUsage',
+        'status', 'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
         'atsAnalysis', 'tailoredCv', 'interviewPrep',
         'appliedDate', 'notes', 'createdAt', 'updatedAt'
       ])
@@ -485,6 +485,7 @@ service cloud.firestore {
         && (data.requirements.size() == 0 || data.requirements[0] is map)
       ))
       && (!('honestAlignment' in data) || data.honestAlignment is map)
+      && (!('tailoredSummary' in data) || isValidString(data.tailoredSummary, 0, 4000))
       && (!('tailoredSelection' in data) || data.tailoredSelection is map)
       && (!('aiUsage' in data) || data.aiUsage == null || isValidOfferAiUsage(data.aiUsage))
       && (!('atsAnalysis' in data) || data.atsAnalysis is map)
@@ -920,7 +921,7 @@ service cloud.firestore {
             'contractType', 'salaryExpectation', 'extraConditions', 'status',
             'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
             'highlights', 'redFlags',
-            'requirements', 'honestAlignment', 'tailoredSelection', 'aiUsage',
+            'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
             'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes',
             'updatedAt'
           ]);

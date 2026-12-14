@@ -157,6 +157,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
   const [benefitsText, setBenefitsText] = useState("");
   const [highlightsText, setHighlightsText] = useState("");
   const [redFlags, setRedFlags] = useState<string[]>([]);
+  const [tailoredSummaryDraft, setTailoredSummaryDraft] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -187,6 +188,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     setBenefitsText("");
     setHighlightsText("");
     setRedFlags([]);
+    setTailoredSummaryDraft("");
     setErrorMsg(null);
 
     void fetchCurrentOfferQuota().then((q) => {
@@ -232,10 +234,18 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
         vaultSummary,
       });
 
-      const { offer, alignment: aiAlignment, quota: nextQuota, usage } = result;
+      const {
+        offer,
+        alignment: aiAlignment,
+        tailoredSummary: aiTailoredSummary,
+        quota: nextQuota,
+        cached,
+        usage,
+      } = result;
       setQuota(nextQuota);
       setLastAiOffer(offer);
       setLastAiAlignment(aiAlignment || null);
+      setTailoredSummaryDraft(aiTailoredSummary || "");
       if (usage) {
         setLastAiUsage((prev) =>
           buildOfferAiUsage(prev ?? undefined, usage, "parse_and_match")
@@ -259,9 +269,13 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
       setRedFlags(offer.redFlags);
 
       setAiStatusNote(
-        isEn
-          ? "Fields auto-filled. Review and edit anything before saving."
-          : "Campos autorrellenados. Revisa y edita lo que necesites antes de guardar."
+        cached
+          ? isEn
+            ? "Fields & tailored summary loaded from cache (0 quota used). Review before saving."
+            : "Campos y resumen adaptado cargados desde caché (0 cuota consumida). Revisa antes de guardar."
+          : isEn
+            ? "Fields & tailored summary auto-filled. Review and edit anything before saving."
+            : "Campos y resumen adaptado autorrellenados. Revisa y edita lo que necesites antes de guardar."
       );
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
@@ -381,6 +395,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
         status: "saved",
         requirements: resolvedRequirements,
         honestAlignment: alignment,
+        tailoredSummary: tailoredSummaryDraft.trim() || undefined,
         tailoredSelection: suggestedSelection,
         aiUsage: lastAiUsage || undefined,
       };
@@ -639,6 +654,32 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
                       className="w-full px-3 py-1.5 rounded-[6px] bg-canvas border border-border text-[14px] text-text-primary focus:outline-none focus:border-border-strong"
                     />
                   </div>
+                </div>
+
+                {/* Tailored Profile Summary Draft */}
+                <div className="space-y-1.5 p-3 rounded-[8px] bg-panel border border-border">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block font-mono text-[12px] text-text-secondary">
+                      {isEn
+                        ? "Tailored profile summary draft (optional)"
+                        : "Borrador de resumen de perfil adaptado a la oferta (opcional)"}
+                    </label>
+                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                      {tailoredSummaryDraft.length} / 800 rec.
+                    </span>
+                  </div>
+                  <textarea
+                    rows={3}
+                    maxLength={4000}
+                    value={tailoredSummaryDraft}
+                    onChange={(e) => setTailoredSummaryDraft(e.target.value)}
+                    placeholder={
+                      isEn
+                        ? "2–4 concise ATS sentences connecting your real vault evidence to this role (does not modify your base profile)..."
+                        : "2–4 oraciones concisas orientadas a ATS conectando tu historial real con la vacante (no altera tu perfil base)..."
+                    }
+                    className="w-full px-3 py-2 rounded-[6px] bg-canvas border border-border text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong leading-[1.45]"
+                  />
                 </div>
 
                 {/* Editable Stack Tags */}

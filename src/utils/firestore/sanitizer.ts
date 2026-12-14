@@ -1388,6 +1388,10 @@ function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
     out.honestAlignment = deleteField();
   }
 
+  const tailoredSummary = optionalTrimmedString(offer.tailoredSummary, 4000);
+  if (tailoredSummary) out.tailoredSummary = tailoredSummary;
+  else if (isUpdate) out.tailoredSummary = deleteField();
+
   if (offer.tailoredSelection && typeof offer.tailoredSelection === "object") {
     out.tailoredSelection = sanitizeOfferTailoredSelection(offer.tailoredSelection);
   } else if (isUpdate) {
@@ -1529,6 +1533,7 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
       raw.honestAlignment && typeof raw.honestAlignment === "object"
         ? (raw.honestAlignment as JobOffer["honestAlignment"])
         : undefined,
+    tailoredSummary: optionalTrimmedString(raw.tailoredSummary, 4000),
     tailoredSelection:
       raw.tailoredSelection && typeof raw.tailoredSelection === "object"
         ? sanitizeOfferTailoredSelection(raw.tailoredSelection as Partial<OfferTailoredSelection>)

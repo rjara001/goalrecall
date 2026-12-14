@@ -211,6 +211,7 @@ export interface BuildInitialCvDraftParams {
   storedCv: ExtractedCvData | null;
   offer?: JobOffer | null;
   defaultLanguage?: string;
+  useTailoredSummary?: boolean;
 }
 
 export function buildInitialCvExportDraft({
@@ -221,6 +222,7 @@ export function buildInitialCvExportDraft({
   storedCv,
   offer,
   defaultLanguage = "es",
+  useTailoredSummary = false,
 }: BuildInitialCvDraftParams): CvExportDraft {
   const language: CvExportLanguage = defaultLanguage === "en" ? "en" : "es";
   const activeExperiences = experiences.filter((e) => !e.deletedAt);
@@ -228,8 +230,13 @@ export function buildInitialCvExportDraft({
 
   const selectionHeadline =
     offer?.tailoredSelection?.headline || offer?.tailoredCv?.headline;
-  const selectionSummary =
-    offer?.tailoredSelection?.targetSummary || offer?.tailoredCv?.targetSummary;
+  const baseSummary = (user?.bio || storedCv?.summary || "").trim();
+  const suggestedTailoredSummary = (offer?.tailoredSummary || "").trim();
+  const selectionSummary = (
+    offer?.tailoredSelection?.targetSummary ||
+    offer?.tailoredCv?.targetSummary ||
+    ""
+  ).trim();
   const selectionLogIds =
     offer?.tailoredSelection?.selectedLogIds !== undefined
       ? offer.tailoredSelection.selectedLogIds
@@ -280,9 +287,8 @@ export function buildInitialCvExportDraft({
 
   const summary = (
     selectionSummary ||
-    user?.bio ||
-    storedCv?.summary ||
-    ""
+    (useTailoredSummary ? suggestedTailoredSummary : "") ||
+    baseSummary
   ).trim();
 
   const offerSelectedLogSet = new Set(selectionLogIds);
@@ -390,6 +396,10 @@ export function buildInitialCvExportDraft({
     includeLanguages: Boolean(storedCv?.languages && storedCv.languages.length > 0),
     sectionOrder: [...DEFAULT_SECTION_ORDER],
     parallelHandlingMode: offer?.tailoredSelection?.parallelHandlingMode,
+    ...(offer && suggestedTailoredSummary
+      ? { tailoredSummarySuggestion: suggestedTailoredSummary }
+      : {}),
+    ...(offer ? { baseSummary } : {}),
     offerContext: offer
       ? {
           offerId: offer.id,

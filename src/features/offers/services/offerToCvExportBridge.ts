@@ -63,6 +63,7 @@ export function buildCvDraftFromOffer(params: {
   certifications: TechnicalCertification[];
   storedCv: ExtractedCvData | null;
   language?: "es" | "en";
+  useTailoredSummary?: boolean;
 }): CvExportDraft {
   return buildInitialCvExportDraft({
     user: params.user,
@@ -72,6 +73,7 @@ export function buildCvDraftFromOffer(params: {
     storedCv: params.storedCv,
     offer: params.offer,
     defaultLanguage: params.language || "es",
+    useTailoredSummary: params.useTailoredSummary,
   });
 }
 
@@ -83,6 +85,7 @@ export function buildCanonicalCvDocumentForOffer(params: {
   certifications: TechnicalCertification[];
   storedCv: ExtractedCvData | null;
   language?: "es" | "en";
+  useTailoredSummary?: boolean;
 }): CvExportDocument {
   const draft = buildCvDraftFromOffer(params);
   return buildCvExportDocument({

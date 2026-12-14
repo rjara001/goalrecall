@@ -25,6 +25,7 @@ import {
   FIRESTORE_DATABASE_ID,
   getCurrentPeriodKey,
   normalizeAndValidateAlignment,
+  normalizeTailoredSummary,
   parsePositiveInt,
   preCheckMonthlyQuota,
   readCurrentQuotaSummary,
@@ -63,7 +64,13 @@ Additionally, evaluate semantic multilingual alignment between the extracted off
   - matched: direct verified evidence in VAULT_SUMMARY.
   - partial: transferable or adjacent experience, explaining residualGap honestly.
   - gap: no direct or transferable evidence in VAULT_SUMMARY.
-- Keep explanations concise (1-2 sentences, in the offer's or Spanish user language).`;
+- Keep explanations concise (1-2 sentences, in the offer's or Spanish user language).
+
+Additionally, generate "tailoredSummary" (a concise ATS-ready Professional Summary / Profile Introduction tailored to this offer):
+- Length & style: STRICTLY 2 to 4 concise sentences (target 450-700 characters, NEVER exceed 800 characters). Single paragraph, neutral ATS professional tone (avoid first-person pronouns like "Yo" or "I", emojis, bullet lists, or greetings).
+- Language: Write in the primary language of the job posting (if ambiguous, use the language of VAULT_SUMMARY).
+- Content: Highlight ONLY verified roles, domains, matched/transferable stack, certifications, and real measurable impacts present in VAULT_SUMMARY that best align with the offer's role and requirements.
+- STRICT ZERO HALLUCINATION RULE: NEVER claim gap technologies, unverified years of experience, companies, degrees, certifications, or metrics that do not explicitly exist in VAULT_SUMMARY. If VAULT_SUMMARY has no relevant evidence at all, return null.`;
 
 function normalizeCapturedAt(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -157,11 +164,17 @@ export const parseJobOffer = onRequest(
               ? cacheData.model.trim()
               : DEFAULT_MODEL;
 
+          const cachedTailoredSummary =
+            isParseAndMatch && vaultSummary
+              ? normalizeTailoredSummary(cacheData.tailoredSummary, vaultSummary)
+              : undefined;
+
           res.status(200).json({
             offer: normalizeParsedOffer(cacheData.offer),
             ...(isParseAndMatch && cacheData.alignment
               ? { alignment: cacheData.alignment as OfferHonestAlignment }
               : {}),
+            ...(cachedTailoredSummary ? { tailoredSummary: cachedTailoredSummary } : {}),
             quota,
             cached: true,
             usage: {
@@ -226,6 +239,7 @@ export const parseJobOffer = onRequest(
 
     let parsedOffer: ParsedJobOffer;
     let alignment: OfferHonestAlignment | undefined;
+    let tailoredSummary: string | undefined;
     let promptTokens = 0;
     let outputTokens = 0;
     let totalTokens = 0;
@@ -258,6 +272,10 @@ export const parseJobOffer = onRequest(
         alignment = normalizeAndValidateAlignment(
           parsedJson.alignment,
           extractedReqs,
+          vaultSummary
+        );
+        tailoredSummary = normalizeTailoredSummary(
+          parsedJson.tailoredSummary,
           vaultSummary
         );
       } else {
@@ -325,6 +343,7 @@ export const parseJobOffer = onRequest(
         model: modelName,
         offer: parsedOffer,
         ...(alignment ? { alignment } : {}),
+        ...(tailoredSummary ? { tailoredSummary } : {}),
         createdAt: now,
         expiresAt: now + CACHE_TTL_MS,
       });
@@ -335,6 +354,7 @@ export const parseJobOffer = onRequest(
     res.status(200).json({
       offer: parsedOffer,
       ...(alignment ? { alignment } : {}),
+      ...(tailoredSummary ? { tailoredSummary } : {}),
       quota: updatedQuota,
       cached: false,
       usage: {

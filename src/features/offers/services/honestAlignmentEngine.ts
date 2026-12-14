@@ -583,8 +583,6 @@ export function evaluateOfferAlignment(
     targetSummary:
       existingOffer?.tailoredSelection?.targetSummary ||
       existingOffer?.tailoredCv?.targetSummary ||
-      vault.user?.bio ||
-      vault.storedCv?.summary ||
       undefined,
     selectedExperienceIds,
     selectedLogIds,

@@ -9,6 +9,7 @@ import {
   buildExperienceRevisionCreatePayload,
   buildInboxMessageCreatePayload,
   buildJobOfferCreatePayload,
+  buildJobOfferUpdatePayload,
   buildLogDateUpdatePayload,
   buildLogEntryCreatePayload,
   buildLogEntryUpdatePayload,
@@ -770,5 +771,54 @@ describe("Firestore sanitizer payloads", () => {
       "offer-ai-1"
     );
     expect(hydratedOffer.aiUsage?.cumulativeTokens).toBe(600);
+    expect(hydratedOffer.tailoredSummary).toBeUndefined();
+
+    const longSummary = "S".repeat(4500);
+    const offerWithTailoredSummary = buildJobOfferCreatePayload(
+      {
+        company: "Anthropic",
+        role: "Staff Engineer",
+        description: "Build safe AI systems",
+        tailoredSummary: longSummary,
+      },
+      "uid-1",
+      "offer-ai-2"
+    ) as Record<string, unknown>;
+    assertNoUndefinedDeep(offerWithTailoredSummary);
+    expect(typeof offerWithTailoredSummary.tailoredSummary).toBe("string");
+    expect((offerWithTailoredSummary.tailoredSummary as string).length).toBe(4000);
+
+    const trimmedOfferPayload = buildJobOfferCreatePayload(
+      {
+        company: "Anthropic",
+        role: "Staff Engineer",
+        description: "Build safe AI systems",
+        tailoredSummary: "   Resumen conciso adaptado a la vacante.   ",
+      },
+      "uid-1",
+      "offer-ai-3"
+    ) as Record<string, unknown>;
+    expect(trimmedOfferPayload.tailoredSummary).toBe(
+      "Resumen conciso adaptado a la vacante."
+    );
+
+    const hydratedWithSummary = docToJobOffer(
+      {
+        ...offerWithTailoredSummary,
+        status: "saved",
+        createdAt: 1733600000000,
+        updatedAt: 1733600000000,
+      },
+      "offer-ai-2"
+    );
+    expect(hydratedWithSummary.tailoredSummary?.length).toBe(4000);
+
+    const clearedSummaryUpdate = buildJobOfferUpdatePayload({
+      company: "Anthropic",
+      role: "Staff Engineer",
+      description: "Build safe AI systems",
+      tailoredSummary: "   ",
+    }) as Record<string, unknown>;
+    expect(clearedSummaryUpdate.tailoredSummary).toEqual(deleteField());
   });
 });

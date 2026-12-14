@@ -193,7 +193,11 @@ export function buildVaultMatchSummary(vault: VaultContext): VaultMatchSummary {
       ...(c.date ? { date: c.date.trim().slice(0, 32) } : {}),
     }));
 
-  const cvSummary = vault.storedCv?.summary?.trim().slice(0, 1000) || undefined;
+  const cvSummary =
+    (vault.storedCv?.summary?.trim() || vault.user?.bio?.trim() || "").slice(
+      0,
+      1000
+    ) || undefined;
   const languages = (vault.storedCv?.languages || [])
     .map((lang) =>
       `${lang.language || ""}${lang.level ? ` (${lang.level})` : ""}`.trim()

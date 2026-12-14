@@ -609,5 +609,62 @@ describe("CV Export Module", () => {
     expect(languagesHeaderPage).toBeGreaterThan(0);
     expect(languagesContentPage).toBe(languagesHeaderPage);
   });
+
+  it("exposes offer.tailoredSummary as a non-destructive suggestion in CvExportDraft while keeping base summary intact by default", () => {
+    const originalUserBio = sampleUser.bio;
+    const originalCvSummary = sampleStoredCv.summary;
+    const aiSuggested =
+      "Ingeniero Frontend Senior especializado en React, TypeScript y optimización de Core Web Vitals (42% menos LCP en portales B2B).";
+
+    const offer: JobOffer = {
+      id: "offer-tailored-1",
+      company: "CloudTech",
+      role: "Staff Frontend Engineer",
+      description: "React + TypeScript + Performance",
+      status: "saved",
+      tailoredSummary: aiSuggested,
+      createdAt: 2000,
+      updatedAt: 2000,
+    };
+
+    const defaultDraft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      offer,
+      defaultLanguage: "es",
+    });
+
+    // Base summary stays intact unless user applies the tailored summary
+    expect(defaultDraft.summary).toBe(originalUserBio);
+    expect(defaultDraft.tailoredSummarySuggestion).toBe(aiSuggested);
+    expect(defaultDraft.baseSummary).toBe(originalUserBio);
+
+    // Simulating 1-click apply in CvExportModal or useTailoredSummary=true
+    const appliedDraft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+      offer,
+      defaultLanguage: "es",
+      useTailoredSummary: true,
+    });
+    const exportedDoc = buildCvExportDocument({
+      draft: appliedDraft,
+      user: sampleUser,
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: sampleStoredCv,
+    });
+
+    expect(exportedDoc.summary).toBe(aiSuggested);
+    expect(sampleUser.bio).toBe(originalUserBio);
+    expect(sampleStoredCv.summary).toBe(originalCvSummary);
+  });
 });
 

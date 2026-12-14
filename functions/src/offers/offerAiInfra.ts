@@ -22,6 +22,8 @@ export const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_MONTHLY_PARSE_LIMIT = 15;
 export const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
+export const MIN_AI_TAILORED_SUMMARY_CHARS = 20;
+export const MAX_AI_TAILORED_SUMMARY_CHARS = 800;
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://goalrecall.com",
@@ -380,6 +382,62 @@ export function computeCompositeHash(payload: unknown): string {
   return createHash("sha256")
     .update(JSON.stringify(payload), "utf8")
     .digest("hex");
+}
+
+export function hasVaultEvidence(vault: VaultMatchSummary): boolean {
+  return (
+    vault.experiences.length > 0 ||
+    vault.logs.length > 0 ||
+    vault.skills.length > 0 ||
+    vault.certifications.length > 0 ||
+    Boolean(vault.cvSummary && vault.cvSummary.trim().length > 0)
+  );
+}
+
+/**
+ * Sanitizes and enforces concise ATS bounds (2-4 sentences, <= 800 chars) on AI tailoredSummary.
+ * Returns undefined if the vault has zero verified evidence or the text is empty/invalid.
+ */
+export function normalizeTailoredSummary(
+  raw: unknown,
+  vault: VaultMatchSummary
+): string | undefined {
+  if (!hasVaultEvidence(vault)) return undefined;
+  if (typeof raw !== "string") return undefined;
+
+  let cleaned = raw.replace(/\s+/g, " ").trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  if (cleaned.length < MIN_AI_TAILORED_SUMMARY_CHARS) {
+    return undefined;
+  }
+
+  if (cleaned.length <= MAX_AI_TAILORED_SUMMARY_CHARS) {
+    return cleaned;
+  }
+
+  const windowSlice = cleaned.slice(0, MAX_AI_TAILORED_SUMMARY_CHARS);
+  const sentenceEndMatch = Math.max(
+    windowSlice.lastIndexOf(". "),
+    windowSlice.lastIndexOf(".\u00A0"),
+    windowSlice.endsWith(".") ? windowSlice.length - 1 : -1
+  );
+  if (sentenceEndMatch >= 320) {
+    return windowSlice.slice(0, sentenceEndMatch + 1).trim();
+  }
+
+  const lastSpace = windowSlice.lastIndexOf(" ");
+  const cut =
+    lastSpace >= 320
+      ? windowSlice.slice(0, lastSpace).trim().replace(/[,;:\-]+$/, "")
+      : windowSlice.slice(0, MAX_AI_TAILORED_SUMMARY_CHARS - 1).trim();
+
+  return cut.endsWith(".") ? cut : `${cut}.`;
 }
 
 function validateEvidenceList(

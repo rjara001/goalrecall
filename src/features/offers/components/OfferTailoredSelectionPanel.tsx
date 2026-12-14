@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { ArrowDown, ArrowUp, Check, Download, FileText, Lock, Save } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Download, FileText, Lock, RotateCcw, Save, Sparkles } from "lucide-react";
 import {
   ExtractedCvData,
   JobOffer,
@@ -622,22 +622,79 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
           />
         </div>
         <div>
-          <label className="block font-mono text-[12px] text-text-secondary mb-1">
-            {isEn ? "Tailored Summary (optional)" : "Resumen profesional enfocado (opcional)"}
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <label className="block font-mono text-[12px] text-text-secondary">
+              {isEn ? "Tailored Summary (optional)" : "Resumen profesional enfocado (opcional)"}
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Boolean(offer.tailoredSummary?.trim()) &&
+                (selection.targetSummary || "").trim() !== offer.tailoredSummary!.trim() && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeSelection({
+                        ...selection,
+                        targetSummary: offer.tailoredSummary!.trim(),
+                        updatedAt: Date.now(),
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-accent-subtle border border-border-strong text-[11.5px] font-semibold text-accent hover:bg-accent hover:text-accent-text transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      {isEn ? "Use AI tailored summary" : "Usar resumen adaptado IA"}
+                    </span>
+                  </button>
+                )}
+              {Boolean(selection.targetSummary?.trim()) && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeSelection({
+                      ...selection,
+                      targetSummary: undefined,
+                      updatedAt: Date.now(),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] border border-border text-[11.5px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>
+                    {isEn ? "Restore base summary" : "Restaurar resumen base"}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
           <textarea
             rows={3}
+            maxLength={4000}
             value={selection.targetSummary || ""}
             onChange={(e) =>
               onChangeSelection({
                 ...selection,
-                targetSummary: e.target.value,
+                targetSummary: e.target.value || undefined,
                 updatedAt: Date.now(),
               })
             }
-            placeholder={user?.bio || ""}
+            placeholder={
+              user?.bio ||
+              storedCv?.summary ||
+              (isEn
+                ? "Leave empty to keep your base profile/CV summary intact..."
+                : "Déjalo vacío para mantener intacto el resumen base de tu perfil/CV...")
+            }
             className="w-full px-3 py-2 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong leading-[1.5]"
           />
+          <p className="mt-1 text-[11.5px] text-text-muted">
+            {selection.targetSummary?.trim()
+              ? isEn
+                ? "Custom summary active for this offer only — your base profile/CV remains untouched."
+                : "Resumen personalizado activo solo para esta oferta — tu perfil y CV base permanecen intactos."
+              : isEn
+                ? "Using your base profile/CV summary intact."
+                : "Usando el resumen base de tu perfil/CV intacto."}
+          </p>
         </div>
       </div>
 

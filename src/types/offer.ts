@@ -244,6 +244,7 @@ export interface VaultMatchSummary {
 export interface ParseJobOfferResponse {
   offer: ParsedJobOffer;
   alignment?: OfferHonestAlignment;
+  tailoredSummary?: string;
   quota: OfferParserQuota;
   cached: boolean;
   usage: OfferTokenUsage;
@@ -251,6 +252,7 @@ export interface ParseJobOfferResponse {
 
 export interface MatchJobOfferResponse {
   alignment: OfferHonestAlignment;
+  tailoredSummary?: string;
   quota: OfferParserQuota;
   cached: boolean;
   usage: OfferTokenUsage;
@@ -318,6 +320,7 @@ export interface JobOffer {
   // Curaduría honesta y selección enfocada sin mutar la bóveda
   requirements?: OfferRequirementItem[];
   honestAlignment?: OfferHonestAlignment;
+  tailoredSummary?: string;
   tailoredSelection?: OfferTailoredSelection;
   aiUsage?: OfferAiUsage;
 

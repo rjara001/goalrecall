@@ -10,6 +10,8 @@ import {
   FileCode2,
   FileText,
   Loader2,
+  RotateCcw,
+  Sparkles,
   X,
 } from "lucide-react";
 import {
@@ -926,6 +928,45 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {draft.tailoredSummarySuggestion &&
+                activeTab !== "profile" &&
+                draft.summary.trim() !== draft.tailoredSummarySuggestion.trim() && (
+                  <div className="p-3 rounded-[8px] bg-elevated border border-border-strong space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-primary">
+                        <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+                        <span>Resumen adaptado sugerido para esta oferta</span>
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-text-secondary line-clamp-2 leading-[1.45]">
+                      {draft.tailoredSummarySuggestion}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((p) =>
+                            p && p.tailoredSummarySuggestion
+                              ? { ...p, summary: p.tailoredSummarySuggestion }
+                              : p
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[12px] font-semibold transition-colors cursor-pointer"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Aplicar a esta exportación</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("profile")}
+                        className="px-2.5 py-1 rounded-[6px] border border-border text-[12px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+                      >
+                        Revisar en Encabezado
+                      </button>
+                    </div>
+                  </div>
+                )}
+
               {activeTab === "experiences" && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
@@ -1267,9 +1308,53 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary mb-1">
-                      Resumen Profesional
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <label className="block font-mono text-[12px] font-medium uppercase tracking-[0.06em] text-text-secondary">
+                        Resumen Profesional
+                      </label>
+                      {draft.offerContext && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {draft.tailoredSummarySuggestion &&
+                            draft.summary.trim() !==
+                              draft.tailoredSummarySuggestion.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) =>
+                                    p && p.tailoredSummarySuggestion
+                                      ? {
+                                          ...p,
+                                          summary: p.tailoredSummarySuggestion,
+                                        }
+                                      : p
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-accent-subtle border border-border-strong text-[11px] font-semibold text-accent hover:bg-accent hover:text-accent-text transition-colors cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>Usar resumen adaptado IA</span>
+                              </button>
+                            )}
+                          {draft.baseSummary !== undefined &&
+                            draft.summary.trim() !== draft.baseSummary.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) =>
+                                    p && p.baseSummary !== undefined
+                                      ? { ...p, summary: p.baseSummary }
+                                      : p
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] border border-border text-[11px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Restaurar resumen base</span>
+                              </button>
+                            )}
+                        </div>
+                      )}
+                    </div>
                     <textarea
                       rows={4}
                       value={draft.summary}
@@ -1279,6 +1364,11 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                       placeholder="Resumen breve de tu especialidad, años de experiencia e impacto clave..."
                       className="w-full bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong leading-[1.5]"
                     />
+                    {draft.offerContext && (
+                      <p className="mt-1 text-[11.5px] text-text-muted">
+                        Solo modifica este documento exportado — tu perfil y CV base permanecen intactos.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

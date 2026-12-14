@@ -4,7 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { GoogleGenAI } from "@google/genai";
 import * as dotenv from "dotenv";
 import {
-  OFFER_ALIGNMENT_RESPONSE_SCHEMA,
+  OFFER_MATCH_RESPONSE_SCHEMA,
   OFFER_MATCH_SCHEMA_VERSION,
   OfferHonestAlignment,
   OfferParserQuota,
@@ -20,6 +20,7 @@ import {
   getCurrentPeriodKey,
   normalizeAndValidateAlignment,
   normalizeRequirementsInput,
+  normalizeTailoredSummary,
   parsePositiveInt,
   preCheckMonthlyQuota,
   readCurrentQuotaSummary,
@@ -48,7 +49,13 @@ Rules:
   - matched: direct verified evidence in VAULT_SUMMARY.
   - partial: transferable or adjacent experience, explaining residualGap honestly.
   - gap: no direct or transferable evidence in VAULT_SUMMARY.
-- Keep explanations concise (1-2 sentences).`;
+- Keep explanations concise (1-2 sentences).
+
+Additionally, generate "tailoredSummary" (a concise ATS-ready Professional Summary / Profile Introduction tailored to this offer):
+- Length & style: STRICTLY 2 to 4 concise sentences (target 450-700 characters, NEVER exceed 800 characters). Single paragraph, neutral ATS professional tone (avoid first-person pronouns like "Yo" or "I", emojis, bullet lists, or greetings).
+- Language: Write in the primary language of OFFER_ROLE / OFFER_SUMMARY / OFFER_REQUIREMENTS (if ambiguous, use the language of VAULT_SUMMARY).
+- Content: Highlight ONLY verified roles, domains, matched/transferable stack, certifications, and real measurable impacts present in VAULT_SUMMARY that best align with the offer's role and requirements.
+- STRICT ZERO HALLUCINATION RULE: NEVER claim gap technologies, unverified years of experience, companies, degrees, certifications, or metrics that do not explicitly exist in VAULT_SUMMARY. If VAULT_SUMMARY has no relevant evidence at all, return null.`;
 
 export const matchJobOffer = onRequest(
   {
@@ -117,6 +124,8 @@ export const matchJobOffer = onRequest(
     const hash = computeCompositeHash({
       mode: "match",
       schemaVersion: OFFER_MATCH_SCHEMA_VERSION,
+      offerRole,
+      offerSummary,
       requirements: requirements.map((r) => ({
         id: r.id,
         label: r.label,
@@ -143,11 +152,17 @@ export const matchJobOffer = onRequest(
               ? cacheData.model.trim()
               : DEFAULT_MODEL;
 
+          const cachedTailoredSummary = normalizeTailoredSummary(
+            cacheData.tailoredSummary,
+            vaultSummary
+          );
+
           res.status(200).json({
             alignment: {
               ...(cacheData.alignment as OfferHonestAlignment),
               evaluatedAt: Date.now(),
             },
+            ...(cachedTailoredSummary ? { tailoredSummary: cachedTailoredSummary } : {}),
             quota,
             cached: true,
             usage: {
@@ -217,6 +232,7 @@ export const matchJobOffer = onRequest(
       .join("\n\n");
 
     let alignment: OfferHonestAlignment;
+    let tailoredSummary: string | undefined;
     let promptTokens = 0;
     let outputTokens = 0;
     let totalTokens = 0;
@@ -229,7 +245,7 @@ export const matchJobOffer = onRequest(
           systemInstruction: MATCH_ONLY_SYSTEM_INSTRUCTION,
           temperature: 0,
           responseMimeType: "application/json",
-          responseSchema: OFFER_ALIGNMENT_RESPONSE_SCHEMA,
+          responseSchema: OFFER_MATCH_RESPONSE_SCHEMA,
         },
       });
 
@@ -238,9 +254,14 @@ export const matchJobOffer = onRequest(
         throw new Error("EMPTY_LLM_RESPONSE");
       }
 
+      const parsedJson = JSON.parse(rawJson) as Record<string, unknown>;
       alignment = normalizeAndValidateAlignment(
-        JSON.parse(rawJson),
+        parsedJson.alignment ?? parsedJson,
         requirements,
+        vaultSummary
+      );
+      tailoredSummary = normalizeTailoredSummary(
+        parsedJson.tailoredSummary,
         vaultSummary
       );
 
@@ -304,6 +325,7 @@ export const matchJobOffer = onRequest(
         schemaVersion: OFFER_MATCH_SCHEMA_VERSION,
         model: modelName,
         alignment,
+        ...(tailoredSummary ? { tailoredSummary } : {}),
         createdAt: now,
         expiresAt: now + CACHE_TTL_MS,
       });
@@ -313,6 +335,7 @@ export const matchJobOffer = onRequest(
 
     res.status(200).json({
       alignment,
+      ...(tailoredSummary ? { tailoredSummary } : {}),
       quota: updatedQuota,
       cached: false,
       usage: {

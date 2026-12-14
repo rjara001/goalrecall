@@ -492,6 +492,54 @@ describe("offerToCvExportBridge -> canonical CvExportDocument", () => {
     // Vault order remains untouched
     expect(mockExperiences.map((e) => e.id)).toEqual(originalExpOrder);
   });
+
+  it("keeps base profile bio intact when offer.tailoredSummary is unapplied, and applies it only when opted in without mutating user", () => {
+    const userClone: UserProfile = { ...mockUser };
+    const offerWithSuggestionOnly: JobOffer = {
+      id: "offer-tailored-suggestion",
+      company: "Payments Corp",
+      role: "Staff Backend Engineer",
+      description: "TypeScript, Node.js, PostgreSQL",
+      status: "saved",
+      tailoredSummary:
+        "Staff Backend Engineer especializado en APIs distribuidas con TypeScript, Node.js y PostgreSQL, logrando 65% menos latencia p99.",
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+
+    const { suggestedSelection } = evaluateOfferAlignment(
+      [createManualRequirement("TypeScript")],
+      mockVault,
+      offerWithSuggestionOnly
+    );
+    expect(suggestedSelection.targetSummary).toBeUndefined();
+
+    // Default export keeps user's base bio intact when tailoredSummary was not explicitly applied
+    const baseDoc = buildCanonicalCvDocumentForOffer({
+      offer: { ...offerWithSuggestionOnly, tailoredSelection: suggestedSelection },
+      user: userClone,
+      experiences: mockExperiences,
+      logs: mockLogs,
+      certifications: mockCerts,
+      storedCv: null,
+      language: "es",
+    });
+    expect(baseDoc.summary).toBe(mockUser.bio);
+
+    // Explicit opt-in uses tailoredSummary without altering userClone.bio
+    const optedInDoc = buildCanonicalCvDocumentForOffer({
+      offer: { ...offerWithSuggestionOnly, tailoredSelection: suggestedSelection },
+      user: userClone,
+      experiences: mockExperiences,
+      logs: mockLogs,
+      certifications: mockCerts,
+      storedCv: null,
+      language: "es",
+      useTailoredSummary: true,
+    });
+    expect(optedInDoc.summary).toBe(offerWithSuggestionOnly.tailoredSummary!);
+    expect(userClone.bio).toBe(mockUser.bio);
+  });
 });
 
 describe("offerAiParser -> VaultMatchSummary & aiUsage telemetry", () => {
@@ -509,6 +557,17 @@ describe("offerAiParser -> VaultMatchSummary & aiUsage telemetry", () => {
     expect(summary.experiences.map((e) => e.id)).toEqual(["exp-1", "exp-2"]);
     expect(summary.certifications.map((c) => c.id)).toEqual(["cert-1"]);
     expect(summary.skills).toContain("TypeScript");
+  });
+
+  it("includes user.bio as fallback cvSummary in VaultMatchSummary when storedCv is null", () => {
+    const summary = buildVaultMatchSummary({
+      user: mockUser,
+      experiences: mockExperiences,
+      logs: mockLogs,
+      certifications: [],
+      storedCv: null,
+    });
+    expect(summary.cvSummary).toBe(mockUser.bio);
   });
 
   it("accumulates cumulativeTokens on non-cached runs and adds 0 on cache hits", () => {
