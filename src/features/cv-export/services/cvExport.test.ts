@@ -14,7 +14,11 @@ import {
 } from "./cvExportBuilder";
 import { generateCvDocxBlob } from "./cvDocxExporter";
 import { generateCvMarkdown } from "./cvMarkdownExporter";
-import { buildCvPdfDocument, generateCvPdfBlob } from "./cvPdfExporter";
+import {
+  buildCvPdfDocument,
+  generateCvPdfBlob,
+  sanitizePdfText,
+} from "./cvPdfExporter";
 
 const sampleUser: UserProfile = {
   id: "u1",
@@ -437,6 +441,173 @@ describe("CV Export Module", () => {
     });
     expect(docEn.experiences[1].parallelRoleLabel).toBe("Consulting / Parallel Activity");
     expect(generateCvMarkdown(docEn)).toContain("Consulting / Parallel Activity");
+  });
+
+  it("sanitizePdfText strips emojis and variation selectors while preserving WinAnsi Spanish/English characters", () => {
+    expect(sanitizePdfText("🛠️ Tools\uFE0F & Cloud")).toBe("Tools & Cloud");
+    expect(sanitizePdfText("🎓 Ingeniería Civil — Universidad · 2020")).toBe(
+      "Ingeniería Civil — Universidad · 2020"
+    );
+    expect(sanitizePdfText("🌐 Español (Nativo) · Inglés (C1)")).toBe(
+      "Español (Nativo) · Inglés (C1)"
+    );
+    expect(sanitizePdfText("á, é, í, ó, ú, ñ, Ñ, ü, —, –, ·, •")).toBe(
+      "á, é, í, ó, ú, ñ, Ñ, ü, —, –, ·, •"
+    );
+    expect(sanitizePdfText("TypeScript ● React ▪ Vue\u200B\u200D → Next.js")).toBe(
+      "TypeScript • React • Vue -> Next.js"
+    );
+    expect(sanitizePdfText("“Smart”\u00A0‘quotes’…   spaced")).toBe(
+      '"Smart" \'quotes\'... spaced'
+    );
+  });
+
+  it("renders PDF without WinAnsi encoding corruption (%Ï or spaced letters) and wraps long skills/languages", () => {
+    const draft = buildInitialCvExportDraft({
+      user: {
+        ...sampleUser,
+        skills: [
+          { name: "🛠️ TypeScript", category: "🛠️ Languages" },
+          { name: "React ● Hooks", category: "🛠️ Languages" },
+          { name: "JavaScript", category: "🛠️ Languages" },
+          { name: "HTML5 & CSS3", category: "🛠️ Languages" },
+          { name: "Tailwind CSS", category: "🛠️ Languages" },
+          { name: "GraphQL Federation", category: "🛠️ Languages" },
+          { name: "Node.js", category: "Frameworks" },
+          { name: "Next.js", category: "Frameworks" },
+        ],
+      },
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: {
+        ...sampleStoredCv,
+        education: [
+          {
+            id: "edu-emoji",
+            degree: "🎓 Ingeniería Civil en Computación",
+            institution: "Universidad de Chile",
+            year: "2020",
+          },
+        ],
+        languages: [
+          { id: "l1", language: "🌐 Español", level: "Nativo" },
+          { id: "l2", language: "🌐 Inglés", level: "C1 Avanzado Profesional" },
+          { id: "l3", language: "Portugués", level: "B2 Intermedio Alto" },
+          { id: "l4", language: "Francés", level: "B1 Intermedio Conversacional" },
+          { id: "l5", language: "Alemán", level: "A2 Básico Técnico" },
+        ],
+      },
+      defaultLanguage: "en",
+    });
+
+    const doc = buildCvExportDocument({
+      draft,
+      user: {
+        ...sampleUser,
+        skills: [
+          { name: "🛠️ TypeScript", category: "🛠️ Languages" },
+          { name: "React ● Hooks", category: "🛠️ Languages" },
+          { name: "JavaScript", category: "🛠️ Languages" },
+          { name: "HTML5 & CSS3", category: "🛠️ Languages" },
+          { name: "Tailwind CSS", category: "🛠️ Languages" },
+          { name: "GraphQL Federation", category: "🛠️ Languages" },
+          { name: "Node.js", category: "Frameworks" },
+          { name: "Next.js", category: "Frameworks" },
+        ],
+      },
+      experiences: sampleExperiences,
+      logs: sampleLogs,
+      certifications: sampleCerts,
+      storedCv: {
+        ...sampleStoredCv,
+        education: [
+          {
+            id: "edu-emoji",
+            degree: "🎓 Ingeniería Civil en Computación",
+            institution: "Universidad de Chile",
+            year: "2020",
+          },
+        ],
+        languages: [
+          { id: "l1", language: "🌐 Español", level: "Nativo" },
+          { id: "l2", language: "🌐 Inglés", level: "C1 Avanzado Profesional" },
+          { id: "l3", language: "Portugués", level: "B2 Intermedio Alto" },
+          { id: "l4", language: "Francés", level: "B1 Intermedio Conversacional" },
+          { id: "l5", language: "Alemán", level: "A2 Básico Técnico" },
+        ],
+      },
+    });
+
+    const pdf = buildCvPdfDocument(doc);
+    const rawPdf = pdf.output();
+
+    // No UTF-16BE corruption artifacts (%Ï or null-byte spaced letters)
+    expect(rawPdf).not.toContain("%Ï");
+    expect(rawPdf).not.toContain("\u0000T\u0000y\u0000p\u0000e");
+    expect(rawPdf).toContain("Languages: TypeScript");
+    expect(rawPdf).toContain("Ingeniería Civil en Computación");
+    // PDF literal strings escape parentheses as \( and \)
+    expect(rawPdf).toContain("Español \\(Nativo\\)");
+    expect(rawPdf).toContain("Alemán \\(A2 Básico Técnico\\)");
+  });
+
+  it("prevents orphan LANGUAGES header at the bottom of page 1 by moving header + content together to page 2", () => {
+    const manyExps: WorkExperience[] = Array.from({ length: 6 }, (_, idx) => ({
+      id: `exp-fill-${idx}`,
+      company: `Company ${idx + 1}`,
+      role: `Senior Software Engineer ${idx + 1}`,
+      startDate: `202${idx}-01`,
+      endDate: `202${idx}-12`,
+      isCurrent: false,
+      location: "Remote",
+      bullets: [
+        `Designed and scaled distributed frontend platform module ${idx + 1} reducing bundle size by 30%.`,
+        `Mentored team of 5 engineers and established automated testing pipelines for project ${idx + 1}.`,
+      ],
+      technologies: ["TypeScript", "React", "Firebase"],
+      createdAt: 1000 + idx,
+      updatedAt: 1000 + idx,
+    }));
+
+    const draft = buildInitialCvExportDraft({
+      user: sampleUser,
+      experiences: manyExps,
+      logs: [],
+      certifications: [],
+      storedCv: sampleStoredCv,
+      defaultLanguage: "en",
+    });
+
+    const doc = buildCvExportDocument({
+      draft,
+      user: sampleUser,
+      experiences: manyExps,
+      logs: [],
+      certifications: [],
+      storedCv: sampleStoredCv,
+    });
+
+    const pdf = buildCvPdfDocument(doc);
+    const totalPages = pdf.getNumberOfPages();
+    expect(totalPages).toBeGreaterThanOrEqual(2);
+
+    // Find which page has the LANGUAGES header and verify its content is on that same page
+    const pages = (pdf.internal as unknown as { pages: string[][] }).pages;
+    let languagesHeaderPage = -1;
+    let languagesContentPage = -1;
+    for (let p = 1; p <= totalPages; p++) {
+      const pageStream = (pages[p] || []).join("\n");
+      if (pageStream.includes("(LANGUAGES) Tj")) {
+        languagesHeaderPage = p;
+      }
+      if (pageStream.includes("Espa") && pageStream.includes("Nativo")) {
+        languagesContentPage = p;
+      }
+    }
+
+    expect(languagesHeaderPage).toBeGreaterThan(0);
+    expect(languagesContentPage).toBe(languagesHeaderPage);
   });
 });
 

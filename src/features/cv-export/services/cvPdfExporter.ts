@@ -2,18 +2,37 @@ import { jsPDF } from "jspdf";
 import { CvExportDocument } from "../types";
 
 /**
- * Normalizes text for standard WinAnsi PDF fonts (Helvetica) while preserving
- * Spanish/European accented characters, dashes, and common symbols.
+ * Strict allowlist of characters supported natively by standard WinAnsi (Windows-1252)
+ * PDF fonts (Helvetica) in jsPDF without triggering 2-byte UTF-16BE fallback.
  */
-function sanitizePdfText(raw: string): string {
-  return (raw || "")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
+const WINANSI_SAFE_CHAR_RE =
+  /[^\u0020-\u007E\u00A1-\u00FF\u20AC\u2013\u2014\u2022\u2020\u2021\u2030\u2039\u203A\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2122]/g;
+
+/**
+ * Normalizes text for standard WinAnsi PDF fonts (Helvetica) while preserving
+ * Spanish/European accented characters, dashes (—/–), middot (·), bullet (•),
+ * and stripping emojis, variation selectors, and non-WinAnsi symbols that cause
+ * jsPDF encoding corruption (%Ï) and broken character spacing.
+ */
+export function sanitizePdfText(value: string): string {
+  return (value || "")
+    .normalize("NFC")
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replace(/\u2026/g, "...")
-    .replace(/\u00A0/g, " ")
-    // Strip surrogate-pair emojis & non-WinAnsi pictographs cleanly
-    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, "")
-    .replace(/\s+/g, " ")
+    .replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ")
+    .replace(/[\u2010\u2011\u2012\u2212]/g, "-")
+    .replace(/[\u2192\u2794\u279C]/g, "->")
+    .replace(/\u2190/g, "<-")
+    // Normalize non-WinAnsi geometric bullets (e.g. ● \u25CF -> %Ï in jsPDF) to WinAnsi bullet
+    .replace(/[\u25CF\u25CB\u25AA\u25AB\u25A0\u25A1\u25B8\u25B9\u25BA\u25E6\u2023\u2043\u2219]/g, "\u2022")
+    // Strip zero-width joiners, variation selectors (\uFE0F), soft hyphens, and formatters
+    .replace(/[\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g, "")
+    // Strip surrogate-pair emojis, pictographs, dingbats, and misc technical symbols
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu, "")
+    // Final strict WinAnsi guard so jsPDF never falls back to UTF-16BE
+    .replace(WINANSI_SAFE_CHAR_RE, "")
+    .replace(/\s{2,}/g, " ")
     .trim();
 }
 
@@ -47,6 +66,8 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
 
   let y = marginTop;
 
+  const SECTION_HEADER_HEIGHT = 28; // 10pt top gap + 5pt title-to-rule + 13pt rule-to-body
+
   const ensureSpace = (neededPt: number) => {
     if (y + neededPt > pageHeight - marginBottom) {
       pdf.addPage();
@@ -54,13 +75,36 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
     }
   };
 
-  const drawSectionHeader = (title: string) => {
-    ensureSpace(34);
+  const drawText = (
+    text: string,
+    x: number,
+    yPos: number,
+    options?: Parameters<jsPDF["text"]>[3]
+  ) => {
+    const clean = sanitizePdfText(text);
+    if (!clean) return;
+    pdf.setCharSpace(0);
+    if (options) {
+      pdf.text(clean, x, yPos, options);
+    } else {
+      pdf.text(clean, x, yPos);
+    }
+  };
+
+  const drawTextWithLink = (text: string, x: number, yPos: number, url: string) => {
+    const clean = sanitizePdfText(text);
+    if (!clean) return;
+    pdf.setCharSpace(0);
+    pdf.textWithLink(clean, x, yPos, { url });
+  };
+
+  const drawSectionHeader = (title: string, minFirstItemHeight = 44) => {
+    ensureSpace(SECTION_HEADER_HEIGHT + minFirstItemHeight);
     y += 10;
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(10.5);
     pdf.setTextColor(...accentRgb);
-    pdf.text(sanitizePdfText(title).toUpperCase(), marginX, y);
+    drawText(sanitizePdfText(title).toUpperCase(), marginX, y);
     y += 5;
     pdf.setDrawColor(...dividerRgb);
     pdf.setLineWidth(isExecutive ? 1.1 : 0.6);
@@ -89,11 +133,12 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
     pdf.setFont("helvetica", opts.fontStyle ?? "normal");
     pdf.setFontSize(fontSize);
     pdf.setTextColor(...(opts.color ?? bodyRgb));
+    pdf.setCharSpace(0);
 
     const lines: string[] = pdf.splitTextToSize(clean, maxWidth);
     for (const line of lines) {
       ensureSpace(lineHeight + 2);
-      pdf.text(line, x, y);
+      drawText(line, x, y);
       y += lineHeight;
     }
   };
@@ -103,25 +148,36 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(isExecutive ? 20 : 18);
   pdf.setTextColor(...darkRgb);
+  pdf.setCharSpace(0);
 
-  if (isExecutive) {
-    pdf.text(displayName, marginX, y);
-  } else {
-    pdf.text(displayName, pageWidth / 2, y, { align: "center" });
-  }
-  y += isExecutive ? 18 : 16;
+  const nameLines: string[] = pdf.splitTextToSize(displayName, contentWidth);
+  nameLines.forEach((nLine) => {
+    if (isExecutive) {
+      drawText(nLine, marginX, y);
+    } else {
+      drawText(nLine, pageWidth / 2, y, { align: "center" });
+    }
+    y += isExecutive ? 20 : 18;
+  });
+  y -= 2;
 
   if (doc.contact.headline) {
     const cleanHeadline = sanitizePdfText(doc.contact.headline);
-    pdf.setFont("helvetica", isExecutive ? "bold" : "normal");
-    pdf.setFontSize(11);
-    pdf.setTextColor(...(isExecutive ? accentRgb : mutedRgb));
-    if (isExecutive) {
-      pdf.text(cleanHeadline, marginX, y);
-    } else {
-      pdf.text(cleanHeadline, pageWidth / 2, y, { align: "center" });
+    if (cleanHeadline) {
+      pdf.setFont("helvetica", isExecutive ? "bold" : "normal");
+      pdf.setFontSize(11);
+      pdf.setTextColor(...(isExecutive ? accentRgb : mutedRgb));
+      pdf.setCharSpace(0);
+      const headlineLines: string[] = pdf.splitTextToSize(cleanHeadline, contentWidth);
+      headlineLines.forEach((hLine) => {
+        if (isExecutive) {
+          drawText(hLine, marginX, y);
+        } else {
+          drawText(hLine, pageWidth / 2, y, { align: "center" });
+        }
+        y += 15;
+      });
     }
-    y += 15;
   }
 
   // Contact items with inline clickable links
@@ -180,15 +236,16 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
       row.forEach((item, idx) => {
         if (idx > 0) {
           pdf.setTextColor(148, 163, 184);
+          pdf.setCharSpace(0);
           pdf.text(separator, cursorX, y);
           cursorX += sepWidth;
         }
         if (item.url) {
           pdf.setTextColor(...(isExecutive ? accentRgb : bodyRgb));
-          pdf.textWithLink(item.label, cursorX, y, { url: item.url });
+          drawTextWithLink(item.label, cursorX, y, item.url);
         } else {
           pdf.setTextColor(...mutedRgb);
-          pdf.text(item.label, cursorX, y);
+          drawText(item.label, cursorX, y);
         }
         cursorX += item.width;
       });
@@ -214,7 +271,7 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
     }
 
     if (section === "experiences" && doc.experiences.length > 0) {
-      drawSectionHeader(doc.labels.experiences);
+      drawSectionHeader(doc.labels.experiences, 46);
 
       doc.experiences.forEach((exp, expIdx) => {
         // Keep role + company + first line together
@@ -227,6 +284,7 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(10.5);
         pdf.setTextColor(...darkRgb);
+        pdf.setCharSpace(0);
 
         const periodWidth = cleanPeriod ? pdf.getTextWidth(cleanPeriod) + 14 : 0;
         const maxRoleWidth = Math.max(180, contentWidth - periodWidth);
@@ -236,14 +294,14 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
           pdf.setFont("helvetica", isExecutive ? "bold" : "normal");
           pdf.setFontSize(9);
           pdf.setTextColor(...mutedRgb);
-          pdf.text(cleanPeriod, pageWidth - marginX, y, { align: "right" });
+          drawText(cleanPeriod, pageWidth - marginX, y, { align: "right" });
         }
 
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(10.5);
         pdf.setTextColor(...darkRgb);
         roleLines.forEach((rLine) => {
-          pdf.text(rLine, marginX, y);
+          drawText(rLine, marginX, y);
           y += 13;
         });
 
@@ -256,10 +314,11 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
           pdf.setFont("helvetica", isExecutive ? "bold" : "italic");
           pdf.setFontSize(9.5);
           pdf.setTextColor(...(isExecutive ? accentRgb : mutedRgb));
+          pdf.setCharSpace(0);
           const companyLines: string[] = pdf.splitTextToSize(companyLine, contentWidth);
           companyLines.forEach((cLine) => {
             ensureSpace(13);
-            pdf.text(cLine, marginX, y);
+            drawText(cLine, marginX, y);
             y += 13;
           });
         }
@@ -272,16 +331,17 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
             const bulletWidth = contentWidth - 14;
             pdf.setFont("helvetica", "normal");
             pdf.setFontSize(9.3);
+            pdf.setCharSpace(0);
             const wrapped: string[] = pdf.splitTextToSize(cleanBullet, bulletWidth);
             ensureSpace(wrapped.length * 12.5 + 4);
 
             pdf.setTextColor(...accentRgb);
-            pdf.text("•", marginX + 2, y);
+            drawText("\u2022", marginX + 2, y);
             pdf.setTextColor(...bodyRgb);
 
             wrapped.forEach((wLine) => {
               ensureSpace(13);
-              pdf.text(wLine, bulletIndent, y);
+              drawText(wLine, bulletIndent, y);
               y += 12.6;
             });
             y += 1.5;
@@ -314,9 +374,11 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
 
       if (doc.groupSkillsByCategory && doc.skillGroups.length > 1) {
         doc.skillGroups.forEach((group) => {
-          const prefix = sanitizePdfText(`${group.category}: `);
+          const category = sanitizePdfText(group.category);
           const items = sanitizePdfText(group.items.join(" · "));
-          drawWrappedText(`${prefix}${items}`, {
+          if (!items) return;
+          const lineText = category ? `${category}: ${items}` : items;
+          drawWrappedText(lineText, {
             fontSize: 9.2,
             lineHeight: 13,
             color: bodyRgb,
@@ -341,15 +403,18 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
           .join(" · ");
         const full = meta ? `${cert.name} — ${meta}` : cert.name;
         const clean = sanitizePdfText(full);
+        if (!clean) return;
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(9.2);
+        pdf.setCharSpace(0);
         const wrapped: string[] = pdf.splitTextToSize(clean, contentWidth - 14);
         ensureSpace(wrapped.length * 12.5 + 4);
         pdf.setTextColor(...accentRgb);
-        pdf.text("•", marginX + 2, y);
+        drawText("\u2022", marginX + 2, y);
         pdf.setTextColor(...bodyRgb);
         wrapped.forEach((line) => {
-          pdf.text(line, marginX + 12, y);
+          ensureSpace(13);
+          drawText(line, marginX + 12, y);
           y += 12.5;
         });
         y += 2;
@@ -362,15 +427,18 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
         const meta = [edu.institution, edu.year, edu.status].filter(Boolean).join(" · ");
         const full = meta ? `${edu.degree} — ${meta}` : edu.degree;
         const clean = sanitizePdfText(full);
+        if (!clean) return;
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(9.2);
+        pdf.setCharSpace(0);
         const wrapped: string[] = pdf.splitTextToSize(clean, contentWidth - 14);
         ensureSpace(wrapped.length * 12.5 + 4);
         pdf.setTextColor(...accentRgb);
-        pdf.text("•", marginX + 2, y);
+        drawText("\u2022", marginX + 2, y);
         pdf.setTextColor(...bodyRgb);
         wrapped.forEach((line) => {
-          pdf.text(line, marginX + 12, y);
+          ensureSpace(13);
+          drawText(line, marginX + 12, y);
           y += 12.5;
         });
         y += 2;
