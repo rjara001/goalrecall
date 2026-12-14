@@ -11,6 +11,7 @@ import {
   JobOffer,
   JobOfferStatus,
   OfferRequirementItem,
+  OfferRequirementPriority,
   OfferTailoredSelection,
 } from "../../../types/offer";
 import {
@@ -21,7 +22,11 @@ import {
 import { useI18n } from "../../../i18n";
 import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
 import { getOfferEntitlements } from "../services/offerEntitlements";
-import { getOfferDisplayTitle, parseOfferInput } from "../services/offerParser";
+import {
+  createManualRequirement,
+  getOfferDisplayTitle,
+  parseOfferInput,
+} from "../services/offerParser";
 import { OfferSortOrder, sortOffersByCreatedAt } from "../services/offerSorting";
 import { OfferHonestReviewPanel } from "./OfferHonestReviewPanel";
 import { OfferIngestModal } from "./OfferIngestModal";
@@ -105,6 +110,9 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
   const [activeTab, setActiveTab] = useState<DetailTab>("honest_review");
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
+  const [manualReqLabel, setManualReqLabel] = useState("");
+  const [manualReqPriority, setManualReqPriority] =
+    useState<OfferRequirementPriority>("must_have");
   const [isBusy, setIsBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
@@ -324,6 +332,19 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     }
   };
 
+  const handleAddManualRequirement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = manualReqLabel.trim();
+    if (!clean || !computedForCurrent || isBusy) return;
+    const item = createManualRequirement(clean, manualReqPriority, "general");
+    const currentReqs = computedForCurrent.requirements;
+    const deduped = currentReqs.some((r) => r.normalizedKey === item.normalizedKey)
+      ? currentReqs
+      : [...currentReqs, item];
+    setManualReqLabel("");
+    await handleUpdateRequirements(deduped);
+  };
+
   const handleOpenCanonicalExport = (focused: boolean) => {
     if (!onOpenCvExport) return;
     if (!focused || !currentOffer) {
@@ -396,98 +417,128 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         />
       ) : (
         <>
-          <div className="a-viewport">
-            {/* Barra superior (.a-bar) */}
-            <div className="a-bar">
-              <div className="a-selector">
-                <span className="dot" aria-hidden="true" />
-                <span className="title">
+          <div className="c-viewport">
+            {/* Cabecera (.c-top) */}
+            <div className="c-top">
+              <div className="min-w-0">
+                <h1 className="c-title">
                   {headerTitle
                     ? `${headerTitle.primaryTitle}${
                         currentOffer?.company ? ` · ${currentOffer.company}` : ""
                       }`
                     : isEn
-                      ? "No offers yet"
-                      : "Sin ofertas"}
-                </span>
-                <span className="chev">
-                  ▾ {offers.length}{" "}
-                  {isEn
-                    ? offers.length === 1
-                      ? "offer"
-                      : "offers"
-                    : offers.length === 1
-                      ? "oferta"
-                      : "ofertas"}
-                </span>
-                {offers.length > 0 && (
-                  <select
-                    aria-label={isEn ? "Select active offer" : "Seleccionar oferta activa"}
-                    value={currentOffer?.id || ""}
-                    onChange={(e) => setSelectedOfferId(e.target.value)}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  >
-                    {sortOffersByCreatedAt(offers, sortOrder).map((o) => {
-                      const t = getOfferDisplayTitle(o);
-                      return (
-                        <option key={o.id} value={o.id}>
-                          {t.primaryTitle}
-                          {o.company ? ` · ${o.company}` : ""}
-                        </option>
-                      );
-                    })}
-                  </select>
-                )}
+                      ? "Job Offers & Match"
+                      : "Ofertas & Match"}
+                </h1>
+                <div className="c-sub flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  {currentOffer && computedForCurrent ? (
+                    <>
+                      <span>
+                        {isEn
+                          ? `${computedForCurrent.alignment.counts.total} requirements detected · ${computedForCurrent.alignment.counts.matched} covered by your history · ${computedForCurrent.alignment.counts.gap} missing · ${computedForCurrent.alignment.counts.partial} close`
+                          : `${computedForCurrent.alignment.counts.total} requisitos detectados · ${computedForCurrent.alignment.counts.matched} cubiertos por tu historial · ${computedForCurrent.alignment.counts.gap} ${
+                              computedForCurrent.alignment.counts.gap === 1
+                                ? "te falta"
+                                : "te faltan"
+                            } · ${computedForCurrent.alignment.counts.partial} ${
+                              computedForCurrent.alignment.counts.partial === 1
+                                ? "cercano"
+                                : "cercanos"
+                            }`}
+                      </span>
+                      {currentOffer.url && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={currentOffer.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-accent hover:text-accent-hover underline decoration-border-strong"
+                          >
+                            <span>{isEn ? "Open link" : "Ver enlace"}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span>
+                      {isEn
+                        ? "Add a job offer to start curating requirements against your real history."
+                        : "Agrega una oferta laboral para contrastar requisitos con tu historial real."}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {computedForCurrent && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="a-chip ok">
-                    {computedForCurrent.alignment.counts.matched}{" "}
-                    {isEn ? "in history" : "en tu historial"}
-                  </span>
-                  <span className="a-chip warn">
-                    {computedForCurrent.alignment.counts.partial}{" "}
-                    {isEn
-                      ? "close"
-                      : computedForCurrent.alignment.counts.partial === 1
-                        ? "cercano"
-                        : "cercanos"}
-                  </span>
-                  <span className="a-chip bad">
-                    {computedForCurrent.alignment.counts.gap}{" "}
-                    {isEn
-                      ? "missing"
-                      : computedForCurrent.alignment.counts.gap === 1
-                        ? "te falta"
-                        : "te faltan"}
-                  </span>
-                </div>
-              )}
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {currentOffer && (
+                  <>
+                    <label className="sr-only" htmlFor="offer-status-select">
+                      {isEn ? "Offer status" : "Estado"}
+                    </label>
+                    <select
+                      id="offer-status-select"
+                      disabled={isBusy}
+                      value={currentOffer.status}
+                      onChange={(e) =>
+                        void handleStatusChange(e.target.value as JobOfferStatus)
+                      }
+                      className="px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border focus:border-border-strong focus:outline-none font-mono text-[11.5px] font-medium text-text-primary"
+                    >
+                      {ALL_OFFER_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {getOfferStatusLabel(st, language)}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
 
-              <button
-                type="button"
-                onClick={() => setIsNewModalOpen(true)}
-                className="a-btn primary ml-auto inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{isEn ? "New offer" : "Nueva oferta"}</span>
-              </button>
+                {currentOffer && onOpenCvExport && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCanonicalExport(true)}
+                    className="c-btn"
+                  >
+                    {isEn ? "Export CV" : "Exportar CV"}
+                  </button>
+                )}
+
+                {currentOffer && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleRecalculateAlignment()}
+                    className="c-btn primary disabled:opacity-40"
+                  >
+                    {isEn ? "Recalculate with history" : "Recalcular con tu historial"}
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Aviso de Plan Free (.a-notice) */}
+            {/* Aviso de Plan Free (compacto, descartable) */}
             {entitlements.isGracefulDowngrade &&
               entitlements.downgradeNotice &&
               !isNoticeDismissed && (
-                <div className="a-notice">
+                <div
+                  className="mx-5 mt-3.5 px-3.5 py-2 rounded-[8px] border border-border flex items-center justify-between gap-3 text-[12px]"
+                  style={{
+                    background: "var(--warning-bg)",
+                    color: "var(--text)",
+                  }}
+                >
                   <span>
-                    <b>{isEn ? "Free Plan:" : "Plan Free:"}</b>{" "}
+                    <b style={{ color: "var(--warning)" }}>
+                      {isEn ? "Free Plan:" : "Plan Free:"}
+                    </b>{" "}
                     {entitlements.downgradeNotice}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsNoticeDismissed(true)}
-                    className="a-btn ghost shrink-0"
+                    className="c-btn ghost shrink-0"
                     style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}
                   >
                     {isEn ? "Got it" : "Entendido"}
@@ -505,98 +556,19 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
               </div>
             )}
 
-            {/* Cuerpo en Grid de 2 columnas (.a-body: 300px 1fr) */}
-            <div className="a-body">
-              <OfferListSidebar
-                offers={offers}
-                filteredOffers={filteredOffers}
-                selectedOfferId={currentOffer?.id || ""}
-                onSelectOffer={setSelectedOfferId}
-                statusFilter={statusFilter}
-                onChangeStatusFilter={setStatusFilter}
-                searchQuery={searchQuery}
-                onChangeSearchQuery={setSearchQuery}
-                sortOrder={sortOrder}
-                onChangeSortOrder={setSortOrder}
-                onOpenNewOffer={() => setIsNewModalOpen(true)}
-                language={language}
-              />
-
-              <main className="a-detail">
+            {/* Cuerpo (.c-body): 1fr | 340px */}
+            <div className="c-body">
+              <div className="c-main">
                 {currentOffer && computedForCurrent && headerTitle ? (
                   <>
-                    {/* Cabecera de detalle (.a-detail-head) */}
-                    <div className="a-detail-head">
-                      <div className="min-w-0">
-                        <h1 className="a-detail-title">{headerTitle.primaryTitle}</h1>
-                        <div className="a-detail-sub flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                          {currentOffer.company && <b>{currentOffer.company}</b>}
-                          {currentOffer.company &&
-                            (currentOffer.modality || currentOffer.location) && (
-                              <span aria-hidden="true">·</span>
-                            )}
-                          {currentOffer.modality && <span>{currentOffer.modality}</span>}
-                          {currentOffer.modality && currentOffer.location && (
-                            <span aria-hidden="true">·</span>
-                          )}
-                          {currentOffer.location && <span>{currentOffer.location}</span>}
-                          {currentOffer.url && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <a
-                                href={currentOffer.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-accent hover:text-accent-hover underline decoration-border-strong"
-                              >
-                                <span>{isEn ? "Open link" : "Ver enlace"}</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <label className="sr-only" htmlFor="offer-status-select">
-                          {isEn ? "Offer status" : "Estado"}
-                        </label>
-                        <select
-                          id="offer-status-select"
-                          disabled={isBusy}
-                          value={currentOffer.status}
-                          onChange={(e) =>
-                            void handleStatusChange(e.target.value as JobOfferStatus)
-                          }
-                          className="px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border focus:border-border-strong focus:outline-none font-mono text-[11.5px] font-medium text-text-primary"
-                        >
-                          {ALL_OFFER_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {getOfferStatusLabel(st, language)}
-                            </option>
-                          ))}
-                        </select>
-
-                        {onOpenCvExport && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenCanonicalExport(true)}
-                            className="a-btn"
-                          >
-                            {isEn ? "Export CV" : "Exportar CV"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 4 Pestañas (.a-tabs) */}
-                    <div className="a-tabs" role="tablist">
+                    {/* Pestañas de detalle (.c-tabs) */}
+                    <div className="c-tabs" role="tablist">
                       <button
                         type="button"
                         role="tab"
                         aria-selected={activeTab === "honest_review"}
                         onClick={() => setActiveTab("honest_review")}
-                        className={`a-tab ${activeTab === "honest_review" ? "active" : ""}`}
+                        className={`c-tab ${activeTab === "honest_review" ? "active" : ""}`}
                       >
                         {isEn ? "Requirements analysis" : "Análisis de requisitos"}
                       </button>
@@ -605,7 +577,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         role="tab"
                         aria-selected={activeTab === "cv_selection"}
                         onClick={() => setActiveTab("cv_selection")}
-                        className={`a-tab ${activeTab === "cv_selection" ? "active" : ""}`}
+                        className={`c-tab ${activeTab === "cv_selection" ? "active" : ""}`}
                       >
                         {isEn ? "CV Selection" : "Selección de CV"}
                       </button>
@@ -614,7 +586,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         role="tab"
                         aria-selected={activeTab === "details"}
                         onClick={() => setActiveTab("details")}
-                        className={`a-tab ${activeTab === "details" ? "active" : ""}`}
+                        className={`c-tab ${activeTab === "details" ? "active" : ""}`}
                       >
                         {isEn ? "Details & Notes" : "Ficha y notas"}
                       </button>
@@ -623,88 +595,85 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         role="tab"
                         aria-selected={activeTab === "qa"}
                         onClick={() => setActiveTab("qa")}
-                        className={`a-tab ${activeTab === "qa" ? "active" : ""}`}
+                        className={`c-tab ${activeTab === "qa" ? "active" : ""}`}
                       >
                         {isEn ? "Questions (Q&A)" : "Preguntas (Q&A)"}
                       </button>
                     </div>
 
-                    {/* Contenido de pestaña */}
-                    <div>
-                      {activeTab === "honest_review" && (
-                        <OfferHonestReviewPanel
-                          offer={currentOffer}
-                          alignment={computedForCurrent.alignment}
-                          requirements={computedForCurrent.requirements}
-                          onRecalculate={handleRecalculateAlignment}
-                          onUpdateRequirements={handleUpdateRequirements}
-                          isBusy={isBusy}
-                          language={language}
-                        />
-                      )}
+                    {activeTab === "honest_review" && (
+                      <OfferHonestReviewPanel
+                        offer={currentOffer}
+                        alignment={computedForCurrent.alignment}
+                        requirements={computedForCurrent.requirements}
+                        onRecalculate={handleRecalculateAlignment}
+                        onUpdateRequirements={handleUpdateRequirements}
+                        isBusy={isBusy}
+                        language={language}
+                      />
+                    )}
 
-                      {activeTab === "cv_selection" && draftSelection && (
-                        <OfferTailoredSelectionPanel
-                          offer={currentOffer}
-                          selection={draftSelection}
-                          onChangeSelection={(next) => {
-                            setDraftSelection(next);
-                            setIsSelectionDirty(true);
-                          }}
-                          onSaveSelection={handleSaveSelection}
-                          onOpenCanonicalExport={handleOpenCanonicalExport}
-                          user={user}
-                          experiences={experiences}
-                          logs={logs}
-                          certifications={certifications}
-                          storedCv={storedCv}
-                          entitlements={entitlements}
-                          isDirty={isSelectionDirty}
-                          isSaving={isBusy}
-                          language={language}
-                        />
-                      )}
+                    {activeTab === "cv_selection" && draftSelection && (
+                      <OfferTailoredSelectionPanel
+                        offer={currentOffer}
+                        selection={draftSelection}
+                        onChangeSelection={(next) => {
+                          setDraftSelection(next);
+                          setIsSelectionDirty(true);
+                        }}
+                        onSaveSelection={handleSaveSelection}
+                        onOpenCanonicalExport={handleOpenCanonicalExport}
+                        user={user}
+                        experiences={experiences}
+                        logs={logs}
+                        certifications={certifications}
+                        storedCv={storedCv}
+                        entitlements={entitlements}
+                        isDirty={isSelectionDirty}
+                        isSaving={isBusy}
+                        language={language}
+                      />
+                    )}
 
-                      {activeTab === "details" && (
-                        <OfferMetadataEditor
-                          offer={currentOffer}
-                          onSaveMetadata={handleSaveMetadata}
-                          onArchiveOffer={(o) =>
-                            handleSaveMetadata({ ...o, status: "archived" })
-                          }
-                          onDeleteOffer={handleDelete}
-                          isBusy={isBusy}
-                          language={language}
-                        />
-                      )}
+                    {activeTab === "details" && (
+                      <OfferMetadataEditor
+                        offer={currentOffer}
+                        onSaveMetadata={handleSaveMetadata}
+                        onArchiveOffer={(o) =>
+                          handleSaveMetadata({ ...o, status: "archived" })
+                        }
+                        onDeleteOffer={handleDelete}
+                        isBusy={isBusy}
+                        language={language}
+                      />
+                    )}
 
-                      {activeTab === "qa" && (
-                        <OfferQaTabPanel
-                          offer={currentOffer}
-                          qaEntries={qaEntries}
-                          onCreateQaEntry={
-                            onCreateQaEntry ||
-                            (async () => {
-                              throw new Error("Q&A Bank handler no disponible.");
-                            })
-                          }
-                          onUpdateQaEntry={
-                            onUpdateQaEntry ||
-                            (async () => {
-                              throw new Error("Q&A Bank handler no disponible.");
-                            })
-                          }
-                          onIncrementQaUsage={
-                            onIncrementQaUsage || (async () => undefined)
-                          }
-                          onOpenGlobalBank={() => setActiveSection("qa_bank")}
-                          language={language}
-                        />
-                      )}
-                    </div>
+                    {activeTab === "qa" && (
+                      <OfferQaTabPanel
+                        offer={currentOffer}
+                        qaEntries={qaEntries}
+                        onCreateQaEntry={
+                          onCreateQaEntry ||
+                          (async () => {
+                            throw new Error("Q&A Bank handler no disponible.");
+                          })
+                        }
+                        onUpdateQaEntry={
+                          onUpdateQaEntry ||
+                          (async () => {
+                            throw new Error("Q&A Bank handler no disponible.");
+                          })
+                        }
+                        onIncrementQaUsage={
+                          onIncrementQaUsage || (async () => undefined)
+                        }
+                        onOpenGlobalBank={() => setActiveSection("qa_bank")}
+                        language={language}
+                      />
+                    )}
                   </>
                 ) : (
-                  <div className="border border-border rounded-[9px] bg-[#FFFBF8] p-10 text-center space-y-4">
+                  <div className="c-side-card text-center py-10 space-y-4">
                     <h2 className="font-heading text-[22px] font-semibold tracking-[-0.01em] leading-[1.2] text-text-primary">
                       {isEn
                         ? "No job opportunities saved yet"
@@ -718,7 +687,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsNewModalOpen(true)}
-                      className="a-btn primary inline-flex items-center gap-1.5"
+                      className="c-btn primary inline-flex items-center gap-1.5"
                     >
                       <Plus className="w-4 h-4" />
                       <span>
@@ -727,7 +696,81 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     </button>
                   </div>
                 )}
-              </main>
+              </div>
+
+              {/* Columna lateral (.c-side) */}
+              <aside className="c-side">
+                <OfferListSidebar
+                  offers={offers}
+                  filteredOffers={filteredOffers}
+                  selectedOfferId={currentOffer?.id || ""}
+                  onSelectOffer={setSelectedOfferId}
+                  statusFilter={statusFilter}
+                  onChangeStatusFilter={setStatusFilter}
+                  searchQuery={searchQuery}
+                  onChangeSearchQuery={setSearchQuery}
+                  sortOrder={sortOrder}
+                  onChangeSortOrder={setSortOrder}
+                  onOpenNewOffer={() => setIsNewModalOpen(true)}
+                  language={language}
+                />
+
+                {currentOffer && (
+                  <div className="c-side-card">
+                    <div className="c-side-title">
+                      <span>
+                        {isEn
+                          ? "Add requirement manually"
+                          : "Añadir requisito manualmente"}
+                      </span>
+                      <select
+                        aria-label={isEn ? "Requirement priority" : "Prioridad"}
+                        value={manualReqPriority}
+                        onChange={(e) =>
+                          setManualReqPriority(
+                            e.target.value as OfferRequirementPriority
+                          )
+                        }
+                        className="px-1.5 py-0.5 rounded-[4px] bg-canvas border border-border font-mono text-[10px] text-text-2 normal-case tracking-normal focus:outline-none"
+                      >
+                        <option value="must_have">
+                          {isEn ? "Required" : "Requerido"}
+                        </option>
+                        <option value="nice_to_have">
+                          {isEn ? "Nice to have" : "Deseable"}
+                        </option>
+                      </select>
+                    </div>
+                    <form onSubmit={handleAddManualRequirement} className="c-input-row">
+                      <input
+                        type="text"
+                        value={manualReqLabel}
+                        onChange={(e) => setManualReqLabel(e.target.value)}
+                        placeholder={
+                          isEn ? "E.g. Java, Kubernetes…" : "Ej. Java, Kubernetes…"
+                        }
+                        className="c-input"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!manualReqLabel.trim() || isBusy}
+                        className="c-btn primary disabled:opacity-40"
+                        aria-label={isEn ? "Add requirement" : "Añadir requisito"}
+                      >
+                        +
+                      </button>
+                    </form>
+                    <p
+                      className="mt-2 leading-snug"
+                      style={{ fontSize: "11px", color: "var(--text-2)" }}
+                    >
+                      {isEn
+                        ? "Manual requirements are cross-checked against your history just like AI-detected ones."
+                        : "Los requisitos manuales se cruzan con tu historial igual que los detectados por la IA."}
+                    </p>
+                  </div>
+                )}
+              </aside>
             </div>
           </div>
 
