@@ -56,6 +56,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setProfileSaveError(null);
+      // Al reabrir, descartar ediciones no guardadas y recargar valores actuales del perfil.
+      if (currentUser) {
+        setEditName(currentUser.name);
+        setEditUsername(currentUser.username || "");
+        setEditTitle(currentUser.title);
+        setEditBio(currentUser.bio);
+        setEditLocation(currentUser.location);
+      }
     }
   }, [isOpen]);
 

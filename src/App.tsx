@@ -219,6 +219,7 @@ export default function App() {
           onOpenShareModal={() => modals.setIsShareModalOpen(true)}
           onOpenSettings={() => modals.setIsSettingsOpen(true)}
           onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
+          onOpenProfile={() => modals.setIsAuthOpen(true)}
           onLogout={workspace.handleLogout}
           isMobileOpen={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}

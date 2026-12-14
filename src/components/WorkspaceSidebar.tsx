@@ -15,6 +15,7 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  UserCog,
   X,
 } from "lucide-react";
 import { UserProfile } from "../types";
@@ -33,6 +34,7 @@ interface SidebarExtraLabels {
   exportCv: string;
   shareShowcase: string;
   closeNav: string;
+  editProfile: string;
 }
 
 const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
@@ -46,6 +48,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "Exportar CV",
     shareShowcase: "Compartir enlace",
     closeNav: "Cerrar menú",
+    editProfile: "Editar perfil (nombre, título, ubicación)",
   },
   en: {
     privateWorkspace: "Private workspace",
@@ -57,6 +60,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "Export CV",
     shareShowcase: "Share link",
     closeNav: "Close navigation",
+    editProfile: "Edit profile (name, title, location)",
   },
   pt: {
     privateWorkspace: "Espaço privado",
@@ -68,6 +72,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "Exportar CV",
     shareShowcase: "Compartilhar link",
     closeNav: "Fechar menu",
+    editProfile: "Editar perfil (nome, cargo, localização)",
   },
   fr: {
     privateWorkspace: "Espace privé",
@@ -79,6 +84,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "Exporter le CV",
     shareShowcase: "Partager le lien",
     closeNav: "Fermer le menu",
+    editProfile: "Modifier le profil (nom, titre, localisation)",
   },
   de: {
     privateWorkspace: "Privater Bereich",
@@ -90,6 +96,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "CV exportieren",
     shareShowcase: "Link teilen",
     closeNav: "Menü schließen",
+    editProfile: "Profil bearbeiten (Name, Titel, Standort)",
   },
   ja: {
     privateWorkspace: "プライベート空間",
@@ -101,6 +108,7 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     exportCv: "履歴書を出力",
     shareShowcase: "リンクを共有",
     closeNav: "メニューを閉じる",
+    editProfile: "プロフィールを編集（氏名・肩書き・所在地）",
   },
 };
 
@@ -119,6 +127,7 @@ export interface WorkspaceSidebarProps {
   onOpenShareModal: () => void;
   onOpenSettings: () => void;
   onOpenAvatarModal: () => void;
+  onOpenProfile: () => void;
   onLogout: () => void;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
@@ -139,6 +148,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   onOpenShareModal,
   onOpenSettings,
   onOpenAvatarModal,
+  onOpenProfile,
   onLogout,
   isMobileOpen,
   onCloseMobile,
@@ -462,14 +472,23 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             </span>
           </button>
 
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-text-primary truncate leading-tight">
-              {user.name}
-            </p>
-            <p className="font-mono text-[12px] text-text-secondary truncate leading-tight mt-0.5">
-              {user.email || user.title || t.nav.guest}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigateAndClose(onOpenProfile)}
+            className="group min-w-0 flex-1 flex items-center gap-1.5 text-left px-1.5 py-1 -my-1 rounded-[6px] hover:bg-accent-subtle transition-colors"
+            title={labels.editProfile}
+            aria-label={labels.editProfile}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-text-primary truncate leading-tight">
+                {user.name}
+              </span>
+              <span className="block font-mono text-[12px] text-text-secondary truncate leading-tight mt-0.5">
+                {user.email || user.title || t.nav.guest}
+              </span>
+            </span>
+            <UserCog className="w-3.5 h-3.5 shrink-0 text-text-secondary group-hover:text-accent transition-colors" />
+          </button>
 
           <button
             type="button"

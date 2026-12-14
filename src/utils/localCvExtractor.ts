@@ -103,9 +103,9 @@ export function extractCvDataLocally(rawText: string, fileName?: string): LocalE
     }
   }
   if (!location) {
-    if (/\b(?:Santiago)\b/i.test(rawText) && /\b(?:Chile)\b/i.test(rawText)) {
-      location = "Santiago, Chile";
-    } else if (/\b(?:Remote|Remoto)\b/i.test(lines.slice(0, 45).join(" "))) {
+    // Sin ubicación explícita en cabecera → no inferir desde menciones sueltas
+    // (p. ej. instituciones educativas o empleos pasados). Solo "Remoto" como señal clara.
+    if (/\b(?:Remote|Remoto)\b/i.test(lines.slice(0, 45).join(" "))) {
       location = "Remoto";
     }
   }

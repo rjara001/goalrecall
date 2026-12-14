@@ -61,7 +61,8 @@ Idiomas soportados en la interfaz, `/docs` y `/features`: **Español (`es`)**, *
 ## Arranque Local y Scripts Útiles
 
 ### Requisitos previos
-- Node.js 20+ y `npm` (o `bun` para ejecutar tests rápidos).
+- Node.js 20+ y `npm`.
+- [Bun](https://bun.sh) para la suite de tests: el runner del proyecto es **`bun test`** (los tests importan de `bun:test`). **No se usa Vitest.** CI lo instala con `oven-sh/setup-bun`.
 - Archivo `.env` basado en `.env.example` (ver `docs/ci-cd-setup.md` para claves de Firebase, Gemini y variables opcionales de Myfeedin).
 
 ### Comandos principales
@@ -79,8 +80,11 @@ npm run check:ports
 # Levantar emuladores de Firebase (Auth + Firestore)
 npm run emulators
 
-# Ejecutar suite de pruebas unitarias
-npm test
+# Ejecutar suite de pruebas unitarias (bun test; NO Vitest)
+npm test                      # equivale a `bun test`
+bun test src/ruta/archivo.test.ts   # un archivo concreto
+# Sin Bun instalado localmente (descarga Bun la primera vez; requiere red):
+npx -y bun test
 
 # Validación de tipos TypeScript (cliente y Cloud Functions)
 npm run lint

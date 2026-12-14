@@ -104,6 +104,30 @@ describe("cvImportMapper", () => {
     expect(result.updatedUser?.name).toBe("Jane Doe");
   });
 
+  it("preserves currentUser.location when extracted location is empty or whitespace", () => {
+    const currentUser: UserProfile = {
+      id: "usr-2",
+      name: "Jane",
+      email: "jane@example.com",
+      avatar: "",
+      title: "",
+      bio: "",
+      location: "Valparaíso, Chile",
+      skills: [],
+    };
+
+    for (const extractedLocation of ["", "   "]) {
+      const result = buildWorkspaceImportFromCv({
+        extractedCv: { ...baseCv, contact: { ...baseCv.contact, location: extractedLocation } },
+        selectedBullets: [],
+        existingExperiences: [],
+        currentUser,
+        sourceFileName: "jane.pdf",
+      });
+      expect(result.updatedUser?.location).toBe("Valparaíso, Chile");
+    }
+  });
+
   it("immutably updates pending fields and recalculates completeness score", () => {
     const result = computeUpdatedCvField(
       baseCv,

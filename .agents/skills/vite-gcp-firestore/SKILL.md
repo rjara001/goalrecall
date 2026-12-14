@@ -200,6 +200,8 @@ service cloud.firestore {
 
 ### FASE 3: Verificación y Hook
 
+> **Test runner de este repo: `bun test` (NO Vitest).** Los tests importan `describe/it/expect` desde `"bun:test"`. En planes y validaciones usar `npm test` / `bun test` (o `npx -y bun test` si Bun no está instalado localmente; requiere red la primera vez). Nunca escribir `npx vitest run` en planes de `docs/issues/`.
+
 1. Crear archivo `firestore.rules` en raíz del proyecto con reglas tipo anterior.
 2. Ejecutar `firebase emulators:start --only firestore` y verificar que las reglas pasen.
 3. Revisar que todos los nuevos `.ts` en `functions/src/` tengan:

@@ -141,7 +141,7 @@ export function buildWorkspaceImportFromCv({
         title: extractedCv.contact.headline || currentUser.title,
         email: extractedCv.contact.email || currentUser.email,
         bio: extractedCv.summary || currentUser.bio,
-        location: extractedCv.contact.location || currentUser.location,
+        location: extractedCv.contact.location?.trim() || currentUser.location || "",
         linkedin: extractedCv.contact.linkedin || currentUser.linkedin,
         github: extractedCv.contact.github || currentUser.github,
         skills: [
