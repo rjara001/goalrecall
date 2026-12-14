@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpDown, Plus, Search } from "lucide-react";
+import { ArrowUpDown, Search } from "lucide-react";
 import { JobOffer, JobOfferStatus } from "../../../types/offer";
 import { getOfferDisplayTitle } from "../services/offerParser";
 import {
@@ -24,21 +24,21 @@ export interface OfferListSidebarProps {
   language: string;
 }
 
-function getOfferStatusBadgeClasses(status: JobOfferStatus): string {
+function getOfferStatusChipClass(status: JobOfferStatus): string {
   switch (status) {
     case "advanced":
     case "offered":
     case "accepted":
-      return "bg-success-bg text-success-fg";
+    case "saved":
+      return "ok";
     case "interviewing":
     case "applied":
-      return "bg-warning-bg text-warning-fg";
+      return "warn";
     case "rejected":
-      return "bg-danger-bg text-danger-fg";
-    case "saved":
+      return "bad";
     case "archived":
     default:
-      return "bg-border text-text-secondary";
+      return "neutral";
   }
 }
 
@@ -69,38 +69,41 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
   ];
 
   return (
-    <aside className="flex flex-col border border-border rounded-[9px] bg-panel shadow-sm overflow-hidden">
-      <div className="p-4 border-b border-border space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-text-secondary">
-              {isEn ? "Job Pipeline" : "Ofertas laborales"}
-            </h2>
-            <p className="font-mono text-[12px] text-text-secondary tabular-nums mt-0.5">
-              {offers.length} {isEn ? "tracked" : offers.length === 1 ? "registrada" : "registradas"}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenNewOffer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{isEn ? "New Offer" : "Nueva oferta"}</span>
-          </button>
-        </div>
+    <aside className="a-list">
+      <div className="a-list-head">
+        <span>{isEn ? "Tracked offers" : "Ofertas registradas"}</span>
+        <span>{offers.length}</span>
+      </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onChangeSearchQuery(e.target.value)}
-              placeholder={isEn ? "Filter by role, company, or stack..." : "Buscar por cargo, empresa o stack..."}
-              className="w-full pl-8 pr-3 py-1.5 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
-            />
-          </div>
+      {/* Compact search, status filter & sort */}
+      <div className="flex flex-col gap-1.5 mb-1">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onChangeSearchQuery(e.target.value)}
+            placeholder={
+              isEn ? "Filter role, company, stack..." : "Buscar cargo, empresa, stack..."
+            }
+            className="w-full pl-8 pr-2.5 py-1.5 rounded-[7px] bg-elevated border border-border text-[12px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
+          />
+        </div>
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label={isEn ? "Filter by status" : "Filtrar por estado"}
+            value={statusFilter}
+            onChange={(e) =>
+              onChangeStatusFilter(e.target.value as "all" | JobOfferStatus)
+            }
+            className="flex-1 min-w-0 px-2 py-1 rounded-[6px] bg-elevated border border-border font-mono text-[11px] text-text-secondary focus:outline-none focus:border-border-strong"
+          >
+            {filterTabs.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={() =>
@@ -120,9 +123,9 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                   ? "Orden: más recientes primero (clic para más antiguas)"
                   : "Orden: más antiguas primero (clic para más recientes)"
             }
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border text-[12px] font-medium text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-elevated border border-border font-mono text-[11px] text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+            <ArrowUpDown className="w-3 h-3 shrink-0" />
             <span>
               {sortOrder === "newest"
                 ? isEn
@@ -134,34 +137,23 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
             </span>
           </button>
         </div>
-
-        <div className="flex items-center gap-1 flex-wrap">
-          {filterTabs.map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onChangeStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-[6px] text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? "bg-accent-subtle text-accent font-semibold"
-                    : "text-text-secondary hover:text-text-primary hover:bg-accent-subtle/60"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
-      <div className="divide-y divide-border max-h-[620px] overflow-y-auto">
+      <div className="flex flex-col gap-2 max-h-[640px] overflow-y-auto p-0.5 -m-0.5">
         {filteredOffers.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
-            <p className="text-[14px] text-text-secondary">
+          <div className="p-5 text-center rounded-[9px] border border-border bg-elevated space-y-2">
+            <p className="text-[12.5px] text-text-secondary">
               {isEn ? "No offers match this filter." : "No hay ofertas en esta vista."}
             </p>
+            {offers.length === 0 && (
+              <button
+                type="button"
+                onClick={onOpenNewOffer}
+                className="a-btn primary"
+              >
+                {isEn ? "+ New offer" : "+ Nueva oferta"}
+              </button>
+            )}
           </div>
         ) : (
           filteredOffers.map((offer) => {
@@ -174,7 +166,9 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
               language
             );
             const metaParts = [
-              secondarySubtitle && !secondarySubtitle.startsWith("http") ? secondarySubtitle : null,
+              secondarySubtitle && !secondarySubtitle.startsWith("http")
+                ? secondarySubtitle
+                : null,
               offer.modality || null,
               createdLabel,
             ].filter(Boolean);
@@ -184,54 +178,37 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                 key={offer.id}
                 type="button"
                 onClick={() => onSelectOffer(offer.id)}
-                className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
-                  isSelected
-                    ? "bg-accent-subtle"
-                    : "hover:bg-accent-subtle/50"
-                }`}
+                className={`a-offer ${isSelected ? "active" : ""}`}
               >
-                <div className="flex items-start justify-between gap-2.5">
+                <div className="row1">
+                  <div className="name">{primaryTitle}</div>
                   <span
-                    className={`font-heading text-[16px] font-semibold leading-[1.3] truncate ${
-                      isSelected ? "text-accent" : "text-text-primary"
-                    }`}
-                  >
-                    {primaryTitle}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-full px-[9px] py-[3px] font-mono font-medium text-[12px] tracking-[0.04em] leading-none ${getOfferStatusBadgeClasses(
-                      offer.status
-                    )}`}
+                    className={`a-chip ${getOfferStatusChipClass(offer.status)} shrink-0`}
+                    style={{ fontSize: "9.5px", padding: "2px 7px" }}
                   >
                     {getOfferStatusLabel(offer.status, language)}
                   </span>
                 </div>
                 {metaParts.length > 0 && (
-                  <div className="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-text-secondary truncate">
-                    {metaParts.map((part, idx) => (
-                      <React.Fragment key={`${part}-${idx}`}>
-                        {idx > 0 && <span aria-hidden="true">·</span>}
-                        <span className="truncate">{part}</span>
-                      </React.Fragment>
-                    ))}
-                  </div>
+                  <div className="meta">{metaParts.join(" · ")}</div>
                 )}
                 {counts && counts.total > 0 ? (
-                  <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-full px-[9px] py-[3px] font-mono font-medium text-[12px] tracking-[0.04em] leading-none bg-success-bg text-success-fg tabular-nums">
-                      {counts.matched} {isEn ? "in history" : "en tu historial"}
+                  <div className="mini">
+                    <span className="ok">{counts.matched} ok</span>
+                    <span className="warn">
+                      {counts.partial} {isEn ? "close" : "cercano"}
                     </span>
-                    <span className="rounded-full px-[9px] py-[3px] font-mono font-medium text-[12px] tracking-[0.04em] leading-none bg-warning-bg text-warning-fg tabular-nums">
-                      {counts.partial} {isEn ? "close" : counts.partial === 1 ? "cercano" : "cercanos"}
-                    </span>
-                    <span className="rounded-full px-[9px] py-[3px] font-mono font-medium text-[12px] tracking-[0.04em] leading-none bg-danger-bg text-danger-fg tabular-nums">
-                      {counts.gap} {isEn ? "missing" : counts.gap === 1 ? "te falta" : "te faltan"}
+                    <span className="bad">
+                      {counts.gap}{" "}
+                      {isEn ? "missing" : counts.gap === 1 ? "falta" : "faltan"}
                     </span>
                   </div>
                 ) : (
-                  <p className="mt-1.5 font-mono text-[12px] text-text-muted">
-                    {isEn ? "No requirements analyzed" : "Sin requisitos analizados"}
-                  </p>
+                  <div className="mini">
+                    <span style={{ color: "var(--text-muted)" }}>
+                      {isEn ? "No requirements analyzed" : "Sin requisitos analizados"}
+                    </span>
+                  </div>
                 )}
               </button>
             );
