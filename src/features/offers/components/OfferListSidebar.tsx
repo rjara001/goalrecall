@@ -1,7 +1,12 @@
 import React from "react";
-import { Plus, Search } from "lucide-react";
+import { ArrowUpDown, Plus, Search } from "lucide-react";
 import { JobOffer, JobOfferStatus } from "../../../types/offer";
 import { getOfferDisplayTitle } from "../services/offerParser";
+import {
+  formatOfferCreatedDate,
+  getOfferCreatedTimestamp,
+  OfferSortOrder,
+} from "../services/offerSorting";
 import { getOfferStatusLabel } from "./OfferStatusMeta";
 
 export interface OfferListSidebarProps {
@@ -13,6 +18,8 @@ export interface OfferListSidebarProps {
   onChangeStatusFilter: (filter: "all" | JobOfferStatus) => void;
   searchQuery: string;
   onChangeSearchQuery: (q: string) => void;
+  sortOrder: OfferSortOrder;
+  onChangeSortOrder: (order: OfferSortOrder) => void;
   onOpenNewOffer: () => void;
   language: string;
 }
@@ -44,6 +51,8 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
   onChangeStatusFilter,
   searchQuery,
   onChangeSearchQuery,
+  sortOrder,
+  onChangeSortOrder,
   onOpenNewOffer,
   language,
 }) => {
@@ -81,15 +90,49 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
           </button>
         </div>
 
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onChangeSearchQuery(e.target.value)}
-            placeholder={isEn ? "Filter by role, company, or stack..." : "Buscar por cargo, empresa o stack..."}
-            className="w-full pl-8 pr-3 py-1.5 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onChangeSearchQuery(e.target.value)}
+              placeholder={isEn ? "Filter by role, company, or stack..." : "Buscar por cargo, empresa o stack..."}
+              className="w-full pl-8 pr-3 py-1.5 rounded-[6px] bg-elevated border border-border text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeSortOrder(sortOrder === "newest" ? "oldest" : "newest")
+            }
+            aria-label={
+              isEn
+                ? "Sort offers by creation date"
+                : "Ordenar ofertas por fecha de creación"
+            }
+            title={
+              isEn
+                ? sortOrder === "newest"
+                  ? "Sorted by newest first (click for oldest first)"
+                  : "Sorted by oldest first (click for newest first)"
+                : sortOrder === "newest"
+                  ? "Orden: más recientes primero (clic para más antiguas)"
+                  : "Orden: más antiguas primero (clic para más recientes)"
+            }
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border text-[12px] font-medium text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors whitespace-nowrap shrink-0"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {sortOrder === "newest"
+                ? isEn
+                  ? "Newest"
+                  : "Recientes"
+                : isEn
+                  ? "Oldest"
+                  : "Antiguas"}
+            </span>
+          </button>
         </div>
 
         <div className="flex items-center gap-1 flex-wrap">
@@ -126,9 +169,14 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
             const { primaryTitle, secondarySubtitle } = getOfferDisplayTitle(offer);
             const counts = offer.honestAlignment?.counts;
 
+            const createdLabel = formatOfferCreatedDate(
+              getOfferCreatedTimestamp(offer),
+              language
+            );
             const metaParts = [
               secondarySubtitle && !secondarySubtitle.startsWith("http") ? secondarySubtitle : null,
               offer.modality || null,
+              createdLabel,
             ].filter(Boolean);
 
             return (

@@ -22,6 +22,7 @@ import { useI18n } from "../../../i18n";
 import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
 import { getOfferEntitlements } from "../services/offerEntitlements";
 import { getOfferDisplayTitle, parseOfferInput } from "../services/offerParser";
+import { OfferSortOrder, sortOffersByCreatedAt } from "../services/offerSorting";
 import { OfferHonestReviewPanel } from "./OfferHonestReviewPanel";
 import { OfferIngestModal } from "./OfferIngestModal";
 import { OfferListSidebar } from "./OfferListSidebar";
@@ -92,13 +93,15 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     onChangeWorkspaceSection?.(next);
   };
 
-  const [selectedOfferId, setSelectedOfferId] = useState<string>(
-    offers.length > 0 ? offers[0].id : ""
-  );
+  const [selectedOfferId, setSelectedOfferId] = useState<string>(() => {
+    const initialSorted = sortOffersByCreatedAt(offers, "newest");
+    return initialSorted.length > 0 ? initialSorted[0].id : "";
+  });
   const [statusFilter, setStatusFilter] = useState<"all" | JobOfferStatus>(
     "all"
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<OfferSortOrder>("newest");
   const [activeTab, setActiveTab] = useState<DetailTab>("honest_review");
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -122,7 +125,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
 
   const filteredOffers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return offers.filter((offer) => {
+    const matching = offers.filter((offer) => {
       if (statusFilter !== "all" && offer.status !== statusFilter) {
         return false;
       }
@@ -140,7 +143,8 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [offers, statusFilter, searchQuery]);
+    return sortOffersByCreatedAt(matching, sortOrder);
+  }, [offers, statusFilter, searchQuery, sortOrder]);
 
   const currentOffer = useMemo(() => {
     return (
@@ -419,6 +423,8 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                 onChangeStatusFilter={setStatusFilter}
                 searchQuery={searchQuery}
                 onChangeSearchQuery={setSearchQuery}
+                sortOrder={sortOrder}
+                onChangeSortOrder={setSortOrder}
                 onOpenNewOffer={() => setIsNewModalOpen(true)}
                 language={language}
               />
