@@ -419,6 +419,22 @@ interface OrgInterval {
   items: OverlapSelectableItem[];
 }
 
+function isCleanBoundaryTransition(
+  monthIndex: number,
+  active: OrgInterval[],
+  ongoingOrgCount: number
+): boolean {
+  if (ongoingOrgCount >= 2) return false;
+
+  return active.every((iv) => {
+    const isExitingAtBoundary =
+      !iv.isOngoing && iv.endMonthIndex === monthIndex && iv.startMonthIndex < monthIndex;
+    const isEnteringAtBoundary =
+      iv.startMonthIndex === monthIndex && (iv.isOngoing || iv.endMonthIndex > monthIndex);
+    return isExitingAtBoundary || isEnteringAtBoundary;
+  });
+}
+
 /**
  * Pure deterministic detector of temporal overlaps across selected experiences and achievements.
  * Groups intersections by contiguous overlapped month windows involving >= 2 distinct organizations
@@ -556,6 +572,12 @@ export function detectTimelineOverlaps(
       const ongoingOrgs = new Set(
         active.filter((iv) => iv.isOngoing).map((iv) => iv.organizationKey)
       );
+      if (
+        segStart === segEnd &&
+        isCleanBoundaryTransition(segStart, active, ongoingOrgs.size)
+      ) {
+        continue;
+      }
       conflictedSegments.push({
         startMonthIndex: segStart,
         endMonthIndex: segEnd,

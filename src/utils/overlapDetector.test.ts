@@ -513,5 +513,132 @@ describe("Temporal Overlap Detection Engine", () => {
 
     expect(previewHtml).toContain("Studio Beta · Remoto · Consultoría / Actividad paralela");
   });
+
+  it("treats single-month boundary transitions (endMonth === next.startMonth) as sequential, not parallel", () => {
+    // Aug 2022 – Sep 2023 followed by Sep 2023 – Oct 2024
+    const sequentialClosed = detectTimelineOverlaps(
+      [
+        {
+          id: "exp-andbank",
+          kind: "experience",
+          organization: "AndBank.com",
+          roleOrTitle: "Senior Engineer",
+          startDate: "Aug 2022",
+          endDate: "Sep 2023",
+        },
+        {
+          id: "exp-raisin",
+          kind: "experience",
+          organization: "Raisin",
+          roleOrTitle: "Staff Engineer",
+          startDate: "Sep 2023",
+          endDate: "Oct 2024",
+        },
+      ],
+      { referenceDate: REFERENCE_DATE, language: "es" }
+    );
+    expect(sequentialClosed.hasOverlaps).toBe(false);
+    expect(sequentialClosed.conflicts).toHaveLength(0);
+
+    // Aug 2022 – Sep 2023 followed by Sep 2023 – Present
+    const sequentialToCurrent = detectTimelineOverlaps(
+      [
+        {
+          id: "exp-prev",
+          kind: "experience",
+          organization: "AndBank.com",
+          roleOrTitle: "Senior Engineer",
+          startDate: "Aug 2022",
+          endDate: "Sep 2023",
+        },
+        {
+          id: "exp-curr",
+          kind: "experience",
+          organization: "Raisin",
+          roleOrTitle: "Staff Engineer",
+          startDate: "Sep 2023",
+          isCurrent: true,
+        },
+      ],
+      { referenceDate: REFERENCE_DATE, language: "es" }
+    );
+    expect(sequentialToCurrent.hasOverlaps).toBe(false);
+  });
+
+  it("still detects genuine 1-month overlaps when contained, both single-month, or both ongoing", () => {
+    // 1-month activity contained inside a broader experience
+    const containedOneMonth = detectTimelineOverlaps(
+      [
+        {
+          id: "exp-main",
+          kind: "experience",
+          organization: "AndBank.com",
+          roleOrTitle: "Senior Engineer",
+          startDate: "Aug 2022",
+          endDate: "Oct 2024",
+        },
+        {
+          id: "exp-short",
+          kind: "experience",
+          organization: "Consultora Express",
+          roleOrTitle: "Advisor",
+          startDate: "Sep 2023",
+          endDate: "Sep 2023",
+        },
+      ],
+      { referenceDate: REFERENCE_DATE, language: "es" }
+    );
+    expect(containedOneMonth.hasOverlaps).toBe(true);
+    expect(containedOneMonth.conflicts[0].periodLabel).toBe("Sep 2023");
+
+    // Two 1-month experiences in the exact same month
+    const bothSingleMonth = detectTimelineOverlaps(
+      [
+        {
+          id: "exp-s1",
+          kind: "experience",
+          organization: "Org Uno",
+          roleOrTitle: "Role 1",
+          startDate: "Sep 2023",
+          endDate: "Sep 2023",
+        },
+        {
+          id: "exp-s2",
+          kind: "experience",
+          organization: "Org Dos",
+          roleOrTitle: "Role 2",
+          startDate: "Sep 2023",
+          endDate: "Sep 2023",
+        },
+      ],
+      { referenceDate: REFERENCE_DATE, language: "es" }
+    );
+    expect(bothSingleMonth.hasOverlaps).toBe(true);
+
+    // Two ongoing experiences both starting in the reference month (May 2025)
+    const bothOngoingSameMonth = detectTimelineOverlaps(
+      [
+        {
+          id: "exp-o1",
+          kind: "experience",
+          organization: "Org Alpha",
+          roleOrTitle: "Role A",
+          startDate: "May 2025",
+          isCurrent: true,
+        },
+        {
+          id: "exp-o2",
+          kind: "experience",
+          organization: "Org Beta",
+          roleOrTitle: "Role B",
+          startDate: "May 2025",
+          isCurrent: true,
+        },
+      ],
+      { referenceDate: REFERENCE_DATE, language: "es" }
+    );
+    expect(bothOngoingSameMonth.hasOverlaps).toBe(true);
+    expect(bothOngoingSameMonth.conflicts[0].isOngoing).toBe(true);
+  });
 });
 
