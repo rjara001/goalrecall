@@ -488,7 +488,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   return (
     <>
       {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen z-30">
+      <aside className="hidden lg:block w-[252px] shrink-0 sticky top-0 h-screen z-30 isolate">
         {renderSidebarContent(false)}
       </aside>
 

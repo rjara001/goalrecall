@@ -117,7 +117,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
   const { title, scope } = getContextMeta();
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-canvas/95 backdrop-blur-xs border-b border-border px-4 lg:px-8 flex items-center justify-between gap-4 shrink-0">
+    <header className="sticky top-0 z-30 isolate h-14 bg-canvas border-b border-border px-4 lg:px-8 flex items-center justify-between gap-4 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
