@@ -10,6 +10,7 @@ import {
   ParsedOfferWorkMode,
   ParseJobOfferResponse,
 } from "../../../types/offer";
+import { normalizeRequirementKey } from "./offerParser";
 
 export const DEFAULT_MONTHLY_OFFER_PARSE_LIMIT = 15;
 export const OFFER_TEXT_MAX_CHARS = 10_000;
@@ -193,11 +194,11 @@ export function buildRequirementsFromParsedOffer(
   ) => {
     const clean = label.trim();
     if (!clean) return;
-    const key = clean.toLowerCase().replace(/[^a-z0-9+#.]/g, "");
+    const key = normalizeRequirementKey(clean);
     if (!key || seen.has(key)) return;
     seen.add(key);
     items.push({
-      id: `req-${items.length + 1}-${key.slice(0, 12)}`,
+      id: `req-${items.length + 1}-${key.replace(/\s+/g, "-").slice(0, 12)}`,
       label: clean,
       normalizedKey: key,
       priority,

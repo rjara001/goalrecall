@@ -58,6 +58,46 @@ const CANONICAL_ALIASES: Record<string, string[]> = {
   "seguridad / auth": ["oauth", "jwt", "owasp", "security", "seguridad"],
   "liderazgo tecnico": ["tech lead", "technical lead", "mentoring", "mentorear", "liderazgo"],
   "ingles profesional": ["english", "ingles", "b2", "c1", "c2"],
+  llms: [
+    "llm",
+    "large language model",
+    "large language models",
+    "modelos de lenguaje",
+    "gemini",
+    "gemini api",
+    "genai",
+    "openai",
+    "anthropic",
+    "claude",
+    "litellm",
+    "ai gateway",
+  ],
+  "agent development": [
+    "ai agents",
+    "ai agent",
+    "multi-agent",
+    "multi agent",
+    "multiagent",
+    "agentic",
+    "google adk",
+    "adk",
+    "mcp",
+    "model context protocol",
+    "tool calling",
+    "function calling",
+    "langgraph",
+    "agentes ia",
+  ],
+  "prompt engineering": [
+    "system instructions",
+    "system instruction",
+    "system prompt",
+    "prompt design",
+    "prompting",
+    "structured outputs",
+    "responseschema",
+    "few-shot",
+  ],
 };
 
 interface TransferableRule {
@@ -151,6 +191,27 @@ const TRANSFERABLE_RULES: Record<string, TransferableRule[]> = {
       residualGap: "No hay evidencia directa programando en Java",
     },
   ],
+  "agent development": [
+    {
+      fromAny: ["llms", "rag", "ai gateway", "litellm", "gemini api"],
+      reason: "Experiencia integrando LLMs, RAG o AI Gateways en flujos de producción",
+      residualGap: "Sin mención explícita de orquestación o desarrollo de agentes bajo ese término",
+    },
+  ],
+  "prompt engineering": [
+    {
+      fromAny: ["llms", "gemini api", "litellm", "rag", "ai gateway"],
+      reason: "Experiencia práctica integrando LLMs y diseñando contexto o flujos de inferencia",
+      residualGap: "Sin evidencia directa documentada de optimización/evaluación formal de prompts",
+    },
+  ],
+  llms: [
+    {
+      fromAny: ["rag", "ai gateway", "mcp", "google adk", "multi-agent"],
+      reason: "Experiencia construyendo arquitecturas y servicios sobre modelos generativos",
+      residualGap: "Sin mención explícita de 'LLMs' en los términos registrados",
+    },
+  ],
 };
 
 function escapeRegExp(text: string): string {
@@ -166,6 +227,12 @@ function textContainsTerm(haystackNormalized: string, termNormalized: string): b
   const regex = new RegExp(`(?:^|\\s)${escapeRegExp(termNormalized)}(?:$|\\s)`, "i");
   if (regex.test(haystackNormalized)) return true;
   return termNormalized.length >= 5 && haystackNormalized.includes(termNormalized);
+}
+
+function resolveEffectiveRequirementKey(req: OfferRequirementItem): string {
+  const fromLabel = normalizeRequirementKey(req.label || "");
+  if (fromLabel) return fromLabel;
+  return normalizeRequirementKey(req.normalizedKey || "");
 }
 
 function getSearchTermsForKey(normalizedKey: string): string[] {
@@ -235,6 +302,7 @@ function buildVaultIndex(vault: VaultContext): IndexedVault {
 
   const indexedLogs = activeLogs.map((log) => {
     const fullText = [
+      log.project,
       log.title,
       log.logro,
       log.impact,
@@ -273,7 +341,8 @@ function findDirectEvidence(
   req: OfferRequirementItem,
   index: IndexedVault
 ): OfferEvidenceRef[] {
-  const searchTerms = getSearchTermsForKey(req.normalizedKey);
+  const effectiveKey = resolveEffectiveRequirementKey(req);
+  const searchTerms = getSearchTermsForKey(effectiveKey);
   const refs: OfferEvidenceRef[] = [];
 
   for (const s of index.skills) {
@@ -316,7 +385,8 @@ function findTransferableEvidence(
   req: OfferRequirementItem,
   index: IndexedVault
 ): { refs: OfferEvidenceRef[]; reason: string; residualGap: string } | null {
-  const rules = TRANSFERABLE_RULES[req.normalizedKey];
+  const effectiveKey = resolveEffectiveRequirementKey(req);
+  const rules = TRANSFERABLE_RULES[effectiveKey] ?? TRANSFERABLE_RULES[req.normalizedKey];
   if (!rules || rules.length === 0) return null;
 
   for (const rule of rules) {

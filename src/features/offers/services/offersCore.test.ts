@@ -12,6 +12,7 @@ import {
   docToJobOffer,
 } from "../../../utils/firestore/sanitizer";
 import { createManualRequirement, parseOfferInput } from "./offerParser";
+import { buildRequirementsFromParsedOffer } from "./offerAiParser";
 import { evaluateOfferAlignment, VaultContext } from "./honestAlignmentEngine";
 import { getOfferEntitlements, MAX_FREE_FOCUSED_OFFERS } from "./offerEntitlements";
 import { buildCanonicalCvDocumentForOffer } from "./offerToCvExportBridge";
@@ -265,6 +266,134 @@ describe("honestAlignmentEngine (cero humo)", () => {
     expect(alignment.counts).toEqual({ matched: 0, partial: 0, gap: 0, total: 0 });
     expect(suggestedSelection.selectedExperienceIds.length).toBeGreaterThan(0);
     expect(suggestedSelection.selectedLogIds.length).toBeGreaterThan(0);
+  });
+
+  it("normalizes AI stack keys with spaces and matches AI/agent/LLM equivalents including legacy unspaced keys", () => {
+    const builtReqs = buildRequirementsFromParsedOffer({
+      publishedAt: null,
+      company: "Anthropic",
+      role: "Forward Deployed Engineer",
+      seniority: "senior",
+      workMode: "hybrid",
+      locations: ["San Francisco"],
+      salary: { min: null, max: null, currency: null, period: null, raw: null },
+      stack: {
+        core: ["Python", "LLMs"],
+        aiTools: ["Agent development", "Prompt engineering"],
+        niceToHave: [],
+      },
+      benefits: [],
+      highlights: [],
+      redFlags: [],
+    });
+
+    expect(builtReqs.map((r) => r.normalizedKey)).toEqual([
+      "python",
+      "llms",
+      "agent development",
+      "prompt engineering",
+    ]);
+
+    const aiVault: VaultContext = {
+      user: { ...mockUser, skills: [{ name: "Python", category: "Languages" }] },
+      experiences: [
+        {
+          id: "exp-ai",
+          company: "GoalRecall Labs",
+          role: "AI Engineer",
+          startDate: "2025-01",
+          endDate: "",
+          isCurrent: true,
+          summary: "Orquestación multi-agente con Google ADK y MCP.",
+          bullets: [],
+          technologies: ["Python", "Google ADK", "MCP", "LiteLLM"],
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      logs: [
+        {
+          id: "log-gateway",
+          experienceId: "exp-ai",
+          date: "2025-06-01",
+          client: "GoalRecall Labs",
+          project: "AI Gateway",
+          category: "Architecture",
+          title: "Router unificado sobre Gemini API y LiteLLM",
+          howApplied: "Definición de system instructions y structured outputs",
+          impact: "-40% latencia",
+          tags: ["Gemini API", "RAG", "Multi-Agent"],
+          isPublic: true,
+          createdAt: 2000,
+          updatedAt: 2000,
+        },
+        {
+          id: "log-rag",
+          experienceId: "exp-ai",
+          date: "2025-07-01",
+          client: "GoalRecall Labs",
+          project: "Knowledge RAG",
+          category: "Feature",
+          title: "Pipeline RAG con embeddings y recuperación híbrida",
+          impact: "+25% precisión",
+          tags: ["RAG", "LiteLLM"],
+          isPublic: true,
+          createdAt: 3000,
+          updatedAt: 3000,
+        },
+      ],
+      certifications: [],
+      storedCv: null,
+    };
+
+    // Simula también una oferta ya guardada en Firestore con normalizedKey sin espacios
+    const legacySavedReqs = [
+      { ...builtReqs[0] },
+      { ...builtReqs[1] },
+      { ...builtReqs[2], normalizedKey: "agentdevelopment" },
+      { ...builtReqs[3], normalizedKey: "promptengineering" },
+    ];
+
+    const { alignment } = evaluateOfferAlignment(legacySavedReqs, aiVault);
+    expect(alignment.counts).toEqual({ matched: 4, partial: 0, gap: 0, total: 4 });
+    const llmsMatch = alignment.matched.find((m) => m.requirementLabel === "LLMs");
+    expect(llmsMatch?.matchedVia.filter((v) => v.kind === "log").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("classifies Agent development and Prompt engineering as partial (transferable) when only RAG/LLM gateway exists", () => {
+    const ragOnlyVault: VaultContext = {
+      user: { ...mockUser, skills: [] },
+      experiences: [],
+      logs: [
+        {
+          id: "log-rag-only",
+          date: "2025-05-01",
+          client: "Acme",
+          project: "AI Gateway",
+          category: "Architecture",
+          title: "Integración de RAG con Gemini API",
+          impact: "100% cobertura",
+          tags: ["RAG", "Gemini API"],
+          isPublic: true,
+          createdAt: 1000,
+          updatedAt: 1000,
+        },
+      ],
+      certifications: [],
+      storedCv: null,
+    };
+
+    const reqs = [
+      createManualRequirement("Agent development"),
+      createManualRequirement("Prompt engineering"),
+    ];
+    const { alignment } = evaluateOfferAlignment(reqs, ragOnlyVault);
+    expect(alignment.matched.length).toBe(0);
+    expect(alignment.partial.map((p) => p.requirementLabel)).toEqual([
+      "Agent development",
+      "Prompt engineering",
+    ]);
+    expect(alignment.gap.length).toBe(0);
   });
 });
 
