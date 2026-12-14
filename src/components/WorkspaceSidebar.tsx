@@ -430,7 +430,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
       {/* Bottom Account & Utilities */}
       <div className="border-t border-border p-3 space-y-2.5 shrink-0 bg-panel">
         <div className="flex items-center justify-between gap-2 px-1">
-          <LanguageSelector />
+          <LanguageSelector menuPlacement="top-left" />
           <button
             type="button"
             onClick={() => navigateAndClose(onOpenSettings)}

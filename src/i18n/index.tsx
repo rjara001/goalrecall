@@ -92,12 +92,30 @@ export const useI18n = (): I18nContextType => {
   return context;
 };
 
+export type LanguageMenuPlacement =
+  | "bottom-right"
+  | "bottom-left"
+  | "top-left"
+  | "top-right";
+
 interface LanguageSelectorProps {
   variant?: "navbar" | "dropdown" | "compact" | "footer";
+  menuPlacement?: LanguageMenuPlacement;
   className?: string;
 }
 
-export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "navbar", className = "" }) => {
+const MENU_PLACEMENT_CLASSES: Record<LanguageMenuPlacement, string> = {
+  "bottom-right": "right-0 mt-2",
+  "bottom-left": "left-0 mt-2",
+  "top-left": "left-0 bottom-full mb-2",
+  "top-right": "right-0 bottom-full mb-2",
+};
+
+export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
+  variant = "navbar",
+  menuPlacement = "bottom-right",
+  className = "",
+}) => {
   const { language, setLanguage, languages, currentLanguageInfo } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -119,7 +137,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "n
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-medium transition-colors shadow-sm"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated hover:bg-accent-subtle border border-border-strong text-text-primary text-[13px] font-medium transition-colors shadow-sm cursor-pointer"
         title="Cambiar idioma / Change language"
         aria-label="Language selector"
       >
@@ -135,7 +153,9 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "n
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-48 rounded-[12px] bg-elevated border border-border shadow-lg py-1.5 z-50">
+        <div
+          className={`absolute ${MENU_PLACEMENT_CLASSES[menuPlacement]} w-48 rounded-[12px] bg-elevated border border-border shadow-lg py-1.5 z-50`}
+        >
           <div className="px-3 py-1.5 border-b border-border">
             <span className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-text-secondary flex items-center gap-1.5">
               <Globe className="w-3 h-3 text-accent" />
@@ -154,7 +174,7 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({ variant = "n
                     setLanguage(lang.code);
                     setIsOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 text-[13px] flex items-center justify-between transition-colors ${
+                  className={`w-full text-left px-3 py-2 text-[13px] flex items-center justify-between transition-colors cursor-pointer ${
                     isSelected
                       ? "bg-accent-subtle text-accent font-semibold"
                       : "text-text-primary hover:bg-accent-subtle"

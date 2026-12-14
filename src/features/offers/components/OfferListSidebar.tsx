@@ -83,7 +83,7 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
           <button
             type="button"
             onClick={onOpenNewOffer}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{isEn ? "New Offer" : "Nueva oferta"}</span>
@@ -120,7 +120,7 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                   ? "Orden: más recientes primero (clic para más antiguas)"
                   : "Orden: más antiguas primero (clic para más recientes)"
             }
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border text-[12px] font-medium text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-elevated border border-border text-[12px] font-medium text-text-secondary hover:text-text-primary hover:border-border-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
             <span>
@@ -143,7 +143,7 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => onChangeStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-[6px] text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-[6px] text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? "bg-accent-subtle text-accent font-semibold"
                     : "text-text-secondary hover:text-text-primary hover:bg-accent-subtle/60"
@@ -184,7 +184,7 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                 key={offer.id}
                 type="button"
                 onClick={() => onSelectOffer(offer.id)}
-                className={`w-full text-left px-4 py-3.5 transition-colors ${
+                className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer ${
                   isSelected
                     ? "bg-accent-subtle"
                     : "hover:bg-accent-subtle/50"
