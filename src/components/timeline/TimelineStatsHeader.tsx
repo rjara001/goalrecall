@@ -369,7 +369,7 @@ export const TimelineStatsHeader: React.FC<TimelineStatsHeaderProps> = ({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-text-primary group-hover:text-accent transition-colors">
-                      {t.timeline.addCompanyBtn}
+                      {t.timeline.addExperience}
                     </p>
                     <p className="text-xs text-text-secondary">Empresa, rol o periodo laboral</p>
                   </div>
