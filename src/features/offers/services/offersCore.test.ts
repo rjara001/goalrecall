@@ -16,6 +16,7 @@ import { buildRequirementsFromParsedOffer } from "./offerAiParser";
 import { evaluateOfferAlignment, VaultContext } from "./honestAlignmentEngine";
 import { getOfferEntitlements, MAX_FREE_FOCUSED_OFFERS } from "./offerEntitlements";
 import { buildCanonicalCvDocumentForOffer } from "./offerToCvExportBridge";
+import { buildOfferAiUsage, buildVaultMatchSummary } from "./offerAiParser";
 import { ALL_OFFER_STATUSES, getOfferStatusLabel } from "../components/OfferStatusMeta";
 
 const mockUser: UserProfile = {
@@ -490,5 +491,69 @@ describe("offerToCvExportBridge -> canonical CvExportDocument", () => {
 
     // Vault order remains untouched
     expect(mockExperiences.map((e) => e.id)).toEqual(originalExpOrder);
+  });
+});
+
+describe("offerAiParser -> VaultMatchSummary & aiUsage telemetry", () => {
+  it("builds deterministic VaultMatchSummary excluding deleted logs and deduping skills", () => {
+    const deletedLog = { ...mockLogs[0], id: "log-deleted", deletedAt: 999999 };
+    const summary = buildVaultMatchSummary({
+      user: mockUser,
+      experiences: mockExperiences,
+      logs: [...mockLogs, deletedLog],
+      certifications: mockCerts,
+      storedCv: null,
+    });
+
+    expect(summary.logs.some((l) => l.id === "log-deleted")).toBe(false);
+    expect(summary.experiences.map((e) => e.id)).toEqual(["exp-1", "exp-2"]);
+    expect(summary.certifications.map((c) => c.id)).toEqual(["cert-1"]);
+    expect(summary.skills).toContain("TypeScript");
+  });
+
+  it("accumulates cumulativeTokens on non-cached runs and adds 0 on cache hits", () => {
+    const first = buildOfferAiUsage(
+      undefined,
+      {
+        model: "gemini-3.5-flash-lite",
+        cached: false,
+        promptTokens: 400,
+        outputTokens: 120,
+        totalTokens: 520,
+      },
+      "parse_and_match"
+    );
+    expect(first.lastOperation).toBe("parse_and_match");
+    expect(first.cumulativeTokens).toBe(520);
+
+    const cacheHit = buildOfferAiUsage(
+      first,
+      {
+        model: "gemini-3.5-flash-lite",
+        cached: true,
+        promptTokens: 999,
+        outputTokens: 999,
+        totalTokens: 1998,
+      },
+      "match"
+    );
+    expect(cacheHit.cached).toBe(true);
+    expect(cacheHit.lastTotalTokens).toBe(0);
+    expect(cacheHit.cumulativeTokens).toBe(520);
+
+    const secondRun = buildOfferAiUsage(
+      cacheHit,
+      {
+        model: "gemini-3.5-flash-lite",
+        cached: false,
+        promptTokens: 300,
+        outputTokens: 100,
+        totalTokens: 400,
+      },
+      "match"
+    );
+    expect(secondRun.cached).toBe(false);
+    expect(secondRun.lastTotalTokens).toBe(400);
+    expect(secondRun.cumulativeTokens).toBe(920);
   });
 });

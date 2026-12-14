@@ -733,5 +733,42 @@ describe("Firestore sanitizer payloads", () => {
     expect(Object.keys(dateFixPayload).sort()).toEqual(["date", "updatedAt"]);
     expect(dateFixPayload.date).toBe("2023-05-15");
     expect(dateFixPayload.updatedAt).toEqual(serverTimestamp());
+
+    const offerWithAiUsage = buildJobOfferCreatePayload(
+      {
+        company: "Anthropic",
+        role: "Staff Engineer",
+        description: "Build safe AI systems",
+        aiUsage: {
+          lastOperation: "parse_and_match",
+          model: "gemini-3.5-flash-lite",
+          cached: false,
+          lastPromptTokens: 420,
+          lastOutputTokens: 180,
+          lastTotalTokens: 600,
+          cumulativeTokens: 600,
+          updatedAt: "2026-12-14T21:30:00.000Z",
+        },
+      },
+      "uid-1",
+      "offer-ai-1"
+    ) as Record<string, unknown>;
+    assertNoUndefinedDeep(offerWithAiUsage);
+    expect(offerWithAiUsage.aiUsage).toEqual({
+      lastOperation: "parse_and_match",
+      model: "gemini-3.5-flash-lite",
+      cached: false,
+      lastPromptTokens: 420,
+      lastOutputTokens: 180,
+      lastTotalTokens: 600,
+      cumulativeTokens: 600,
+      updatedAt: "2026-12-14T21:30:00.000Z",
+    });
+
+    const hydratedOffer = docToJobOffer(
+      { ...offerWithAiUsage, status: "saved", createdAt: 1733600000000, updatedAt: 1733600000000 },
+      "offer-ai-1"
+    );
+    expect(hydratedOffer.aiUsage?.cumulativeTokens).toBe(600);
   });
 });

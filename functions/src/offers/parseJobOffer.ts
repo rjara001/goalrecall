@@ -1,16 +1,38 @@
 import { onRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import { GoogleGenAI } from "@google/genai";
 import * as dotenv from "dotenv";
 import { cleanOfferText, computeOfferHash } from "./textCleaner";
 import {
   normalizeParsedOffer,
+  OFFER_PARSE_AND_MATCH_RESPONSE_SCHEMA,
+  OFFER_PARSE_AND_MATCH_SCHEMA_VERSION,
   OFFER_RESPONSE_SCHEMA,
   OFFER_SCHEMA_VERSION,
+  OfferHonestAlignment,
   OfferParserQuota,
   ParsedJobOffer,
 } from "./offerSchema";
+import {
+  buildRequirementsFromParsedOfferBackend,
+  CACHE_TTL_MS,
+  computeCompositeHash,
+  consumeMonthlyQuota,
+  DEFAULT_MODEL,
+  DEFAULT_MONTHLY_PARSE_LIMIT,
+  DEFAULT_MONTHLY_TOKEN_CAP,
+  FIRESTORE_DATABASE_ID,
+  getCurrentPeriodKey,
+  normalizeAndValidateAlignment,
+  parsePositiveInt,
+  preCheckMonthlyQuota,
+  readCurrentQuotaSummary,
+  resolveAllowedOrigins,
+  resolveGeminiApiKey,
+  sanitizeVaultMatchSummary,
+  verifyOfferRequestAuth,
+} from "./offerAiInfra";
 
 dotenv.config();
 
@@ -18,16 +40,7 @@ if (!admin.apps.length) {
   admin.initializeApp({ projectId: "goalrecall-bb4d0" });
 }
 
-const FIRESTORE_DATABASE_ID =
-  process.env.FIRESTORE_DATABASE_ID ||
-  "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
-
-const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const DEFAULT_MONTHLY_PARSE_LIMIT = 15;
-const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
-
-const SYSTEM_INSTRUCTION = `Extract structured facts from the job posting into the JSON schema.
+const PARSE_ONLY_SYSTEM_INSTRUCTION = `Extract structured facts from the job posting into the JSON schema.
 Rules:
 - Extract ONLY facts explicitly present in the text. Never invent dates, salaries, companies, or requirements.
 - If a field is missing or unclear, return null (or "unknown" / empty array as required by schema).
@@ -36,56 +49,21 @@ Rules:
 - For workMode: always classify as "remote" if full remote work is an available option (including "remote or hybrid" / "remote/office"); use "hybrid" only when partial on-site attendance is required.
 - redFlags: max 4 concise items only if genuinely present (e.g. ambiguous hybrid/onsite, unpaid trial, legacy stack without plan).`;
 
-const DEFAULT_ALLOWED_ORIGINS = [
-  "https://goalrecall.com",
-  "https://www.goalrecall.com",
-  "https://goalrecall-bb4d0.web.app",
-  "https://goalrecall-bb4d0.firebaseapp.com",
-];
+const PARSE_AND_MATCH_SYSTEM_INSTRUCTION = `${PARSE_ONLY_SYSTEM_INSTRUCTION}
 
-function resolveAllowedOrigins(): (string | RegExp)[] {
-  const extra = (process.env.ALLOWED_ORIGINS || "")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  const origins: (string | RegExp)[] = [...DEFAULT_ALLOWED_ORIGINS, ...extra];
-  if (process.env.FUNCTIONS_EMULATOR === "true") {
-    origins.push(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/);
-  }
-  return origins;
-}
-
-function parsePositiveInt(raw: string | undefined, fallback: number): number {
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
-}
-
-function resolveGeminiApiKey(): string {
-  const rawKey = process.env.GEMINI_API_KEY;
-  let apiKey = typeof rawKey === "string" ? rawKey.trim() : "";
-  if (
-    (apiKey.startsWith('"') && apiKey.endsWith('"')) ||
-    (apiKey.startsWith("'") && apiKey.endsWith("'"))
-  ) {
-    apiKey = apiKey.slice(1, -1).trim();
-  }
-  return apiKey;
-}
-
-function getCurrentPeriodKey(): string {
-  return new Date().toISOString().slice(0, 7); // YYYY-MM
-}
-
-function buildQuotaSummary(used: number, limit: number): OfferParserQuota {
-  const safeUsed = Math.max(0, Math.trunc(used));
-  const safeLimit = Math.max(1, Math.trunc(limit));
-  return {
-    used: safeUsed,
-    limit: safeLimit,
-    remaining: Math.max(0, safeLimit - safeUsed),
-  };
-}
+Additionally, evaluate semantic multilingual alignment between the extracted offer stack/requirements (core, aiTools, niceToHave) and the candidate's VAULT_SUMMARY:
+- Match across languages (e.g. Spanish <-> English) and genuine technical equivalents (e.g. "K8s" <-> "Kubernetes", "PostgreSQL" <-> "Postgres").
+- ZERO HALLUCINATION RULE: Only cite evidence that exists in VAULT_SUMMARY.
+  - For kind="experience": MUST use an exact "id" from VAULT_SUMMARY.experiences.
+  - For kind="log": MUST use an exact "id" from VAULT_SUMMARY.logs.
+  - For kind="certification": MUST use an exact "id" from VAULT_SUMMARY.certifications.
+  - For kind="skill": MUST match a skill present in VAULT_SUMMARY.skills.
+  - For kind="cv": ONLY if VAULT_SUMMARY.cvSummary or VAULT_SUMMARY.languages supports it.
+- Classify each requirement into:
+  - matched: direct verified evidence in VAULT_SUMMARY.
+  - partial: transferable or adjacent experience, explaining residualGap honestly.
+  - gap: no direct or transferable evidence in VAULT_SUMMARY.
+- Keep explanations concise (1-2 sentences, in the offer's or Spanish user language).`;
 
 function normalizeCapturedAt(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -101,7 +79,7 @@ export const parseJobOffer = onRequest(
     cors: resolveAllowedOrigins(),
     invoker: "public",
     maxInstances: 10,
-    timeoutSeconds: 30,
+    timeoutSeconds: 45,
     memory: "256MiB",
   },
   async (req, res) => {
@@ -111,45 +89,14 @@ export const parseJobOffer = onRequest(
     }
 
     // 1. Mandatory Firebase Auth verification
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      res.status(401).json({
-        error: "Acceso no autorizado. Se requiere iniciar sesión.",
-      });
-      return;
-    }
-
-    const idToken = authHeader.split("Bearer ")[1].trim();
-    let uid = "";
-    try {
-      const decoded = await admin.auth().verifyIdToken(idToken);
-      uid = decoded.uid;
-    } catch {
-      res.status(401).json({
-        error: "Token de autenticación inválido o expirado.",
-      });
-      return;
-    }
-
-    // Optional / configurable App Check verification
-    const appCheckHeader = req.headers["x-firebase-appcheck"];
-    const appCheckToken =
-      typeof appCheckHeader === "string" ? appCheckHeader.trim() : "";
-    if (appCheckToken) {
-      try {
-        await admin.appCheck().verifyToken(appCheckToken);
-      } catch {
-        res.status(401).json({ error: "Token de App Check inválido." });
-        return;
-      }
-    } else if (process.env.ENFORCE_APP_CHECK === "true") {
-      res.status(401).json({ error: "Se requiere verificación de App Check." });
-      return;
-    }
+    const uid = await verifyOfferRequestAuth(req, res);
+    if (!uid) return;
 
     // 2. Layer 1: Deterministic text cleaning & validation (0 tokens)
     const rawText = typeof req.body?.rawText === "string" ? req.body.rawText : "";
     const capturedAt = normalizeCapturedAt(req.body?.capturedAt);
+    const vaultSummary = sanitizeVaultMatchSummary(req.body?.vaultSummary);
+    const isParseAndMatch = Boolean(vaultSummary);
 
     const cleaned = cleanOfferText(rawText);
     if (cleaned.isTooShort) {
@@ -178,10 +125,20 @@ export const parseJobOffer = onRequest(
       .collection("usage")
       .doc(period);
 
-    // 3. Layer 2: SHA-256 cache lookup (0 tokens, does not consume user quota)
-    const hash = computeOfferHash(cleaned.cleanedText, OFFER_SCHEMA_VERSION);
-    const cacheRef = db.collection("parsedOfferCache").doc(hash);
+    const schemaVersion = isParseAndMatch
+      ? OFFER_PARSE_AND_MATCH_SCHEMA_VERSION
+      : OFFER_SCHEMA_VERSION;
+    const hash = isParseAndMatch
+      ? computeCompositeHash({
+          mode: "parse_and_match",
+          schemaVersion,
+          cleanedText: cleaned.cleanedText,
+          vaultSummary,
+        })
+      : computeOfferHash(cleaned.cleanedText, OFFER_SCHEMA_VERSION);
 
+    // 3. Layer 2: SHA-256 cache lookup (0 tokens, 0 quota consumed)
+    const cacheRef = db.collection("parsedOfferCache").doc(hash);
     try {
       const cacheSnap = await cacheRef.get();
       if (cacheSnap.exists) {
@@ -189,25 +146,31 @@ export const parseJobOffer = onRequest(
         const expiresAt =
           typeof cacheData?.expiresAt === "number" ? cacheData.expiresAt : 0;
         if (
-          cacheData?.schemaVersion === OFFER_SCHEMA_VERSION &&
+          cacheData?.schemaVersion === schemaVersion &&
           expiresAt > Date.now() &&
-          cacheData?.offer
+          cacheData?.offer &&
+          (!isParseAndMatch || cacheData?.alignment)
         ) {
-          const usageSnap = await usageRef.get();
-          const usageData = usageSnap.data();
-          const used =
-            typeof usageData?.offerParsesUsed === "number"
-              ? usageData.offerParsesUsed
-              : 0;
-          const limit =
-            typeof usageData?.offerParsesLimit === "number"
-              ? usageData.offerParsesLimit
-              : monthlyParseLimit;
+          const quota = await readCurrentQuotaSummary(usageRef, monthlyParseLimit);
+          const cachedModel =
+            typeof cacheData.model === "string" && cacheData.model.trim()
+              ? cacheData.model.trim()
+              : DEFAULT_MODEL;
 
           res.status(200).json({
             offer: normalizeParsedOffer(cacheData.offer),
-            quota: buildQuotaSummary(used, limit),
+            ...(isParseAndMatch && cacheData.alignment
+              ? { alignment: cacheData.alignment as OfferHonestAlignment }
+              : {}),
+            quota,
             cached: true,
+            usage: {
+              model: cachedModel,
+              cached: true,
+              promptTokens: 0,
+              outputTokens: 0,
+              totalTokens: 0,
+            },
           });
           return;
         }
@@ -218,31 +181,17 @@ export const parseJobOffer = onRequest(
 
     // 4. Pre-check quota before calling LLM
     try {
-      const preUsageSnap = await usageRef.get();
-      const preData = preUsageSnap.data();
-      const preUsed =
-        typeof preData?.offerParsesUsed === "number"
-          ? preData.offerParsesUsed
-          : 0;
-      const preLimit =
-        typeof preData?.offerParsesLimit === "number"
-          ? preData.offerParsesLimit
-          : monthlyParseLimit;
-      const preTokens =
-        typeof preData?.totalTokensUsed === "number"
-          ? preData.totalTokensUsed
-          : 0;
-      const preTokenCap =
-        typeof preData?.monthlyTokenCap === "number"
-          ? preData.monthlyTokenCap
-          : monthlyTokenCap;
-
-      if (preUsed >= preLimit || preTokens >= preTokenCap) {
+      const preCheck = await preCheckMonthlyQuota(
+        usageRef,
+        monthlyParseLimit,
+        monthlyTokenCap
+      );
+      if (preCheck.exceeded) {
         res.status(429).json({
           code: "MONTHLY_QUOTA_EXCEEDED",
           error:
             "Has alcanzado el límite de procesamientos disponibles este mes. Puedes seguir cargando la oferta manualmente.",
-          quota: buildQuotaSummary(preUsed, preLimit),
+          quota: preCheck.quota,
         });
         return;
       }
@@ -252,7 +201,7 @@ export const parseJobOffer = onRequest(
       return;
     }
 
-    // 5. Layer 3: Structured Outputs extraction via @google/genai
+    // 5. Layer 3: Structured Outputs extraction (+ optional match) via @google/genai
     const apiKey = resolveGeminiApiKey();
     if (!apiKey || apiKey.toUpperCase() === "MY_GEMINI_API_KEY") {
       res.status(503).json({
@@ -267,11 +216,16 @@ export const parseJobOffer = onRequest(
       (process.env.OFFER_PARSER_MODEL || "").trim() || DEFAULT_MODEL;
     const ai = new GoogleGenAI({ apiKey });
 
-    const userPrompt = capturedAt
+    const baseOfferPrompt = capturedAt
       ? `capturedAt: ${capturedAt}\n\n${cleaned.cleanedText}`
       : cleaned.cleanedText;
 
+    const userPrompt = isParseAndMatch
+      ? `${baseOfferPrompt}\n\nVAULT_SUMMARY:\n${JSON.stringify(vaultSummary)}`
+      : baseOfferPrompt;
+
     let parsedOffer: ParsedJobOffer;
+    let alignment: OfferHonestAlignment | undefined;
     let promptTokens = 0;
     let outputTokens = 0;
     let totalTokens = 0;
@@ -281,10 +235,14 @@ export const parseJobOffer = onRequest(
         model: modelName,
         contents: userPrompt,
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
+          systemInstruction: isParseAndMatch
+            ? PARSE_AND_MATCH_SYSTEM_INSTRUCTION
+            : PARSE_ONLY_SYSTEM_INSTRUCTION,
           temperature: 0,
           responseMimeType: "application/json",
-          responseSchema: OFFER_RESPONSE_SCHEMA,
+          responseSchema: isParseAndMatch
+            ? OFFER_PARSE_AND_MATCH_RESPONSE_SCHEMA
+            : OFFER_RESPONSE_SCHEMA,
         },
       });
 
@@ -293,7 +251,19 @@ export const parseJobOffer = onRequest(
         throw new Error("EMPTY_LLM_RESPONSE");
       }
 
-      parsedOffer = normalizeParsedOffer(JSON.parse(rawJson));
+      const parsedJson = JSON.parse(rawJson) as Record<string, unknown>;
+      if (isParseAndMatch && vaultSummary) {
+        parsedOffer = normalizeParsedOffer(parsedJson.offer);
+        const extractedReqs = buildRequirementsFromParsedOfferBackend(parsedOffer);
+        alignment = normalizeAndValidateAlignment(
+          parsedJson.alignment,
+          extractedReqs,
+          vaultSummary
+        );
+      } else {
+        parsedOffer = normalizeParsedOffer(parsedJson);
+      }
+
       const meta = response.usageMetadata;
       promptTokens =
         typeof meta?.promptTokenCount === "number" ? meta.promptTokenCount : 0;
@@ -315,53 +285,18 @@ export const parseJobOffer = onRequest(
       return;
     }
 
-    // 6. Layer 4: Atomic quota & token audit update in Firestore
+    // 6. Layer 4: Atomic quota & token audit update in Firestore (1 unit per LLM call)
     let updatedQuota: OfferParserQuota;
     try {
-      updatedQuota = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(usageRef);
-        const data = snap.data();
-        const currentUsed =
-          typeof data?.offerParsesUsed === "number" ? data.offerParsesUsed : 0;
-        const currentLimit =
-          typeof data?.offerParsesLimit === "number"
-            ? data.offerParsesLimit
-            : monthlyParseLimit;
-        const currentTokens =
-          typeof data?.totalTokensUsed === "number" ? data.totalTokensUsed : 0;
-        const currentTokenCap =
-          typeof data?.monthlyTokenCap === "number"
-            ? data.monthlyTokenCap
-            : monthlyTokenCap;
-
-        if (currentUsed >= currentLimit || currentTokens >= currentTokenCap) {
-          throw new Error("MONTHLY_QUOTA_EXCEEDED");
-        }
-
-        if (!snap.exists) {
-          tx.set(usageRef, {
-            period,
-            offerParsesUsed: 1,
-            offerParsesLimit: currentLimit,
-            promptTokensUsed: promptTokens,
-            outputTokensUsed: outputTokens,
-            totalTokensUsed: totalTokens,
-            monthlyTokenCap: currentTokenCap,
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        } else {
-          tx.update(usageRef, {
-            offerParsesUsed: FieldValue.increment(1),
-            promptTokensUsed: FieldValue.increment(promptTokens),
-            outputTokensUsed: FieldValue.increment(outputTokens),
-            totalTokensUsed: FieldValue.increment(totalTokens),
-            offerParsesLimit: currentLimit,
-            monthlyTokenCap: currentTokenCap,
-            updatedAt: FieldValue.serverTimestamp(),
-          });
-        }
-
-        return buildQuotaSummary(currentUsed + 1, currentLimit);
+      updatedQuota = await consumeMonthlyQuota({
+        db,
+        usageRef,
+        period,
+        monthlyParseLimit,
+        monthlyTokenCap,
+        promptTokens,
+        outputTokens,
+        totalTokens,
       });
     } catch (txErr) {
       if (txErr instanceof Error && txErr.message === "MONTHLY_QUOTA_EXCEEDED") {
@@ -369,7 +304,11 @@ export const parseJobOffer = onRequest(
           code: "MONTHLY_QUOTA_EXCEEDED",
           error:
             "Has alcanzado el límite de procesamientos disponibles este mes. Puedes seguir cargando la oferta manualmente.",
-          quota: buildQuotaSummary(monthlyParseLimit, monthlyParseLimit),
+          quota: {
+            used: monthlyParseLimit,
+            limit: monthlyParseLimit,
+            remaining: 0,
+          },
         });
         return;
       }
@@ -382,9 +321,10 @@ export const parseJobOffer = onRequest(
     const now = Date.now();
     try {
       await cacheRef.set({
-        schemaVersion: OFFER_SCHEMA_VERSION,
+        schemaVersion,
         model: modelName,
         offer: parsedOffer,
+        ...(alignment ? { alignment } : {}),
         createdAt: now,
         expiresAt: now + CACHE_TTL_MS,
       });
@@ -394,8 +334,16 @@ export const parseJobOffer = onRequest(
 
     res.status(200).json({
       offer: parsedOffer,
+      ...(alignment ? { alignment } : {}),
       quota: updatedQuota,
       cached: false,
+      usage: {
+        model: modelName,
+        cached: false,
+        promptTokens,
+        outputTokens,
+        totalTokens,
+      },
     });
   }
 );

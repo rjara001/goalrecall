@@ -1,6 +1,8 @@
 import { Schema, Type } from "@google/genai";
 
 export const OFFER_SCHEMA_VERSION = "2026-12-11.v2";
+export const OFFER_PARSE_AND_MATCH_SCHEMA_VERSION = "2026-12-14.parse_and_match.v1";
+export const OFFER_MATCH_SCHEMA_VERSION = "2026-12-14.match.v1";
 
 export type ParsedOfferSeniority =
   | "junior"
@@ -53,10 +55,114 @@ export interface OfferParserQuota {
   remaining: number;
 }
 
+export interface OfferTokenUsage {
+  model: string;
+  cached: boolean;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+export interface VaultMatchExperienceItem {
+  id: string;
+  company: string;
+  role: string;
+  startDate: string;
+  endDate?: string;
+  isCurrent?: boolean;
+  summary?: string;
+}
+
+export interface VaultMatchLogItem {
+  id: string;
+  experienceId?: string;
+  title: string;
+  impact: string;
+  tags: string[];
+  category: string;
+}
+
+export interface VaultMatchCertificationItem {
+  id: string;
+  name: string;
+  issuer: string;
+  date?: string;
+}
+
+export interface VaultMatchSummary {
+  skills: string[];
+  experiences: VaultMatchExperienceItem[];
+  logs: VaultMatchLogItem[];
+  certifications: VaultMatchCertificationItem[];
+  cvSummary?: string;
+  languages?: string[];
+}
+
+export interface OfferRequirementInput {
+  id: string;
+  label: string;
+  normalizedKey?: string;
+  priority: "must_have" | "nice_to_have";
+  category?: string;
+  source?: "auto" | "manual";
+}
+
+export interface OfferEvidenceRef {
+  kind: "experience" | "log" | "skill" | "cv" | "certification";
+  id?: string;
+  label: string;
+}
+
+export interface OfferAlignmentMatch {
+  requirementId: string;
+  requirementLabel: string;
+  priority: "must_have" | "nice_to_have";
+  matchedVia: OfferEvidenceRef[];
+  explanation: string;
+}
+
+export interface OfferAlignmentPartial {
+  requirementId: string;
+  requirementLabel: string;
+  priority: "must_have" | "nice_to_have";
+  transferableVia: OfferEvidenceRef[];
+  reason: string;
+  residualGap: string;
+}
+
+export interface OfferAlignmentGap {
+  requirementId: string;
+  requirementLabel: string;
+  priority: "must_have" | "nice_to_have";
+  reason: string;
+}
+
+export interface OfferHonestAlignment {
+  evaluatedAt: number;
+  matched: OfferAlignmentMatch[];
+  partial: OfferAlignmentPartial[];
+  gap: OfferAlignmentGap[];
+  counts: {
+    matched: number;
+    partial: number;
+    gap: number;
+    total: number;
+  };
+}
+
 export interface ParseJobOfferResponse {
   offer: ParsedJobOffer;
+  alignment?: OfferHonestAlignment;
   quota: OfferParserQuota;
   cached: boolean;
+  usage: OfferTokenUsage;
+}
+
+export interface MatchJobOfferResponse {
+  alignment: OfferHonestAlignment;
+  quota: OfferParserQuota;
+  cached: boolean;
+  usage: OfferTokenUsage;
 }
 
 export const OFFER_RESPONSE_SCHEMA: Schema = {
@@ -127,6 +233,77 @@ export const OFFER_RESPONSE_SCHEMA: Schema = {
     "highlights",
     "redFlags",
   ],
+};
+
+export const OFFER_ALIGNMENT_EVIDENCE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    kind: {
+      type: Type.STRING,
+      enum: ["experience", "log", "skill", "cv", "certification"],
+    },
+    id: { type: Type.STRING, nullable: true },
+    label: { type: Type.STRING },
+  },
+  required: ["kind", "label"],
+};
+
+export const OFFER_ALIGNMENT_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    matched: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          requirementId: { type: Type.STRING, nullable: true },
+          requirementLabel: { type: Type.STRING },
+          priority: { type: Type.STRING, enum: ["must_have", "nice_to_have"] },
+          matchedVia: { type: Type.ARRAY, items: OFFER_ALIGNMENT_EVIDENCE_SCHEMA },
+          explanation: { type: Type.STRING },
+        },
+        required: ["requirementLabel", "priority", "matchedVia", "explanation"],
+      },
+    },
+    partial: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          requirementId: { type: Type.STRING, nullable: true },
+          requirementLabel: { type: Type.STRING },
+          priority: { type: Type.STRING, enum: ["must_have", "nice_to_have"] },
+          transferableVia: { type: Type.ARRAY, items: OFFER_ALIGNMENT_EVIDENCE_SCHEMA },
+          reason: { type: Type.STRING },
+          residualGap: { type: Type.STRING },
+        },
+        required: ["requirementLabel", "priority", "transferableVia", "reason", "residualGap"],
+      },
+    },
+    gap: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          requirementId: { type: Type.STRING, nullable: true },
+          requirementLabel: { type: Type.STRING },
+          priority: { type: Type.STRING, enum: ["must_have", "nice_to_have"] },
+          reason: { type: Type.STRING },
+        },
+        required: ["requirementLabel", "priority", "reason"],
+      },
+    },
+  },
+  required: ["matched", "partial", "gap"],
+};
+
+export const OFFER_PARSE_AND_MATCH_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    offer: OFFER_RESPONSE_SCHEMA,
+    alignment: OFFER_ALIGNMENT_RESPONSE_SCHEMA,
+  },
+  required: ["offer", "alignment"],
 };
 
 const VALID_SENIORITY = new Set<ParsedOfferSeniority>([

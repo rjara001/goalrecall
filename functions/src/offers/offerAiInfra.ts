@@ -1,0 +1,627 @@
+import { createHash } from "node:crypto";
+import { Request, Response } from "firebase-functions/v2/https";
+import * as admin from "firebase-admin";
+import { DocumentReference, FieldValue, Firestore } from "firebase-admin/firestore";
+import {
+  OfferAlignmentGap,
+  OfferAlignmentMatch,
+  OfferAlignmentPartial,
+  OfferEvidenceRef,
+  OfferHonestAlignment,
+  OfferParserQuota,
+  OfferRequirementInput,
+  ParsedJobOffer,
+  VaultMatchSummary,
+} from "./offerSchema";
+
+export const FIRESTORE_DATABASE_ID =
+  process.env.FIRESTORE_DATABASE_ID ||
+  "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
+
+export const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_MONTHLY_PARSE_LIMIT = 15;
+export const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://goalrecall.com",
+  "https://www.goalrecall.com",
+  "https://goalrecall-bb4d0.web.app",
+  "https://goalrecall-bb4d0.firebaseapp.com",
+];
+
+export function resolveAllowedOrigins(): (string | RegExp)[] {
+  const extra = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const origins: (string | RegExp)[] = [...DEFAULT_ALLOWED_ORIGINS, ...extra];
+  if (process.env.FUNCTIONS_EMULATOR === "true") {
+    origins.push(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/);
+  }
+  return origins;
+}
+
+export function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
+}
+
+export function resolveGeminiApiKey(): string {
+  const rawKey = process.env.GEMINI_API_KEY;
+  let apiKey = typeof rawKey === "string" ? rawKey.trim() : "";
+  if (
+    (apiKey.startsWith('"') && apiKey.endsWith('"')) ||
+    (apiKey.startsWith("'") && apiKey.endsWith("'"))
+  ) {
+    apiKey = apiKey.slice(1, -1).trim();
+  }
+  return apiKey;
+}
+
+export function getCurrentPeriodKey(): string {
+  return new Date().toISOString().slice(0, 7); // YYYY-MM
+}
+
+export function buildQuotaSummary(used: number, limit: number): OfferParserQuota {
+  const safeUsed = Math.max(0, Math.trunc(used));
+  const safeLimit = Math.max(1, Math.trunc(limit));
+  return {
+    used: safeUsed,
+    limit: safeLimit,
+    remaining: Math.max(0, safeLimit - safeUsed),
+  };
+}
+
+export async function verifyOfferRequestAuth(
+  req: Request,
+  res: Response
+): Promise<string | null> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    res.status(401).json({
+      error: "Acceso no autorizado. Se requiere iniciar sesión.",
+    });
+    return null;
+  }
+
+  const idToken = authHeader.split("Bearer ")[1].trim();
+  let uid = "";
+  try {
+    const decoded = await admin.auth().verifyIdToken(idToken);
+    uid = decoded.uid;
+  } catch {
+    res.status(401).json({
+      error: "Token de autenticación inválido o expirado.",
+    });
+    return null;
+  }
+
+  const appCheckHeader = req.headers["x-firebase-appcheck"];
+  const appCheckToken =
+    typeof appCheckHeader === "string" ? appCheckHeader.trim() : "";
+  if (appCheckToken) {
+    try {
+      await admin.appCheck().verifyToken(appCheckToken);
+    } catch {
+      res.status(401).json({ error: "Token de App Check inválido." });
+      return null;
+    }
+  } else if (process.env.ENFORCE_APP_CHECK === "true") {
+    res.status(401).json({ error: "Se requiere verificación de App Check." });
+    return null;
+  }
+
+  return uid;
+}
+
+export async function readCurrentQuotaSummary(
+  usageRef: DocumentReference,
+  monthlyParseLimit: number
+): Promise<OfferParserQuota> {
+  const usageSnap = await usageRef.get();
+  const usageData = usageSnap.data();
+  const used =
+    typeof usageData?.offerParsesUsed === "number"
+      ? usageData.offerParsesUsed
+      : 0;
+  const limit =
+    typeof usageData?.offerParsesLimit === "number"
+      ? usageData.offerParsesLimit
+      : monthlyParseLimit;
+  return buildQuotaSummary(used, limit);
+}
+
+export interface QuotaCheckResult {
+  exceeded: boolean;
+  quota: OfferParserQuota;
+}
+
+export async function preCheckMonthlyQuota(
+  usageRef: DocumentReference,
+  monthlyParseLimit: number,
+  monthlyTokenCap: number
+): Promise<QuotaCheckResult> {
+  const preUsageSnap = await usageRef.get();
+  const preData = preUsageSnap.data();
+  const preUsed =
+    typeof preData?.offerParsesUsed === "number" ? preData.offerParsesUsed : 0;
+  const preLimit =
+    typeof preData?.offerParsesLimit === "number"
+      ? preData.offerParsesLimit
+      : monthlyParseLimit;
+  const preTokens =
+    typeof preData?.totalTokensUsed === "number" ? preData.totalTokensUsed : 0;
+  const preTokenCap =
+    typeof preData?.monthlyTokenCap === "number"
+      ? preData.monthlyTokenCap
+      : monthlyTokenCap;
+
+  const exceeded = preUsed >= preLimit || preTokens >= preTokenCap;
+  return {
+    exceeded,
+    quota: buildQuotaSummary(preUsed, preLimit),
+  };
+}
+
+export async function consumeMonthlyQuota(params: {
+  db: Firestore;
+  usageRef: DocumentReference;
+  period: string;
+  monthlyParseLimit: number;
+  monthlyTokenCap: number;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}): Promise<OfferParserQuota> {
+  const {
+    db,
+    usageRef,
+    period,
+    monthlyParseLimit,
+    monthlyTokenCap,
+    promptTokens,
+    outputTokens,
+    totalTokens,
+  } = params;
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(usageRef);
+    const data = snap.data();
+    const currentUsed =
+      typeof data?.offerParsesUsed === "number" ? data.offerParsesUsed : 0;
+    const currentLimit =
+      typeof data?.offerParsesLimit === "number"
+        ? data.offerParsesLimit
+        : monthlyParseLimit;
+    const currentTokens =
+      typeof data?.totalTokensUsed === "number" ? data.totalTokensUsed : 0;
+    const currentTokenCap =
+      typeof data?.monthlyTokenCap === "number"
+        ? data.monthlyTokenCap
+        : monthlyTokenCap;
+
+    if (currentUsed >= currentLimit || currentTokens >= currentTokenCap) {
+      throw new Error("MONTHLY_QUOTA_EXCEEDED");
+    }
+
+    if (!snap.exists) {
+      tx.set(usageRef, {
+        period,
+        offerParsesUsed: 1,
+        offerParsesLimit: currentLimit,
+        promptTokensUsed: promptTokens,
+        outputTokensUsed: outputTokens,
+        totalTokensUsed: totalTokens,
+        monthlyTokenCap: currentTokenCap,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else {
+      tx.update(usageRef, {
+        offerParsesUsed: FieldValue.increment(1),
+        promptTokensUsed: FieldValue.increment(promptTokens),
+        outputTokensUsed: FieldValue.increment(outputTokens),
+        totalTokensUsed: FieldValue.increment(totalTokens),
+        offerParsesLimit: currentLimit,
+        monthlyTokenCap: currentTokenCap,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+
+    return buildQuotaSummary(currentUsed + 1, currentLimit);
+  });
+}
+
+function clampStr(val: unknown, maxLen: number): string {
+  if (typeof val !== "string") return "";
+  return val.trim().slice(0, maxLen);
+}
+
+export function sanitizeVaultMatchSummary(raw: unknown): VaultMatchSummary | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const skills = Array.isArray(obj.skills)
+    ? obj.skills
+        .filter((s): s is string => typeof s === "string")
+        .map((s) => s.trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 60)
+    : [];
+
+  const experiences = Array.isArray(obj.experiences)
+    ? obj.experiences
+        .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
+        .map((e) => ({
+          id: clampStr(e.id, 128),
+          company: clampStr(e.company, 120),
+          role: clampStr(e.role, 120),
+          startDate: clampStr(e.startDate, 32),
+          ...(clampStr(e.endDate, 32) ? { endDate: clampStr(e.endDate, 32) } : {}),
+          ...(typeof e.isCurrent === "boolean" ? { isCurrent: e.isCurrent } : {}),
+          ...(clampStr(e.summary, 400) ? { summary: clampStr(e.summary, 400) } : {}),
+        }))
+        .filter((e) => e.id && (e.role || e.company))
+        .slice(0, 25)
+    : [];
+
+  const logs = Array.isArray(obj.logs)
+    ? obj.logs
+        .filter((l): l is Record<string, unknown> => Boolean(l && typeof l === "object"))
+        .map((l) => ({
+          id: clampStr(l.id, 128),
+          ...(clampStr(l.experienceId, 128)
+            ? { experienceId: clampStr(l.experienceId, 128) }
+            : {}),
+          title: clampStr(l.title, 240),
+          impact: clampStr(l.impact, 320),
+          tags: Array.isArray(l.tags)
+            ? l.tags
+                .filter((t): t is string => typeof t === "string")
+                .map((t) => t.trim().slice(0, 50))
+                .filter(Boolean)
+                .slice(0, 10)
+            : [],
+          category: clampStr(l.category, 80),
+        }))
+        .filter((l) => l.id && (l.title || l.impact))
+        .slice(0, 60)
+    : [];
+
+  const certifications = Array.isArray(obj.certifications)
+    ? obj.certifications
+        .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === "object"))
+        .map((c) => ({
+          id: clampStr(c.id, 128),
+          name: clampStr(c.name, 160),
+          issuer: clampStr(c.issuer, 120),
+          ...(clampStr(c.date, 32) ? { date: clampStr(c.date, 32) } : {}),
+        }))
+        .filter((c) => c.id && c.name)
+        .slice(0, 25)
+    : [];
+
+  const cvSummary = clampStr(obj.cvSummary, 1000) || undefined;
+  const languages = Array.isArray(obj.languages)
+    ? obj.languages
+        .filter((l): l is string => typeof l === "string")
+        .map((l) => l.trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 15)
+    : undefined;
+
+  return {
+    skills,
+    experiences,
+    logs,
+    certifications,
+    ...(cvSummary ? { cvSummary } : {}),
+    ...(languages && languages.length > 0 ? { languages } : {}),
+  };
+}
+
+export function normalizeRequirementsInput(raw: unknown): OfferRequirementInput[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OfferRequirementInput[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const label = clampStr(obj.label, 160);
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const id = clampStr(obj.id, 128) || `req-${out.length + 1}`;
+    const priority = obj.priority === "nice_to_have" ? "nice_to_have" : "must_have";
+    out.push({
+      id,
+      label,
+      ...(clampStr(obj.normalizedKey, 160)
+        ? { normalizedKey: clampStr(obj.normalizedKey, 160) }
+        : {}),
+      priority,
+      ...(clampStr(obj.category, 60) ? { category: clampStr(obj.category, 60) } : {}),
+      source: obj.source === "manual" ? "manual" : "auto",
+    });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
+export function buildRequirementsFromParsedOfferBackend(
+  offer: ParsedJobOffer
+): OfferRequirementInput[] {
+  const items: OfferRequirementInput[] = [];
+  const seen = new Set<string>();
+  const push = (label: string, priority: "must_have" | "nice_to_have", category: string) => {
+    const clean = label.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({
+      id: `req-${items.length + 1}-${key.replace(/\s+/g, "-").slice(0, 12)}`,
+      label: clean,
+      normalizedKey: key,
+      priority,
+      category,
+      source: "auto",
+    });
+  };
+  for (const tech of offer.stack.core) push(tech, "must_have", "stack");
+  for (const tech of offer.stack.aiTools) push(tech, "must_have", "tooling");
+  for (const tech of offer.stack.niceToHave) push(tech, "nice_to_have", "stack");
+  return items;
+}
+
+export function computeCompositeHash(payload: unknown): string {
+  return createHash("sha256")
+    .update(JSON.stringify(payload), "utf8")
+    .digest("hex");
+}
+
+function validateEvidenceList(
+  rawList: unknown,
+  vault: VaultMatchSummary
+): OfferEvidenceRef[] {
+  if (!Array.isArray(rawList)) return [];
+
+  const expById = new Map(vault.experiences.map((e) => [e.id, e]));
+  const logById = new Map(vault.logs.map((l) => [l.id, l]));
+  const certById = new Map(vault.certifications.map((c) => [c.id, c]));
+  const skillsLower = vault.skills.map((s) => s.toLowerCase());
+  const hasCvContext = Boolean(
+    vault.cvSummary || (vault.languages && vault.languages.length > 0)
+  );
+
+  const valid: OfferEvidenceRef[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const item of rawList) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const kind = obj.kind;
+    const rawId = clampStr(obj.id, 128);
+    const rawLabel = clampStr(obj.label, 200);
+
+    if (kind === "experience") {
+      const exp = rawId ? expById.get(rawId) : undefined;
+      if (!exp) continue;
+      const key = `experience:${exp.id}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      valid.push({
+        kind: "experience",
+        id: exp.id,
+        label: rawLabel || `${exp.role} @ ${exp.company}`.trim(),
+      });
+    } else if (kind === "log") {
+      const log = rawId ? logById.get(rawId) : undefined;
+      if (!log) continue;
+      const key = `log:${log.id}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      valid.push({
+        kind: "log",
+        id: log.id,
+        label: rawLabel || log.title,
+      });
+    } else if (kind === "certification") {
+      const cert = rawId ? certById.get(rawId) : undefined;
+      if (!cert) continue;
+      const key = `certification:${cert.id}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      valid.push({
+        kind: "certification",
+        id: cert.id,
+        label: rawLabel || `${cert.name} (${cert.issuer})`,
+      });
+    } else if (kind === "skill") {
+      if (!rawLabel || skillsLower.length === 0) continue;
+      const lower = rawLabel.toLowerCase();
+      const matchesSkill = skillsLower.some(
+        (s) => s === lower || s.includes(lower) || lower.includes(s)
+      );
+      if (!matchesSkill) continue;
+      const key = `skill:${lower}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      valid.push({
+        kind: "skill",
+        label: rawLabel,
+      });
+    } else if (kind === "cv") {
+      if (!hasCvContext || !rawLabel) continue;
+      const key = `cv:${rawLabel.toLowerCase()}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      valid.push({
+        kind: "cv",
+        label: rawLabel,
+      });
+    }
+
+    if (valid.length >= 6) break;
+  }
+
+  return valid;
+}
+
+/**
+ * Normalizes and validates LLM alignment output against the actual vaultSummary.
+ * Any evidence referencing non-existent experience/log/certification IDs is stripped;
+ * matched/partial claims without valid evidence are downgraded to gap.
+ */
+export function normalizeAndValidateAlignment(
+  rawAlignment: unknown,
+  requirements: OfferRequirementInput[],
+  vault: VaultMatchSummary
+): OfferHonestAlignment {
+  const obj = (
+    rawAlignment && typeof rawAlignment === "object" ? rawAlignment : {}
+  ) as Record<string, unknown>;
+
+  const reqById = new Map(requirements.map((r) => [r.id, r]));
+  const reqByLabelLower = new Map(
+    requirements.map((r) => [r.label.trim().toLowerCase(), r])
+  );
+
+  const resolveReq = (rawId: unknown, rawLabel: unknown, fallbackIdx: number) => {
+    const idStr = clampStr(rawId, 128);
+    const labelStr = clampStr(rawLabel, 160);
+    const byId = idStr ? reqById.get(idStr) : undefined;
+    if (byId) return byId;
+    const byLabel = labelStr ? reqByLabelLower.get(labelStr.toLowerCase()) : undefined;
+    if (byLabel) return byLabel;
+    return {
+      id: idStr || `req-${fallbackIdx + 1}`,
+      label: labelStr || `Requirement ${fallbackIdx + 1}`,
+      priority: "must_have" as const,
+    };
+  };
+
+  const matched: OfferAlignmentMatch[] = [];
+  const partial: OfferAlignmentPartial[] = [];
+  const gap: OfferAlignmentGap[] = [];
+  const seenReqKeys = new Set<string>();
+
+  const rawMatched = Array.isArray(obj.matched) ? obj.matched : [];
+  rawMatched.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const m = item as Record<string, unknown>;
+    const req = resolveReq(m.requirementId, m.requirementLabel, idx);
+    const key = req.label.toLowerCase();
+    if (seenReqKeys.has(key)) return;
+    seenReqKeys.add(key);
+
+    const priority = m.priority === "nice_to_have" ? "nice_to_have" : req.priority;
+    const evidence = validateEvidenceList(m.matchedVia, vault);
+    if (evidence.length === 0) {
+      gap.push({
+        requirementId: req.id,
+        requirementLabel: req.label,
+        priority,
+        reason:
+          "Sin evidencia verificada en tu bóveda para respaldar este requisito.",
+      });
+      return;
+    }
+
+    matched.push({
+      requirementId: req.id,
+      requirementLabel: req.label,
+      priority,
+      matchedVia: evidence,
+      explanation:
+        clampStr(m.explanation, 400) ||
+        "Respaldado por evidencia verificada en tu historial.",
+    });
+  });
+
+  const rawPartial = Array.isArray(obj.partial) ? obj.partial : [];
+  rawPartial.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const p = item as Record<string, unknown>;
+    const req = resolveReq(p.requirementId, p.requirementLabel, idx);
+    const key = req.label.toLowerCase();
+    if (seenReqKeys.has(key)) return;
+    seenReqKeys.add(key);
+
+    const priority = p.priority === "nice_to_have" ? "nice_to_have" : req.priority;
+    const evidence = validateEvidenceList(p.transferableVia, vault);
+    if (evidence.length === 0) {
+      gap.push({
+        requirementId: req.id,
+        requirementLabel: req.label,
+        priority,
+        reason:
+          clampStr(p.residualGap, 300) ||
+          "Sin evidencia transferible verificada en tu bóveda.",
+      });
+      return;
+    }
+
+    partial.push({
+      requirementId: req.id,
+      requirementLabel: req.label,
+      priority,
+      transferableVia: evidence,
+      reason:
+        clampStr(p.reason, 400) ||
+        "Experiencia relacionada o transferible detectada.",
+      residualGap:
+        clampStr(p.residualGap, 300) ||
+        "No consta dominio directo idéntico al requisito.",
+    });
+  });
+
+  const rawGap = Array.isArray(obj.gap) ? obj.gap : [];
+  rawGap.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const g = item as Record<string, unknown>;
+    const req = resolveReq(g.requirementId, g.requirementLabel, idx);
+    const key = req.label.toLowerCase();
+    if (seenReqKeys.has(key)) return;
+    seenReqKeys.add(key);
+
+    const priority = g.priority === "nice_to_have" ? "nice_to_have" : req.priority;
+    gap.push({
+      requirementId: req.id,
+      requirementLabel: req.label,
+      priority,
+      reason:
+        clampStr(g.reason, 300) ||
+        "Sin evidencia directa ni transferible en tu bóveda actual.",
+    });
+  });
+
+  // Ensure any input requirement omitted by the LLM is accounted for as gap
+  for (const req of requirements) {
+    const key = req.label.trim().toLowerCase();
+    if (!seenReqKeys.has(key)) {
+      seenReqKeys.add(key);
+      gap.push({
+        requirementId: req.id,
+        requirementLabel: req.label,
+        priority: req.priority,
+        reason: "Sin evidencia directa en tu bóveda actual.",
+      });
+    }
+  }
+
+  return {
+    evaluatedAt: Date.now(),
+    matched,
+    partial,
+    gap,
+    counts: {
+      matched: matched.length,
+      partial: partial.length,
+      gap: gap.length,
+      total: matched.length + partial.length + gap.length,
+    },
+  };
+}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ExternalLink, Plus } from "lucide-react";
+import { AlertCircle, ExternalLink, Loader2, Plus, Sparkles } from "lucide-react";
 import {
   ExtractedCvData,
   LogEntry,
@@ -10,6 +10,7 @@ import {
 import {
   JobOffer,
   JobOfferStatus,
+  OfferParserQuota,
   OfferRequirementItem,
   OfferRequirementPriority,
   OfferTailoredSelection,
@@ -21,6 +22,14 @@ import {
 } from "../../../types/qaBank";
 import { useI18n } from "../../../i18n";
 import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
+import {
+  buildOfferAiUsage,
+  buildVaultMatchSummary,
+  DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+  fetchCurrentOfferQuota,
+  matchJobOfferWithAi,
+  OfferAiParseError,
+} from "../services/offerAiParser";
 import { getOfferEntitlements } from "../services/offerEntitlements";
 import {
   createManualRequirement,
@@ -44,7 +53,10 @@ export interface OffersWorkspaceProps {
   certifications?: TechnicalCertification[];
   storedCv?: ExtractedCvData | null;
   user: UserProfile | null;
-  onSaveOffer: (offer: JobOffer) => Promise<void> | void;
+  onSaveOffer: (
+    offer: JobOffer,
+    options?: { toastMessage?: string }
+  ) => Promise<void> | void;
   onAddOffer: (offer: Omit<JobOffer, "id" | "createdAt" | "updatedAt">) => Promise<void> | void;
   onDeleteOffer: (id: string) => Promise<void> | void;
   onOpenQuickLog: () => void;
@@ -115,6 +127,15 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     useState<OfferRequirementPriority>("must_have");
   const [isBusy, setIsBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [quota, setQuota] = useState<OfferParserQuota>({
+    used: 0,
+    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+  });
+
+  useEffect(() => {
+    void fetchCurrentOfferQuota().then(setQuota);
+  }, []);
 
   const [draftSelection, setDraftSelection] = useState<OfferTailoredSelection | null>(
     null
@@ -228,30 +249,92 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     }
   };
 
-  const handleRecalculateAlignment = async () => {
-    if (!currentOffer || !computedForCurrent || isBusy) return;
-    setIsBusy(true);
-    setWorkspaceError(null);
-    try {
-      const reqsToUse =
-        currentOffer.requirements !== undefined
-          ? currentOffer.requirements
-          : computedForCurrent.requirements;
-      const { alignment, suggestedSelection } = evaluateOfferAlignment(
-        reqsToUse,
-        vault,
-        currentOffer
-      );
-      await onSaveOffer({
+  const runLocalDeterministicMatch = async (reqsToUse: OfferRequirementItem[]) => {
+    if (!currentOffer) return;
+    const { alignment, suggestedSelection } = evaluateOfferAlignment(
+      reqsToUse,
+      vault,
+      currentOffer
+    );
+    await onSaveOffer(
+      {
         ...currentOffer,
         schemaVersion: 2,
         requirements: reqsToUse,
         honestAlignment: alignment,
         tailoredSelection: draftSelection || suggestedSelection,
+      },
+      {
+        toastMessage: isEn
+          ? "History match updated (local engine)"
+          : "Match con tu historial actualizado (motor local)",
+      }
+    );
+    setIsSelectionDirty(false);
+  };
+
+  const handleRecalculateAlignment = async () => {
+    if (!currentOffer || !computedForCurrent || isBusy) return;
+    setIsBusy(true);
+    setWorkspaceError(null);
+    const reqsToUse =
+      currentOffer.requirements !== undefined
+        ? currentOffer.requirements
+        : computedForCurrent.requirements;
+
+    try {
+      if (quota.remaining === 0 || reqsToUse.length === 0) {
+        await runLocalDeterministicMatch(reqsToUse);
+        return;
+      }
+
+      const vaultSummary = buildVaultMatchSummary(vault);
+      const result = await matchJobOfferWithAi({
+        requirements: reqsToUse,
+        vaultSummary,
+        offerRole: currentOffer.role,
+        offerSummary: currentOffer.summary,
       });
+
+      setQuota(result.quota);
+      const { suggestedSelection } = evaluateOfferAlignment(
+        reqsToUse,
+        vault,
+        currentOffer
+      );
+      const nextAiUsage = buildOfferAiUsage(
+        currentOffer.aiUsage,
+        result.usage,
+        "match"
+      );
+
+      await onSaveOffer(
+        {
+          ...currentOffer,
+          schemaVersion: 2,
+          requirements: reqsToUse,
+          honestAlignment: result.alignment,
+          tailoredSelection: draftSelection || suggestedSelection,
+          aiUsage: nextAiUsage,
+        },
+        {
+          toastMessage: isEn
+            ? "History match updated"
+            : "Match con tu historial actualizado",
+        }
+      );
       setIsSelectionDirty(false);
     } catch (err) {
-      setWorkspaceError(err instanceof Error ? err.message : "No se pudo recalcular.");
+      if (err instanceof OfferAiParseError && err.quota) {
+        setQuota(err.quota);
+      }
+      if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        await runLocalDeterministicMatch(reqsToUse);
+        return;
+      }
+      setWorkspaceError(
+        err instanceof Error ? err.message : "No se pudo recalcular el match."
+      );
     } finally {
       setIsBusy(false);
     }
@@ -510,9 +593,29 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleRecalculateAlignment()}
-                    className="c-btn primary disabled:opacity-40"
+                    className="c-btn primary inline-flex items-center gap-1.5 disabled:opacity-40"
+                    title={
+                      quota.remaining === 0
+                        ? isEn
+                          ? "Monthly AI quota reached — will run free local match"
+                          : "Cuota mensual IA agotada — usará match local gratis"
+                        : undefined
+                    }
                   >
-                    {isEn ? "Recalculate with history" : "Recalcular con tu historial"}
+                    {isBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {quota.remaining === 0
+                        ? isEn
+                          ? "Match locally (free)"
+                          : "Hacer match local (gratis)"
+                        : isEn
+                          ? "Match with AI"
+                          : "Hacer match con IA"}
+                    </span>
                   </button>
                 )}
               </div>
@@ -579,7 +682,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         onClick={() => setActiveTab("cv_selection")}
                         className={`c-tab ${activeTab === "cv_selection" ? "active" : ""}`}
                       >
-                        {isEn ? "CV Selection" : "Selección de CV"}
+                        {isEn ? "Tailor CV" : "Adaptar CV"}
                       </button>
                       <button
                         type="button"
@@ -602,15 +705,37 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     </div>
 
                     {activeTab === "honest_review" && (
-                      <OfferHonestReviewPanel
-                        offer={currentOffer}
-                        alignment={computedForCurrent.alignment}
-                        requirements={computedForCurrent.requirements}
-                        onRecalculate={handleRecalculateAlignment}
-                        onUpdateRequirements={handleUpdateRequirements}
-                        isBusy={isBusy}
-                        language={language}
-                      />
+                      <>
+                        <OfferHonestReviewPanel
+                          offer={currentOffer}
+                          alignment={computedForCurrent.alignment}
+                          requirements={computedForCurrent.requirements}
+                          onRecalculate={handleRecalculateAlignment}
+                          onUpdateRequirements={handleUpdateRequirements}
+                          isBusy={isBusy}
+                          language={language}
+                        />
+                        {currentOffer.aiUsage && (
+                          <div
+                            className="px-5 py-2.5 border-t border-border text-[11px] flex flex-wrap items-center justify-between gap-2"
+                            style={{
+                              fontFamily: "var(--font-mono)",
+                              color: "var(--text-muted)",
+                            }}
+                          >
+                            <span>
+                              {currentOffer.aiUsage.cached
+                                ? isEn
+                                  ? "0 tokens (from cache)"
+                                  : "0 tokens (desde caché)"
+                                : isEn
+                                  ? `${currentOffer.aiUsage.lastTotalTokens} tokens (prompt: ${currentOffer.aiUsage.lastPromptTokens} · output: ${currentOffer.aiUsage.lastOutputTokens}) · offer total: ${currentOffer.aiUsage.cumulativeTokens} tokens`
+                                  : `${currentOffer.aiUsage.lastTotalTokens} tokens (prompt: ${currentOffer.aiUsage.lastPromptTokens} · output: ${currentOffer.aiUsage.lastOutputTokens}) · acumulado oferta: ${currentOffer.aiUsage.cumulativeTokens} tokens`}
+                            </span>
+                            <span>{currentOffer.aiUsage.model}</span>
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {activeTab === "cv_selection" && draftSelection && (

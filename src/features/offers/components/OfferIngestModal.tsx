@@ -10,14 +10,18 @@ import {
 } from "lucide-react";
 import {
   JobOffer,
+  OfferAiUsage,
   OfferContractType,
+  OfferHonestAlignment,
   OfferModality,
   OfferParserQuota,
   ParsedJobOffer,
   ParsedOfferSeniority,
 } from "../../../types/offer";
 import {
+  buildOfferAiUsage,
   buildRequirementsFromParsedOffer,
+  buildVaultMatchSummary,
   DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
   fetchCurrentOfferQuota,
   formatParsedSalaryLabel,
@@ -134,6 +138,9 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
   const [hasAiResult, setHasAiResult] = useState(false);
   const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
   const [lastAiOffer, setLastAiOffer] = useState<ParsedJobOffer | null>(null);
+  const [lastAiAlignment, setLastAiAlignment] =
+    useState<OfferHonestAlignment | null>(null);
+  const [lastAiUsage, setLastAiUsage] = useState<OfferAiUsage | null>(null);
 
   // Editable structured fields (auto-filled by AI or manually entered)
   const [publishedAt, setPublishedAt] = useState("");
@@ -163,6 +170,8 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     setHasAiResult(false);
     setAiStatusNote(null);
     setLastAiOffer(null);
+    setLastAiAlignment(null);
+    setLastAiUsage(null);
 
     setPublishedAt("");
     setOverrideCompany("");
@@ -216,14 +225,22 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     setAiStatusNote(null);
 
     try {
+      const vaultSummary = buildVaultMatchSummary(vault);
       const result = await parseJobOfferWithAi({
         rawText,
         capturedAt: new Date().toISOString().slice(0, 10),
+        vaultSummary,
       });
 
-      const { offer, quota: nextQuota } = result;
+      const { offer, alignment: aiAlignment, quota: nextQuota, usage } = result;
       setQuota(nextQuota);
       setLastAiOffer(offer);
+      setLastAiAlignment(aiAlignment || null);
+      if (usage) {
+        setLastAiUsage((prev) =>
+          buildOfferAiUsage(prev ?? undefined, usage, "parse_and_match")
+        );
+      }
       setHasAiResult(true);
       setShowStructuredFields(true);
 
@@ -325,11 +342,9 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
           })
         : parsedDraft.requirements;
 
-      const { alignment, suggestedSelection } = evaluateOfferAlignment(
-        resolvedRequirements,
-        vault,
-        { role: resolvedRole }
-      );
+      const { alignment: deterministicAlignment, suggestedSelection } =
+        evaluateOfferAlignment(resolvedRequirements, vault, { role: resolvedRole });
+      const alignment = lastAiAlignment || deterministicAlignment;
 
       const salaryExpectation = lastAiOffer
         ? mapParsedSalaryToExpectation(lastAiOffer.salary)
@@ -367,6 +382,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
         requirements: resolvedRequirements,
         honestAlignment: alignment,
         tailoredSelection: suggestedSelection,
+        aiUsage: lastAiUsage || undefined,
       };
 
       await onCreateOffer(newOffer);
@@ -477,11 +493,11 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
                 <span>
                   {isAnalyzing
                     ? isEn
-                      ? "Analyzing..."
-                      : "Analizando..."
+                      ? "Parsing & matching..."
+                      : "Analizando y haciendo match..."
                     : isEn
-                      ? "Analyze offer"
-                      : "Analizar oferta"}
+                      ? "Parse & match with AI"
+                      : "Analizar y hacer match con IA"}
                 </span>
               </button>
             </div>

@@ -60,6 +60,10 @@
         "function": "parseJobOffer"
       },
       {
+        "source": "/api/offers/match",
+        "function": "matchJobOffer"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

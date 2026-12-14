@@ -1394,6 +1394,30 @@ function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
     out.tailoredSelection = deleteField();
   }
 
+  if (offer.aiUsage && typeof offer.aiUsage === "object") {
+    const rawUsage = offer.aiUsage;
+    const validOp =
+      rawUsage.lastOperation === "parse_and_match" ||
+      rawUsage.lastOperation === "parse" ||
+      rawUsage.lastOperation === "match"
+        ? rawUsage.lastOperation
+        : "match";
+    const nonNeg = (v: unknown) =>
+      typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0;
+    out.aiUsage = {
+      lastOperation: validOp,
+      model: optionalTrimmedString(rawUsage.model, 120) || "gemini-3.5-flash-lite",
+      cached: Boolean(rawUsage.cached),
+      lastPromptTokens: nonNeg(rawUsage.lastPromptTokens),
+      lastOutputTokens: nonNeg(rawUsage.lastOutputTokens),
+      lastTotalTokens: nonNeg(rawUsage.lastTotalTokens),
+      cumulativeTokens: nonNeg(rawUsage.cumulativeTokens),
+      updatedAt: optionalTrimmedString(rawUsage.updatedAt, 64) || new Date().toISOString(),
+    };
+  } else if (isUpdate) {
+    out.aiUsage = deleteField();
+  }
+
   if (offer.atsAnalysis && typeof offer.atsAnalysis === "object") {
     out.atsAnalysis = stripUndefinedDeep(offer.atsAnalysis);
   }
@@ -1508,6 +1532,10 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
     tailoredSelection:
       raw.tailoredSelection && typeof raw.tailoredSelection === "object"
         ? sanitizeOfferTailoredSelection(raw.tailoredSelection as Partial<OfferTailoredSelection>)
+        : undefined,
+    aiUsage:
+      raw.aiUsage && typeof raw.aiUsage === "object"
+        ? (raw.aiUsage as JobOffer["aiUsage"])
         : undefined,
     atsAnalysis:
       raw.atsAnalysis && typeof raw.atsAnalysis === "object"

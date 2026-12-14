@@ -418,6 +418,28 @@ service cloud.firestore {
         || hasNonEmptyOfferField(data, 'company', 200);
     }
 
+    function isValidOfferAiUsage(aiUsage) {
+      return aiUsage is map
+        && aiUsage.keys().hasAll([
+          'lastOperation', 'model', 'cached',
+          'lastPromptTokens', 'lastOutputTokens', 'lastTotalTokens',
+          'cumulativeTokens', 'updatedAt'
+        ])
+        && aiUsage.keys().hasOnly([
+          'lastOperation', 'model', 'cached',
+          'lastPromptTokens', 'lastOutputTokens', 'lastTotalTokens',
+          'cumulativeTokens', 'updatedAt'
+        ])
+        && aiUsage.lastOperation in ['parse_and_match', 'parse', 'match']
+        && isValidString(aiUsage.model, 1, 120)
+        && aiUsage.cached is bool
+        && aiUsage.lastPromptTokens is int && aiUsage.lastPromptTokens >= 0
+        && aiUsage.lastOutputTokens is int && aiUsage.lastOutputTokens >= 0
+        && aiUsage.lastTotalTokens is int && aiUsage.lastTotalTokens >= 0
+        && aiUsage.cumulativeTokens is int && aiUsage.cumulativeTokens >= 0
+        && isValidString(aiUsage.updatedAt, 1, 64);
+    }
+
     function isValidJobOffer(data, userId, offerId) {
       return data.keys().hasAll([
         'id', 'userId', 'status', 'createdAt', 'updatedAt'
@@ -428,7 +450,7 @@ service cloud.firestore {
         'modality', 'contractType', 'salaryExpectation', 'extraConditions',
         'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
         'highlights', 'redFlags',
-        'status', 'requirements', 'honestAlignment', 'tailoredSelection',
+        'status', 'requirements', 'honestAlignment', 'tailoredSelection', 'aiUsage',
         'atsAnalysis', 'tailoredCv', 'interviewPrep',
         'appliedDate', 'notes', 'createdAt', 'updatedAt'
       ])
@@ -464,6 +486,7 @@ service cloud.firestore {
       ))
       && (!('honestAlignment' in data) || data.honestAlignment is map)
       && (!('tailoredSelection' in data) || data.tailoredSelection is map)
+      && (!('aiUsage' in data) || data.aiUsage == null || isValidOfferAiUsage(data.aiUsage))
       && (!('atsAnalysis' in data) || data.atsAnalysis is map)
       && (!('tailoredCv' in data) || data.tailoredCv is map)
       && (!('interviewPrep' in data) || data.interviewPrep is map)
@@ -897,7 +920,7 @@ service cloud.firestore {
             'contractType', 'salaryExpectation', 'extraConditions', 'status',
             'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
             'highlights', 'redFlags',
-            'requirements', 'honestAlignment', 'tailoredSelection',
+            'requirements', 'honestAlignment', 'tailoredSelection', 'aiUsage',
             'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes',
             'updatedAt'
           ]);

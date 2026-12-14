@@ -185,10 +185,75 @@ export interface OfferParserQuota {
   remaining: number;
 }
 
+export type OfferAiOperation = "parse_and_match" | "parse" | "match";
+
+export interface OfferAiUsage {
+  lastOperation: OfferAiOperation;
+  model: string;
+  cached: boolean;
+  lastPromptTokens: number;
+  lastOutputTokens: number;
+  lastTotalTokens: number;
+  cumulativeTokens: number;
+  updatedAt: string;
+}
+
+export interface OfferTokenUsage {
+  model: string;
+  cached: boolean;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+export interface VaultMatchExperienceItem {
+  id: string;
+  company: string;
+  role: string;
+  startDate: string;
+  endDate?: string;
+  isCurrent?: boolean;
+  summary?: string;
+}
+
+export interface VaultMatchLogItem {
+  id: string;
+  experienceId?: string;
+  title: string;
+  impact: string;
+  tags: string[];
+  category: string;
+}
+
+export interface VaultMatchCertificationItem {
+  id: string;
+  name: string;
+  issuer: string;
+  date?: string;
+}
+
+export interface VaultMatchSummary {
+  skills: string[];
+  experiences: VaultMatchExperienceItem[];
+  logs: VaultMatchLogItem[];
+  certifications: VaultMatchCertificationItem[];
+  cvSummary?: string;
+  languages?: string[];
+}
+
 export interface ParseJobOfferResponse {
   offer: ParsedJobOffer;
+  alignment?: OfferHonestAlignment;
   quota: OfferParserQuota;
   cached: boolean;
+  usage: OfferTokenUsage;
+}
+
+export interface MatchJobOfferResponse {
+  alignment: OfferHonestAlignment;
+  quota: OfferParserQuota;
+  cached: boolean;
+  usage: OfferTokenUsage;
 }
 
 export interface OfferParsedDraft {
@@ -254,6 +319,7 @@ export interface JobOffer {
   requirements?: OfferRequirementItem[];
   honestAlignment?: OfferHonestAlignment;
   tailoredSelection?: OfferTailoredSelection;
+  aiUsage?: OfferAiUsage;
 
   // Compatibilidad con documentos v1 previos en Firestore
   atsAnalysis?: {

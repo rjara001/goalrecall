@@ -1577,12 +1577,16 @@ export const useWorkspaceData = ({
 
   // Job Offer Actions
   const handleSaveJobOffer = useCallback(
-    async (updated: JobOffer) => {
+    async (updated: JobOffer, options?: { toastMessage?: string }) => {
       try {
         const saved = await updateJobOfferFirestore(updated);
         setJobOffers((prev) => prev.map((o) => (o.id === saved.id ? saved : o)));
-        const label = saved.company || saved.role || "Oferta";
-        showToastRef.current(`${label}: ${t.toasts.offerSaved} ✨`, "success");
+        if (options?.toastMessage) {
+          showToastRef.current(options.toastMessage, "success");
+        } else {
+          const label = saved.company || saved.role || "Oferta";
+          showToastRef.current(`${label}: ${t.toasts.offerSaved} ✨`, "success");
+        }
       } catch (err) {
         const msg = formatFirestoreUiError(err, "No se pudo actualizar la postulación.");
         throw new Error(msg);

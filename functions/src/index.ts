@@ -644,6 +644,7 @@ export const apiMyfeedin = onRequest(
 
 export { sendAuthEmail } from "./email/sendAuthEmail";
 export { parseJobOffer } from "./offers/parseJobOffer";
+export { matchJobOffer } from "./offers/matchJobOffer";
 
 
 

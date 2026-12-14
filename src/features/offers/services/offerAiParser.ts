@@ -1,15 +1,22 @@
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../../../firebase";
 import {
+  MatchJobOfferResponse,
+  OfferAiOperation,
+  OfferAiUsage,
   OfferModality,
   OfferParserQuota,
   OfferRequirementItem,
   OfferSalaryExpectation,
+  OfferTokenUsage,
   ParsedJobOffer,
   ParsedOfferSalaryPeriod,
   ParsedOfferWorkMode,
   ParseJobOfferResponse,
+  VaultMatchSummary,
 } from "../../../types/offer";
+import { collectAllCertifications } from "../../cv-export/services/cvExportBuilder";
+import { VaultContext } from "./honestAlignmentEngine";
 import { normalizeRequirementKey } from "./offerParser";
 
 export const DEFAULT_MONTHLY_OFFER_PARSE_LIMIT = 15;
@@ -20,15 +27,15 @@ function getCurrentPeriodKey(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
 }
 
-function resolveParseEndpoint(): string {
+function resolveOfferEndpoint(fnName: string, apiPath: string): string {
   const customBase =
     typeof import.meta !== "undefined" && import.meta.env
       ? (import.meta.env.VITE_FUNCTIONS_URL as string | undefined)
       : undefined;
   if (customBase && customBase.trim()) {
-    return `${customBase.trim().replace(/\/+$/, "")}/parseJobOffer`;
+    return `${customBase.trim().replace(/\/+$/, "")}/${fnName}`;
   }
-  return "/api/offers/parse";
+  return apiPath;
 }
 
 /**
@@ -81,10 +88,11 @@ export class OfferAiParseError extends Error {
   }
 }
 
-export async function parseJobOfferWithAi(params: {
-  rawText: string;
-  capturedAt?: string;
-}): Promise<ParseJobOfferResponse> {
+async function postOfferAiEndpoint<TResponse>(
+  endpoint: string,
+  payload: Record<string, unknown>,
+  fallbackError: string
+): Promise<TResponse> {
   const currentUser = auth?.currentUser;
   if (!currentUser) {
     throw new OfferAiParseError(
@@ -94,7 +102,6 @@ export async function parseJobOfferWithAi(params: {
   }
 
   const idToken = await currentUser.getIdToken();
-  const endpoint = resolveParseEndpoint();
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -102,10 +109,7 @@ export async function parseJobOfferWithAi(params: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${idToken}`,
     },
-    body: JSON.stringify({
-      rawText: params.rawText,
-      capturedAt: params.capturedAt || new Date().toISOString().slice(0, 10),
-    }),
+    body: JSON.stringify(payload),
   });
 
   const contentType = response.headers.get("content-type") || "";
@@ -115,9 +119,7 @@ export async function parseJobOfferWithAi(params: {
 
   if (!response.ok) {
     const errorMessage =
-      typeof data.error === "string"
-        ? data.error
-        : "No se pudo analizar la oferta. Puedes completar los campos manualmente.";
+      typeof data.error === "string" ? data.error : fallbackError;
     const code = typeof data.code === "string" ? data.code : undefined;
     const quota =
       data.quota && typeof data.quota === "object"
@@ -126,7 +128,145 @@ export async function parseJobOfferWithAi(params: {
     throw new OfferAiParseError(errorMessage, code, quota);
   }
 
-  return data as unknown as ParseJobOfferResponse;
+  return data as unknown as TResponse;
+}
+
+/**
+ * Builds a compact, deterministic summary of the user's vault for AI semantic matching.
+ * Deterministic ordering ensures identical vault states produce identical SHA-256 cache keys.
+ */
+export function buildVaultMatchSummary(vault: VaultContext): VaultMatchSummary {
+  const skillSet = new Set<string>();
+  for (const s of vault.user?.skills || []) {
+    const name = s?.name?.trim();
+    if (name) skillSet.add(name.slice(0, 80));
+  }
+  if (vault.storedCv?.skills) {
+    const cvSkills = [
+      ...(vault.storedCv.skills.technical || []),
+      ...(vault.storedCv.skills.frameworks || []),
+      ...(vault.storedCv.skills.toolsCloud || []),
+      ...(vault.storedCv.skills.softSkills || []),
+    ];
+    for (const s of cvSkills) {
+      const clean = s.trim();
+      if (clean) skillSet.add(clean.slice(0, 80));
+    }
+  }
+
+  const experiences = [...vault.experiences]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .slice(0, 25)
+    .map((exp) => ({
+      id: exp.id,
+      company: (exp.company || "").trim().slice(0, 120),
+      role: (exp.role || "").trim().slice(0, 120),
+      startDate: (exp.startDate || "").trim().slice(0, 32),
+      ...(exp.endDate ? { endDate: exp.endDate.trim().slice(0, 32) } : {}),
+      ...(exp.isCurrent ? { isCurrent: true } : {}),
+      ...(exp.summary ? { summary: exp.summary.trim().slice(0, 400) } : {}),
+    }));
+
+  const logs = vault.logs
+    .filter((l) => !l.deletedAt)
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .slice(0, 60)
+    .map((l) => ({
+      id: l.id,
+      ...(l.experienceId ? { experienceId: l.experienceId } : {}),
+      title: (l.title || "").trim().slice(0, 240),
+      impact: (l.impact || "").trim().slice(0, 320),
+      tags: (l.tags || []).map((t) => t.trim().slice(0, 50)).filter(Boolean).slice(0, 10),
+      category: (l.category || "").trim().slice(0, 80),
+    }));
+
+  const certifications = collectAllCertifications(
+    vault.certifications,
+    vault.storedCv
+  )
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .slice(0, 25)
+    .map((c) => ({
+      id: c.id,
+      name: (c.name || "").trim().slice(0, 160),
+      issuer: (c.issuer || "").trim().slice(0, 120),
+      ...(c.date ? { date: c.date.trim().slice(0, 32) } : {}),
+    }));
+
+  const cvSummary = vault.storedCv?.summary?.trim().slice(0, 1000) || undefined;
+  const languages = (vault.storedCv?.languages || [])
+    .map((lang) =>
+      `${lang.language || ""}${lang.level ? ` (${lang.level})` : ""}`.trim()
+    )
+    .filter(Boolean)
+    .slice(0, 15);
+
+  return {
+    skills: Array.from(skillSet).sort((a, b) => a.localeCompare(b)).slice(0, 60),
+    experiences,
+    logs,
+    certifications,
+    ...(cvSummary ? { cvSummary } : {}),
+    ...(languages.length > 0 ? { languages } : {}),
+  };
+}
+
+export function buildOfferAiUsage(
+  prevUsage: OfferAiUsage | undefined,
+  tokenUsage: OfferTokenUsage,
+  operation: OfferAiOperation
+): OfferAiUsage {
+  const prevCumulative = Math.max(0, Math.trunc(prevUsage?.cumulativeTokens ?? 0));
+  const promptTokens = tokenUsage.cached ? 0 : Math.max(0, Math.trunc(tokenUsage.promptTokens));
+  const outputTokens = tokenUsage.cached ? 0 : Math.max(0, Math.trunc(tokenUsage.outputTokens));
+  const totalTokens = tokenUsage.cached ? 0 : Math.max(0, Math.trunc(tokenUsage.totalTokens));
+
+  return {
+    lastOperation: operation,
+    model: tokenUsage.model || "gemini-3.5-flash-lite",
+    cached: Boolean(tokenUsage.cached),
+    lastPromptTokens: promptTokens,
+    lastOutputTokens: outputTokens,
+    lastTotalTokens: totalTokens,
+    cumulativeTokens: prevCumulative + totalTokens,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function parseJobOfferWithAi(params: {
+  rawText: string;
+  capturedAt?: string;
+  vaultSummary?: VaultMatchSummary;
+}): Promise<ParseJobOfferResponse> {
+  const endpoint = resolveOfferEndpoint("parseJobOffer", "/api/offers/parse");
+  return postOfferAiEndpoint<ParseJobOfferResponse>(
+    endpoint,
+    {
+      rawText: params.rawText,
+      capturedAt: params.capturedAt || new Date().toISOString().slice(0, 10),
+      ...(params.vaultSummary ? { vaultSummary: params.vaultSummary } : {}),
+    },
+    "No se pudo analizar la oferta. Puedes completar los campos manualmente."
+  );
+}
+
+export async function matchJobOfferWithAi(params: {
+  requirements: OfferRequirementItem[];
+  vaultSummary: VaultMatchSummary;
+  offerRole?: string;
+  offerSummary?: string;
+}): Promise<MatchJobOfferResponse> {
+  const endpoint = resolveOfferEndpoint("matchJobOffer", "/api/offers/match");
+  return postOfferAiEndpoint<MatchJobOfferResponse>(
+    endpoint,
+    {
+      requirements: params.requirements,
+      vaultSummary: params.vaultSummary,
+      ...(params.offerRole ? { offerRole: params.offerRole } : {}),
+      ...(params.offerSummary ? { offerSummary: params.offerSummary } : {}),
+    },
+    "No se pudo ejecutar el match semántico con IA. Puedes usar el motor local."
+  );
 }
 
 export function mapWorkModeToOfferModality(
