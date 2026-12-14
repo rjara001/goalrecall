@@ -79,6 +79,10 @@ jobs:
           MYFEEDIN_API_KEY=${{ secrets.MYFEEDIN_API_KEY }}
           EOF
 
+      - name: Deploy Firestore Rules to Firebase
+        run: |
+          npx -y firebase-tools deploy --only firestore:rules --project goalrecall-bb4d0 --non-interactive
+
       - name: Deploy Cloud Functions to Firebase
         run: |
           npx -y firebase-tools deploy --only functions --project goalrecall-bb4d0 --non-interactive
