@@ -1,6 +1,7 @@
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "../../../firebase";
 import {
+  JobOffer,
   MatchJobOfferResponse,
   OfferAiOperation,
   OfferAiUsage,
@@ -13,8 +14,10 @@ import {
   ParsedOfferSalaryPeriod,
   ParsedOfferWorkMode,
   ParseJobOfferResponse,
+  ValidateCvAgainstOfferResponse,
   VaultMatchSummary,
 } from "../../../types/offer";
+import type { CvExportDocument } from "../../cv-export/types";
 import { collectAllCertifications } from "../../cv-export/services/cvExportBuilder";
 import { VaultContext } from "./honestAlignmentEngine";
 import { normalizeRequirementKey } from "./offerParser";
@@ -271,6 +274,138 @@ export async function matchJobOfferWithAi(params: {
     },
     "No se pudo ejecutar el match semántico con IA. Puedes usar el motor local."
   );
+}
+
+export interface CvValidationSnapshotPayload {
+  language: "es" | "en";
+  headline?: string;
+  summary?: string;
+  location?: string;
+  experiences: {
+    company: string;
+    role: string;
+    period: string;
+    location?: string;
+    parallelRoleLabel?: string;
+    summary?: string;
+    bullets: string[];
+    technologies?: string[];
+  }[];
+  skills: string[];
+  certifications: string[];
+  education: string[];
+  languages: string[];
+}
+
+export function buildCvValidationSnapshotFromDocument(
+  doc: CvExportDocument
+): CvValidationSnapshotPayload {
+  return {
+    language: doc.language,
+    headline: doc.contact.headline || undefined,
+    summary: doc.summary || undefined,
+    location: doc.contact.location || undefined,
+    experiences: doc.experiences.map((exp) => ({
+      company: exp.company,
+      role: exp.role,
+      period: exp.period,
+      location: exp.location || undefined,
+      parallelRoleLabel: exp.parallelRoleLabel || undefined,
+      summary: exp.summary || undefined,
+      bullets: exp.bullets,
+      technologies:
+        doc.showTechnologiesPerRole && exp.technologies.length > 0
+          ? exp.technologies
+          : undefined,
+    })),
+    skills: doc.flatSkills,
+    certifications: doc.certifications.map((c) =>
+      [c.name, c.issuer, c.date].filter(Boolean).join(" — ")
+    ),
+    education: doc.education.map((e) =>
+      [e.degree, e.institution, e.year].filter(Boolean).join(" — ")
+    ),
+    languages: doc.languages.map((l) =>
+      [l.language, l.level].filter(Boolean).join(" (") + (l.level ? ")" : "")
+    ),
+  };
+}
+
+function fnv1aHash(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * Deterministic client-side fingerprint to detect when the CV draft/selection
+ * or the offer text/requirements changed after the last AI validation.
+ */
+export function computeCvValidationFingerprint(params: {
+  doc: CvExportDocument;
+  offer: Pick<
+    JobOffer,
+    "description" | "rawInput" | "summary" | "role" | "company" | "location" | "modality" | "requirements"
+  >;
+  uiLanguage: string;
+}): string {
+  const snapshot = buildCvValidationSnapshotFromDocument(params.doc);
+  const payload = JSON.stringify({
+    snapshot,
+    offerText: params.offer.description || params.offer.rawInput || params.offer.summary || "",
+    role: params.offer.role || "",
+    company: params.offer.company || "",
+    location: params.offer.location || "",
+    modality: params.offer.modality || "",
+    requirements: (params.offer.requirements || []).map((r) => `${r.priority}:${r.label}`),
+    uiLanguage: params.uiLanguage === "en" ? "en" : "es",
+  });
+  return `fp_${fnv1aHash(payload)}_${payload.length}`;
+}
+
+export async function validateCvAgainstOfferWithAi(params: {
+  cvDocument: CvExportDocument;
+  offer: JobOffer;
+  uiLanguage: string;
+}): Promise<ValidateCvAgainstOfferResponse> {
+  const endpoint = resolveOfferEndpoint(
+    "validateCvAgainstOffer",
+    "/api/offers/validate-cv"
+  );
+  const cvSnapshot = buildCvValidationSnapshotFromDocument(params.cvDocument);
+  const offerText =
+    params.offer.description || params.offer.rawInput || params.offer.summary || "";
+  const clientFingerprint = computeCvValidationFingerprint({
+    doc: params.cvDocument,
+    offer: params.offer,
+    uiLanguage: params.uiLanguage,
+  });
+
+  const response = await postOfferAiEndpoint<ValidateCvAgainstOfferResponse>(
+    endpoint,
+    {
+      cvSnapshot,
+      offerText,
+      offerRole: params.offer.role || "",
+      offerCompany: params.offer.company || "",
+      offerLocation: params.offer.location || "",
+      offerModality: params.offer.modality || "",
+      requirements: params.offer.requirements || [],
+      uiLanguage: params.uiLanguage === "en" ? "en" : "es",
+    },
+    "No se pudo validar el CV contra la oferta en este momento."
+  );
+
+  return {
+    ...response,
+    validation: {
+      ...response.validation,
+      snapshotHash: clientFingerprint,
+    },
+  };
 }
 
 export function mapWorkModeToOfferModality(

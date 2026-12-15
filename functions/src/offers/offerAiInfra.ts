@@ -3,9 +3,17 @@ import { Request, Response } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import { DocumentReference, FieldValue, Firestore } from "firebase-admin/firestore";
 import {
+  CvAlignmentGapType,
+  CvAlignmentObservation,
+  CvFormatObservation,
+  CvFormatObservationCategory,
+  CvValidationExperienceInput,
+  CvValidationSeverity,
+  CvValidationSnapshotInput,
   OfferAlignmentGap,
   OfferAlignmentMatch,
   OfferAlignmentPartial,
+  OfferCvValidationResult,
   OfferEvidenceRef,
   OfferHonestAlignment,
   OfferParserQuota,
@@ -680,6 +688,236 @@ export function normalizeAndValidateAlignment(
       partial: partial.length,
       gap: gap.length,
       total: matched.length + partial.length + gap.length,
+    },
+  };
+}
+
+const VALID_CV_SEVERITIES = new Set<CvValidationSeverity>(["critical", "warning", "info"]);
+const VALID_CV_FORMAT_CATEGORIES = new Set<CvFormatObservationCategory>([
+  "formatting",
+  "truncation",
+  "duplication",
+  "chronology",
+  "language_mix",
+  "role_clarity",
+  "ats_conciseness",
+]);
+
+export function sanitizeCvSnapshotForValidation(
+  raw: unknown
+): CvValidationSnapshotInput | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const language: "es" | "en" = obj.language === "en" ? "en" : "es";
+  const headline = clampStr(obj.headline, 180) || undefined;
+  const summary = clampStr(obj.summary, 1500) || undefined;
+  const location = clampStr(obj.location, 120) || undefined;
+
+  const rawExps = Array.isArray(obj.experiences) ? obj.experiences : [];
+  const experiences: CvValidationExperienceInput[] = [];
+  for (const item of rawExps.slice(0, 15)) {
+    if (!item || typeof item !== "object") continue;
+    const e = item as Record<string, unknown>;
+    const company = clampStr(e.company, 120);
+    const role = clampStr(e.role, 120);
+    const period = clampStr(e.period, 80);
+    if (!company && !role) continue;
+    const bullets = Array.isArray(e.bullets)
+      ? e.bullets
+          .map((b) => clampStr(b, 350))
+          .filter(Boolean)
+          .slice(0, 12)
+      : [];
+    const technologies = Array.isArray(e.technologies)
+      ? e.technologies
+          .map((t) => clampStr(t, 60))
+          .filter(Boolean)
+          .slice(0, 15)
+      : undefined;
+
+    experiences.push({
+      company: company || "Sin empresa",
+      role: role || "Sin rol",
+      period: period || "",
+      location: clampStr(e.location, 80) || undefined,
+      parallelRoleLabel: clampStr(e.parallelRoleLabel, 80) || undefined,
+      summary: clampStr(e.summary, 400) || undefined,
+      bullets,
+      technologies: technologies && technologies.length > 0 ? technologies : undefined,
+    });
+  }
+
+  const cleanList = (val: unknown, maxItems: number, maxLen: number): string[] =>
+    Array.isArray(val)
+      ? val
+          .map((x) => clampStr(x, maxLen))
+          .filter(Boolean)
+          .slice(0, maxItems)
+      : [];
+
+  const skills = cleanList(obj.skills, 60, 60);
+  const certifications = cleanList(obj.certifications, 20, 140);
+  const education = cleanList(obj.education, 10, 160);
+  const languages = cleanList(obj.languages, 10, 80);
+
+  if (!summary && experiences.length === 0 && skills.length === 0) {
+    return null;
+  }
+
+  return {
+    language,
+    headline,
+    summary,
+    location,
+    experiences,
+    skills,
+    certifications,
+    education,
+    languages,
+  };
+}
+
+function normalizeAlignmentBucket(
+  rawList: unknown,
+  kind: CvAlignmentGapType,
+  maxItems: number
+): CvAlignmentObservation[] {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set<string>();
+  const out: CvAlignmentObservation[] = [];
+
+  for (let i = 0; i < rawList.length; i++) {
+    const item = rawList[i];
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const requirementOrAspect = clampStr(r.requirementOrAspect, 160);
+    const observation = clampStr(r.observation, 400);
+    const action = clampStr(r.action, 350);
+    if (!requirementOrAspect || !observation || !action) continue;
+
+    const dedupeKey = `${kind}:${requirementOrAspect.toLowerCase()}:${observation.slice(0, 40).toLowerCase()}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const severity: CvValidationSeverity = VALID_CV_SEVERITIES.has(
+      r.severity as CvValidationSeverity
+    )
+      ? (r.severity as CvValidationSeverity)
+      : kind === "hard_filter" || kind === "experience_gap"
+        ? "warning"
+        : "info";
+
+    const evidenceRaw = clampStr(r.evidenceInCv, 220);
+
+    out.push({
+      id: `${kind}_${out.length + 1}`,
+      kind,
+      severity,
+      requirementOrAspect,
+      evidenceInCv: evidenceRaw || null,
+      observation,
+      action,
+    });
+
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
+}
+
+export function normalizeAndValidateCvValidation(
+  raw: unknown,
+  options: { cvLanguage: "es" | "en"; snapshotHash: string }
+): OfferCvValidationResult {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const rawFormat = (
+    obj.formatAndStyle && typeof obj.formatAndStyle === "object"
+      ? obj.formatAndStyle
+      : {}
+  ) as Record<string, unknown>;
+  const rawAlignment = (
+    obj.offerAlignment && typeof obj.offerAlignment === "object"
+      ? obj.offerAlignment
+      : {}
+  ) as Record<string, unknown>;
+
+  const rawFormatObs = Array.isArray(rawFormat.observations)
+    ? rawFormat.observations
+    : [];
+  const seenFormat = new Set<string>();
+  const formatObservations: CvFormatObservation[] = [];
+
+  for (const item of rawFormatObs) {
+    if (!item || typeof item !== "object") continue;
+    const f = item as Record<string, unknown>;
+    const location = clampStr(f.location, 120);
+    const issue = clampStr(f.issue, 350);
+    const suggestion = clampStr(f.suggestion, 350);
+    if (!location || !issue || !suggestion) continue;
+
+    const category: CvFormatObservationCategory = VALID_CV_FORMAT_CATEGORIES.has(
+      f.category as CvFormatObservationCategory
+    )
+      ? (f.category as CvFormatObservationCategory)
+      : "formatting";
+
+    const severity: CvValidationSeverity = VALID_CV_SEVERITIES.has(
+      f.severity as CvValidationSeverity
+    )
+      ? (f.severity as CvValidationSeverity)
+      : "warning";
+
+    const dedupeKey = `${category}:${location.toLowerCase()}:${issue.slice(0, 40).toLowerCase()}`;
+    if (seenFormat.has(dedupeKey)) continue;
+    seenFormat.add(dedupeKey);
+
+    formatObservations.push({
+      id: `fmt_${formatObservations.length + 1}`,
+      category,
+      severity,
+      location,
+      issue,
+      suggestion,
+    });
+
+    if (formatObservations.length >= 8) break;
+  }
+
+  const formatSummary =
+    clampStr(rawFormat.summary, 500) ||
+    (options.cvLanguage === "en"
+      ? "Format and structure review completed."
+      : "Revisión de formato y estructura completada.");
+
+  const alignmentSummary =
+    clampStr(rawAlignment.summary, 500) ||
+    (options.cvLanguage === "en"
+      ? "Offer alignment review completed."
+      : "Revisión de ajuste a la oferta completada.");
+
+  return {
+    evaluatedAt: Date.now(),
+    cvLanguage: options.cvLanguage,
+    snapshotHash: options.snapshotHash,
+    formatAndStyle: {
+      summary: formatSummary,
+      observations: formatObservations,
+    },
+    offerAlignment: {
+      summary: alignmentSummary,
+      strengths: normalizeAlignmentBucket(rawAlignment.strengths, "strength", 6),
+      narrativeGaps: normalizeAlignmentBucket(
+        rawAlignment.narrativeGaps,
+        "narrative_gap",
+        6
+      ),
+      experienceGaps: normalizeAlignmentBucket(
+        rawAlignment.experienceGaps,
+        "experience_gap",
+        6
+      ),
+      hardFilters: normalizeAlignmentBucket(rawAlignment.hardFilters, "hard_filter", 5),
     },
   };
 }

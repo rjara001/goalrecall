@@ -1,0 +1,322 @@
+import { onRequest } from "firebase-functions/v2/https";
+import * as admin from "firebase-admin";
+import { getFirestore } from "firebase-admin/firestore";
+import { GoogleGenAI } from "@google/genai";
+import * as dotenv from "dotenv";
+import { cleanOfferText } from "./textCleaner";
+import {
+  OFFER_CV_VALIDATE_RESPONSE_SCHEMA,
+  OFFER_CV_VALIDATE_SCHEMA_VERSION,
+  OfferCvValidationResult,
+  OfferParserQuota,
+} from "./offerSchema";
+import {
+  CACHE_TTL_MS,
+  computeCompositeHash,
+  consumeMonthlyQuota,
+  DEFAULT_MODEL,
+  DEFAULT_MONTHLY_PARSE_LIMIT,
+  DEFAULT_MONTHLY_TOKEN_CAP,
+  FIRESTORE_DATABASE_ID,
+  getCurrentPeriodKey,
+  normalizeAndValidateCvValidation,
+  normalizeRequirementsInput,
+  parsePositiveInt,
+  preCheckMonthlyQuota,
+  readCurrentQuotaSummary,
+  resolveAllowedOrigins,
+  resolveGeminiApiKey,
+  sanitizeCvSnapshotForValidation,
+  verifyOfferRequestAuth,
+} from "./offerAiInfra";
+
+dotenv.config();
+
+if (!admin.apps.length) {
+  admin.initializeApp({ projectId: "goalrecall-bb4d0" });
+}
+
+const VALIDATE_CV_SYSTEM_INSTRUCTION = `Audit a candidate's tailored CV_SNAPSHOT against the target JOB_OFFER (OFFER_TEXT and OFFER_REQUIREMENTS) and return concrete, actionable observations in TWO separate fronts.
+
+STRICT GROUNDING & ZERO HALLUCINATION RULES:
+- Base EVERY observation EXCLUSIVELY on CV_SNAPSHOT and JOB_OFFER.
+- NEVER invent experiences, metrics, languages, locations, visas, or offer requirements not present in the input.
+- Write all summaries, issues, observations, and actions in the language indicated by UI_LANGUAGE ("es" -> Spanish, "en" -> English). Keep exact quotes/locations as they appear in CV_SNAPSHOT.
+- Be concrete and specific (cite exact company/role/bullet/skill/requirement). Avoid generic platitudes.
+
+FRONT 1 — formatAndStyle (Format, structure, and style of CV_SNAPSHOT):
+- Inspect for:
+  1. formatting / truncation: duplicated bullets, bullets truncated with "...", unclosed parentheses or cut-off lists in skills/summaries, broken punctuation.
+  2. duplication: excessive repetition of the same technology or generic filler phrases.
+  3. chronology / role_clarity: multiple roles marked as current ("Actualidad" / "Present") or overlapping periods without parallel context, mixing languages within the same section, or unclear distinction between primary employment, consulting, and personal products.
+  4. ats_conciseness: clarity, conciseness, and scannability for human recruiters and ATS.
+- Return at most 8 high-signal observations. If none apply in a category, do not invent issues.
+
+FRONT 2 — offerAlignment (Deep profile fit & narrative alignment beyond keywords):
+- Evaluate substantive fit against JOB_OFFER:
+  1. strengths (max 6): What genuinely weighs in favor of the candidate for this specific role/context.
+  2. narrativeGaps (max 6): Experience/evidence that ALREADY EXISTS in CV_SNAPSHOT, but whose framing/emphasis is missing or weak for this offer (e.g., customer-facing focus, handling ambiguous problems, end-to-end delivery vs. internal-only architecture). Clearly state what exists in CV_SNAPSHOT and how to reframe it.
+  3. experienceGaps (max 6): Real missing experience, domain, or stack depth required by JOB_OFFER with NO evidence in CV_SNAPSHOT. Do NOT confuse this with narrativeGaps.
+  4. hardFilters (max 5): Concrete eligibility/filter risks (language proficiency, location/relocation, work authorization/visa, required years of experience, work modality). Only flag if explicitly relevant between JOB_OFFER and CV_SNAPSHOT.`;
+
+export const validateCvAgainstOffer = onRequest(
+  {
+    cors: resolveAllowedOrigins(),
+    invoker: "public",
+    maxInstances: 10,
+    timeoutSeconds: 45,
+    memory: "256MiB",
+  },
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: `Método ${req.method} no permitido.` });
+      return;
+    }
+
+    const uid = await verifyOfferRequestAuth(req, res);
+    if (!uid) return;
+
+    const cvSnapshot = sanitizeCvSnapshotForValidation(req.body?.cvSnapshot);
+    if (!cvSnapshot) {
+      res.status(400).json({
+        error: "Debes proporcionar un CV generado o seleccionado válido para validar.",
+      });
+      return;
+    }
+
+    const rawOfferText =
+      typeof req.body?.offerText === "string" ? req.body.offerText : "";
+    const cleanedOffer = cleanOfferText(rawOfferText);
+    const requirements = normalizeRequirementsInput(req.body?.requirements);
+
+    if (cleanedOffer.cleanedText.length < 40 && requirements.length === 0) {
+      res.status(400).json({
+        error:
+          "La oferta necesita al menos una descripción o requisitos definidos para validar el CV.",
+      });
+      return;
+    }
+
+    const offerRole =
+      typeof req.body?.offerRole === "string" ? req.body.offerRole.trim().slice(0, 140) : "";
+    const offerCompany =
+      typeof req.body?.offerCompany === "string"
+        ? req.body.offerCompany.trim().slice(0, 140)
+        : "";
+    const offerLocation =
+      typeof req.body?.offerLocation === "string"
+        ? req.body.offerLocation.trim().slice(0, 120)
+        : "";
+    const offerModality =
+      typeof req.body?.offerModality === "string"
+        ? req.body.offerModality.trim().slice(0, 60)
+        : "";
+    const uiLanguage: "es" | "en" = req.body?.uiLanguage === "en" ? "en" : "es";
+
+    const snapshotHash = computeCompositeHash({
+      cvSnapshot,
+      offerText: cleanedOffer.cleanedText,
+      offerRole,
+      offerCompany,
+      offerLocation,
+      offerModality,
+      requirements,
+    });
+
+    const cacheHash = computeCompositeHash({
+      snapshotHash,
+      uiLanguage,
+      schemaVersion: OFFER_CV_VALIDATE_SCHEMA_VERSION,
+    });
+
+    const modelName = (process.env.OFFER_PARSER_MODEL || DEFAULT_MODEL).trim();
+    const monthlyLimit = parsePositiveInt(
+      process.env.MONTHLY_OFFER_PARSE_LIMIT,
+      DEFAULT_MONTHLY_PARSE_LIMIT
+    );
+    const monthlyTokenCap = parsePositiveInt(
+      process.env.MONTHLY_OFFER_TOKEN_CAP,
+      DEFAULT_MONTHLY_TOKEN_CAP
+    );
+
+    const db = getFirestore(FIRESTORE_DATABASE_ID);
+    const periodKey = getCurrentPeriodKey();
+    const usageRef = db
+      .collection("users")
+      .doc(uid)
+      .collection("usage")
+      .doc(periodKey);
+    const cacheRef = db.collection("parsedOfferCache").doc(`cvval_${cacheHash}`);
+
+    // Cache lookup (0 tokens, no quota consumed)
+    try {
+      const cacheSnap = await cacheRef.get();
+      if (cacheSnap.exists) {
+        const cacheData = cacheSnap.data();
+        const expiresAt =
+          typeof cacheData?.expiresAt === "number" ? cacheData.expiresAt : 0;
+        if (expiresAt > Date.now() && cacheData?.validation) {
+          const quota: OfferParserQuota = await readCurrentQuotaSummary(
+            usageRef,
+            monthlyLimit
+          );
+          res.status(200).json({
+            validation: cacheData.validation as OfferCvValidationResult,
+            quota,
+            cached: true,
+            usage: {
+              model: modelName,
+              cached: true,
+              promptTokens: 0,
+              outputTokens: 0,
+              totalTokens: 0,
+            },
+          });
+          return;
+        }
+      }
+    } catch (cacheReadErr) {
+      console.warn("[validateCvAgainstOffer] Cache read failed, continuing:", cacheReadErr);
+    }
+
+    // Monthly quota pre-check
+    try {
+      const preCheck = await preCheckMonthlyQuota(usageRef, monthlyLimit, monthlyTokenCap);
+      if (preCheck.exceeded) {
+        res.status(429).json({
+          error:
+            "Has alcanzado el límite de procesamientos disponibles este mes.",
+          code: "MONTHLY_QUOTA_EXCEEDED",
+          quota: preCheck.quota,
+        });
+        return;
+      }
+    } catch (preCheckErr) {
+      console.error("[validateCvAgainstOffer] Quota pre-check failed:", preCheckErr);
+      res.status(500).json({
+        error: "No se pudo verificar tu cuota mensual. Inténtalo de nuevo.",
+      });
+      return;
+    }
+
+    let apiKey: string;
+    try {
+      apiKey = resolveGeminiApiKey();
+    } catch (cfgErr) {
+      console.error("[validateCvAgainstOffer] Missing Gemini API key:", cfgErr);
+      res.status(500).json({
+        error: "El servicio de validación de CV con IA no está configurado.",
+      });
+      return;
+    }
+
+    const promptPayload = {
+      UI_LANGUAGE: uiLanguage,
+      JOB_OFFER: {
+        role: offerRole || undefined,
+        company: offerCompany || undefined,
+        location: offerLocation || undefined,
+        modality: offerModality || undefined,
+        requirements: requirements.map((r) => ({
+          label: r.label,
+          priority: r.priority,
+          category: r.category,
+        })),
+        offerText: cleanedOffer.cleanedText,
+      },
+      CV_SNAPSHOT: cvSnapshot,
+    };
+
+    let validation: OfferCvValidationResult;
+    let promptTokens = 0;
+    let outputTokens = 0;
+    let totalTokens = 0;
+
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: JSON.stringify(promptPayload),
+        config: {
+          systemInstruction: VALIDATE_CV_SYSTEM_INSTRUCTION,
+          temperature: 0,
+          responseMimeType: "application/json",
+          responseSchema: OFFER_CV_VALIDATE_RESPONSE_SCHEMA,
+        },
+      });
+
+      const usageMeta = response.usageMetadata;
+      promptTokens =
+        typeof usageMeta?.promptTokenCount === "number" ? usageMeta.promptTokenCount : 0;
+      outputTokens =
+        typeof usageMeta?.candidatesTokenCount === "number"
+          ? usageMeta.candidatesTokenCount
+          : 0;
+      totalTokens =
+        typeof usageMeta?.totalTokenCount === "number"
+          ? usageMeta.totalTokenCount
+          : promptTokens + outputTokens;
+
+      const rawText = (response.text || "").trim();
+      if (!rawText) {
+        throw new Error("EMPTY_LLM_RESPONSE");
+      }
+
+      const rawJson = JSON.parse(rawText);
+      validation = normalizeAndValidateCvValidation(rawJson, {
+        cvLanguage: cvSnapshot.language,
+        snapshotHash,
+      });
+    } catch (llmErr) {
+      console.error("[validateCvAgainstOffer] LLM validation failed:", llmErr);
+      res.status(502).json({
+        error:
+          "No pudimos validar el CV contra la oferta en este momento. Inténtalo de nuevo.",
+      });
+      return;
+    }
+
+    let quotaSummary: OfferParserQuota;
+    try {
+      quotaSummary = await consumeMonthlyQuota({
+        db,
+        usageRef,
+        period: periodKey,
+        monthlyParseLimit: monthlyLimit,
+        monthlyTokenCap,
+        promptTokens,
+        outputTokens,
+        totalTokens,
+      });
+    } catch (txErr) {
+      console.error("[validateCvAgainstOffer] Usage transaction failed:", txErr);
+      quotaSummary = await readCurrentQuotaSummary(usageRef, monthlyLimit);
+    }
+
+    try {
+      await cacheRef.set({
+        hash: cacheHash,
+        schemaVersion: OFFER_CV_VALIDATE_SCHEMA_VERSION,
+        model: modelName,
+        validation,
+        createdAt: Date.now(),
+        expiresAt: Date.now() + CACHE_TTL_MS,
+      });
+    } catch (cacheWriteErr) {
+      console.warn("[validateCvAgainstOffer] Cache write failed:", cacheWriteErr);
+    }
+
+    res.status(200).json({
+      validation,
+      quota: quotaSummary,
+      cached: false,
+      usage: {
+        model: modelName,
+        cached: false,
+        promptTokens,
+        outputTokens,
+        totalTokens,
+      },
+    });
+  }
+);

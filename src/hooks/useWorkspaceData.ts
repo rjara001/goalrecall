@@ -59,6 +59,7 @@ import {
   reorderLogsBatchFirestore,
   restoreExperienceFirestore,
   restoreLogFirestore,
+  patchJobOfferFirestore,
   saveUserProfileFirestore,
   syncEntityUpdatesCountFirestore,
   syncPublicShowcaseFirestore,
@@ -1595,6 +1596,29 @@ export const useWorkspaceData = ({
     [t.toasts.offerSaved]
   );
 
+  const handlePatchJobOffer = useCallback(
+    async (
+      currentOffer: JobOffer,
+      patch: import("../utils/firestore/sanitizer").JobOfferPatch,
+      options?: { toastMessage?: string }
+    ) => {
+      try {
+        const saved = await patchJobOfferFirestore(currentOffer, patch);
+        setJobOffers((prev) => prev.map((o) => (o.id === saved.id ? saved : o)));
+        if (options?.toastMessage) {
+          showToastRef.current(options.toastMessage, "success");
+        } else {
+          const label = saved.company || saved.role || "Oferta";
+          showToastRef.current(`${label}: ${t.toasts.offerSaved} ✨`, "success");
+        }
+      } catch (err) {
+        const msg = formatFirestoreUiError(err, "No se pudo actualizar la postulación.");
+        throw new Error(msg);
+      }
+    },
+    [t.toasts.offerSaved]
+  );
+
   const handleAddJobOffer = useCallback(
     async (offer: Omit<JobOffer, "id" | "createdAt" | "updatedAt">) => {
       try {
@@ -2293,6 +2317,7 @@ export const useWorkspaceData = ({
     handleUpdateProfile,
     handleUpdateAvatar,
     handleSaveJobOffer,
+    handlePatchJobOffer,
     handleAddJobOffer,
     handleDeleteJobOffer,
     handleCreateQaEntry,

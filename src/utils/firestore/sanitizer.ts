@@ -1202,8 +1202,10 @@ function sanitizeParallelHandlingConfig(
 }
 
 export function sanitizeOfferTailoredSelection(
-  raw: Partial<OfferTailoredSelection>
+  raw: Partial<OfferTailoredSelection>,
+  options?: { includeLegacyAliases?: boolean }
 ): OfferTailoredSelection {
+  const includeLegacyAliases = options?.includeLegacyAliases ?? true;
   const selectedExpIds = sanitizeBoundedStringList(raw.selectedExperienceIds, 60, 128);
   const rawLogs = sanitizeBoundedStringList(raw.selectedLogIds, 250, 128);
   const rawAchievements = sanitizeBoundedStringList(raw.selectedAchievementIds, 250, 128);
@@ -1212,11 +1214,14 @@ export function sanitizeOfferTailoredSelection(
   const out: OfferTailoredSelection = {
     selectedExperienceIds: selectedExpIds,
     selectedLogIds: syncedLogIds,
-    selectedAchievementIds:
-      rawAchievements.length > 0 ? rawAchievements : [...syncedLogIds],
     highlightedSkillNames: sanitizeBoundedStringList(raw.highlightedSkillNames, 40, 120),
     updatedAt: timestampToMillis(raw.updatedAt, Date.now()),
   };
+
+  if (includeLegacyAliases) {
+    out.selectedAchievementIds =
+      rawAchievements.length > 0 ? rawAchievements : [...syncedLogIds];
+  }
 
   const headline = optionalTrimmedString(raw.headline, 300);
   if (headline) out.headline = headline;
@@ -1254,6 +1259,225 @@ export function sanitizeOfferTailoredSelection(
   return stripUndefinedDeep(out);
 }
 
+export type JobOfferPatch = Partial<
+  Omit<JobOffer, "id" | "userId" | "createdAt" | "updatedAt">
+> & {
+  /**
+   * Actualización puntual vía dot-notation (`tailoredSelection.targetSummary`)
+   * para evitar reenviar los arrays completos cuando `tailoredSelection` ya existe.
+   */
+  tailoredSelectionTargetSummary?: string | null;
+};
+
+const VALID_OFFER_SENIORITIES = new Set([
+  "junior",
+  "mid",
+  "senior",
+  "lead",
+  "staff",
+  "unknown",
+]);
+
+function sanitizeOfferAiUsage(rawUsage: JobOffer["aiUsage"]) {
+  if (!rawUsage || typeof rawUsage !== "object") return undefined;
+  const validOp =
+    rawUsage.lastOperation === "parse_and_match" ||
+    rawUsage.lastOperation === "parse" ||
+    rawUsage.lastOperation === "match"
+      ? rawUsage.lastOperation
+      : "match";
+  const nonNeg = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0;
+  return {
+    lastOperation: validOp,
+    model: optionalTrimmedString(rawUsage.model, 120) || "gemini-3.5-flash-lite",
+    cached: Boolean(rawUsage.cached),
+    lastPromptTokens: nonNeg(rawUsage.lastPromptTokens),
+    lastOutputTokens: nonNeg(rawUsage.lastOutputTokens),
+    lastTotalTokens: nonNeg(rawUsage.lastTotalTokens),
+    cumulativeTokens: nonNeg(rawUsage.cumulativeTokens),
+    updatedAt: optionalTrimmedString(rawUsage.updatedAt, 64) || new Date().toISOString(),
+  };
+}
+
+function sanitizeOfferStringArray(
+  arr: unknown,
+  maxItems: number,
+  maxLen: number
+): string[] | undefined {
+  if (!Array.isArray(arr) || arr.length === 0) return undefined;
+  const cleaned = arr
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .map((item) => item.trim().slice(0, maxLen))
+    .slice(0, maxItems);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+const OFFER_OPTIONAL_STRING_LIMITS: ReadonlyArray<[keyof JobOffer, number]> = [
+  ["company", 200],
+  ["role", 200],
+  ["summary", 2000],
+  ["url", 1000],
+  ["location", 200],
+  ["extraConditions", 3000],
+  ["publishedAt", 40],
+  ["salaryRaw", 200],
+  ["tailoredSummary", 4000],
+  ["appliedDate", 40],
+  ["notes", 6000],
+];
+
+function sanitizeOfferOptionalField(
+  key: keyof JobOffer,
+  offer: Partial<JobOffer>,
+  isPatchOrUpdate: boolean
+): unknown {
+  for (const [strKey, maxLen] of OFFER_OPTIONAL_STRING_LIMITS) {
+    if (key === strKey) {
+      const val = optionalTrimmedString(offer[strKey], maxLen);
+      return val ?? (isPatchOrUpdate ? deleteField() : undefined);
+    }
+  }
+
+  switch (key) {
+    case "sourceType":
+      return VALID_OFFER_SOURCE_TYPES.has(String(offer.sourceType))
+        ? offer.sourceType
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "rawInput": {
+      const description = clampString(offer.description, 25000).trim();
+      const rawInput = optionalTrimmedString(offer.rawInput, 25000);
+      if (rawInput && rawInput !== description) return rawInput;
+      return isPatchOrUpdate ? deleteField() : undefined;
+    }
+    case "modality":
+      return VALID_OFFER_MODALITIES.has(String(offer.modality))
+        ? offer.modality
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "contractType":
+      return VALID_CONTRACT_TYPES.has(String(offer.contractType))
+        ? offer.contractType
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "seniority":
+      return typeof offer.seniority === "string" &&
+        VALID_OFFER_SENIORITIES.has(offer.seniority)
+        ? offer.seniority
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "salaryExpectation":
+      return offer.salaryExpectation && typeof offer.salaryExpectation === "object"
+        ? stripUndefinedDeep(offer.salaryExpectation)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "stack":
+      return offer.stack && typeof offer.stack === "object"
+        ? stripUndefinedDeep({
+            core: Array.isArray(offer.stack.core) ? offer.stack.core.slice(0, 20) : [],
+            niceToHave: Array.isArray(offer.stack.niceToHave)
+              ? offer.stack.niceToHave.slice(0, 15)
+              : [],
+            aiTools: Array.isArray(offer.stack.aiTools) ? offer.stack.aiTools.slice(0, 12) : [],
+          })
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "benefits":
+      return sanitizeOfferStringArray(offer.benefits, 12, 160) ?? (isPatchOrUpdate ? deleteField() : undefined);
+    case "highlights":
+      return sanitizeOfferStringArray(offer.highlights, 10, 200) ?? (isPatchOrUpdate ? deleteField() : undefined);
+    case "redFlags":
+      return sanitizeOfferStringArray(offer.redFlags, 8, 200) ?? (isPatchOrUpdate ? deleteField() : undefined);
+    case "requirements":
+      return Array.isArray(offer.requirements)
+        ? stripUndefinedDeep(offer.requirements.slice(0, 60))
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "honestAlignment":
+      return offer.honestAlignment && typeof offer.honestAlignment === "object"
+        ? stripUndefinedDeep(offer.honestAlignment)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "tailoredSelection":
+      return offer.tailoredSelection && typeof offer.tailoredSelection === "object"
+        ? sanitizeOfferTailoredSelection(offer.tailoredSelection, {
+            includeLegacyAliases: false,
+          })
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "aiUsage":
+      return sanitizeOfferAiUsage(offer.aiUsage) ?? (isPatchOrUpdate ? deleteField() : undefined);
+    case "atsAnalysis":
+      return offer.atsAnalysis && typeof offer.atsAnalysis === "object"
+        ? stripUndefinedDeep(offer.atsAnalysis)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "tailoredCv":
+      return offer.tailoredCv && typeof offer.tailoredCv === "object"
+        ? stripUndefinedDeep(offer.tailoredCv)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "interviewPrep":
+      return offer.interviewPrep && typeof offer.interviewPrep === "object"
+        ? stripUndefinedDeep(offer.interviewPrep)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    case "cvValidation":
+      return offer.cvValidation && typeof offer.cvValidation === "object"
+        ? stripUndefinedDeep(offer.cvValidation)
+        : isPatchOrUpdate
+          ? deleteField()
+          : undefined;
+    default:
+      return undefined;
+  }
+}
+
+const ALL_OFFER_OPTIONAL_KEYS: ReadonlyArray<keyof JobOffer> = [
+  "sourceType",
+  "rawInput",
+  "company",
+  "role",
+  "summary",
+  "url",
+  "location",
+  "modality",
+  "contractType",
+  "salaryExpectation",
+  "extraConditions",
+  "publishedAt",
+  "seniority",
+  "salaryRaw",
+  "stack",
+  "benefits",
+  "highlights",
+  "redFlags",
+  "requirements",
+  "honestAlignment",
+  "tailoredSummary",
+  "tailoredSelection",
+  "aiUsage",
+  "atsAnalysis",
+  "tailoredCv",
+  "interviewPrep",
+  "cvValidation",
+  "appliedDate",
+  "notes",
+];
+
 function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
   const status: JobOfferStatus = VALID_OFFER_STATUSES.has(offer.status as JobOfferStatus)
     ? (offer.status as JobOfferStatus)
@@ -1268,177 +1492,12 @@ function buildJobOfferFields(offer: Partial<JobOffer>, isUpdate: boolean) {
     status,
   };
 
-  if (VALID_OFFER_SOURCE_TYPES.has(String(offer.sourceType))) {
-    out.sourceType = offer.sourceType;
-  } else if (isUpdate && offer.sourceType === undefined) {
-    out.sourceType = deleteField();
+  for (const key of ALL_OFFER_OPTIONAL_KEYS) {
+    const val = sanitizeOfferOptionalField(key, offer, isUpdate);
+    if (val !== undefined) {
+      out[key] = val;
+    }
   }
-
-  const rawInput = optionalTrimmedString(offer.rawInput, 25000);
-  if (rawInput) out.rawInput = rawInput;
-  else if (isUpdate) out.rawInput = deleteField();
-
-  const company = optionalTrimmedString(offer.company, 200);
-  if (company) out.company = company;
-  else if (isUpdate) out.company = deleteField();
-
-  const role = optionalTrimmedString(offer.role, 200);
-  if (role) out.role = role;
-  else if (isUpdate) out.role = deleteField();
-
-  const summary = optionalTrimmedString(offer.summary, 2000);
-  if (summary) out.summary = summary;
-  else if (isUpdate) out.summary = deleteField();
-
-  const url = optionalTrimmedString(offer.url, 1000);
-  if (url) out.url = url;
-  else if (isUpdate) out.url = deleteField();
-
-  const location = optionalTrimmedString(offer.location, 200);
-  if (location) out.location = location;
-  else if (isUpdate) out.location = deleteField();
-
-  if (VALID_OFFER_MODALITIES.has(String(offer.modality))) {
-    out.modality = offer.modality;
-  } else if (isUpdate) {
-    out.modality = deleteField();
-  }
-
-  if (VALID_CONTRACT_TYPES.has(String(offer.contractType))) {
-    out.contractType = offer.contractType;
-  } else if (isUpdate) {
-    out.contractType = deleteField();
-  }
-
-  if (offer.salaryExpectation && typeof offer.salaryExpectation === "object") {
-    out.salaryExpectation = stripUndefinedDeep(offer.salaryExpectation);
-  } else if (isUpdate) {
-    out.salaryExpectation = deleteField();
-  }
-
-  const extraConditions = optionalTrimmedString(offer.extraConditions, 3000);
-  if (extraConditions) out.extraConditions = extraConditions;
-  else if (isUpdate) out.extraConditions = deleteField();
-
-  const publishedAt = optionalTrimmedString(offer.publishedAt, 40);
-  if (publishedAt) out.publishedAt = publishedAt;
-  else if (isUpdate) out.publishedAt = deleteField();
-
-  if (
-    typeof offer.seniority === "string" &&
-    ["junior", "mid", "senior", "lead", "staff", "unknown"].includes(offer.seniority)
-  ) {
-    out.seniority = offer.seniority;
-  } else if (isUpdate) {
-    out.seniority = deleteField();
-  }
-
-  const salaryRaw = optionalTrimmedString(offer.salaryRaw, 200);
-  if (salaryRaw) out.salaryRaw = salaryRaw;
-  else if (isUpdate) out.salaryRaw = deleteField();
-
-  if (offer.stack && typeof offer.stack === "object") {
-    out.stack = stripUndefinedDeep({
-      core: Array.isArray(offer.stack.core) ? offer.stack.core.slice(0, 20) : [],
-      niceToHave: Array.isArray(offer.stack.niceToHave)
-        ? offer.stack.niceToHave.slice(0, 15)
-        : [],
-      aiTools: Array.isArray(offer.stack.aiTools) ? offer.stack.aiTools.slice(0, 12) : [],
-    });
-  } else if (isUpdate) {
-    out.stack = deleteField();
-  }
-
-  if (Array.isArray(offer.benefits) && offer.benefits.length > 0) {
-    out.benefits = offer.benefits
-      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      .map((item) => item.trim().slice(0, 160))
-      .slice(0, 12);
-  } else if (isUpdate) {
-    out.benefits = deleteField();
-  }
-
-  if (Array.isArray(offer.highlights) && offer.highlights.length > 0) {
-    out.highlights = offer.highlights
-      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      .map((item) => item.trim().slice(0, 200))
-      .slice(0, 10);
-  } else if (isUpdate) {
-    out.highlights = deleteField();
-  }
-
-  if (Array.isArray(offer.redFlags) && offer.redFlags.length > 0) {
-    out.redFlags = offer.redFlags
-      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      .map((item) => item.trim().slice(0, 200))
-      .slice(0, 8);
-  } else if (isUpdate) {
-    out.redFlags = deleteField();
-  }
-
-  if (Array.isArray(offer.requirements)) {
-    out.requirements = stripUndefinedDeep(offer.requirements.slice(0, 60));
-  } else if (isUpdate) {
-    out.requirements = deleteField();
-  }
-
-  if (offer.honestAlignment && typeof offer.honestAlignment === "object") {
-    out.honestAlignment = stripUndefinedDeep(offer.honestAlignment);
-  } else if (isUpdate) {
-    out.honestAlignment = deleteField();
-  }
-
-  const tailoredSummary = optionalTrimmedString(offer.tailoredSummary, 4000);
-  if (tailoredSummary) out.tailoredSummary = tailoredSummary;
-  else if (isUpdate) out.tailoredSummary = deleteField();
-
-  if (offer.tailoredSelection && typeof offer.tailoredSelection === "object") {
-    out.tailoredSelection = sanitizeOfferTailoredSelection(offer.tailoredSelection);
-  } else if (isUpdate) {
-    out.tailoredSelection = deleteField();
-  }
-
-  if (offer.aiUsage && typeof offer.aiUsage === "object") {
-    const rawUsage = offer.aiUsage;
-    const validOp =
-      rawUsage.lastOperation === "parse_and_match" ||
-      rawUsage.lastOperation === "parse" ||
-      rawUsage.lastOperation === "match"
-        ? rawUsage.lastOperation
-        : "match";
-    const nonNeg = (v: unknown) =>
-      typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0;
-    out.aiUsage = {
-      lastOperation: validOp,
-      model: optionalTrimmedString(rawUsage.model, 120) || "gemini-3.5-flash-lite",
-      cached: Boolean(rawUsage.cached),
-      lastPromptTokens: nonNeg(rawUsage.lastPromptTokens),
-      lastOutputTokens: nonNeg(rawUsage.lastOutputTokens),
-      lastTotalTokens: nonNeg(rawUsage.lastTotalTokens),
-      cumulativeTokens: nonNeg(rawUsage.cumulativeTokens),
-      updatedAt: optionalTrimmedString(rawUsage.updatedAt, 64) || new Date().toISOString(),
-    };
-  } else if (isUpdate) {
-    out.aiUsage = deleteField();
-  }
-
-  if (offer.atsAnalysis && typeof offer.atsAnalysis === "object") {
-    out.atsAnalysis = stripUndefinedDeep(offer.atsAnalysis);
-  }
-  if (offer.tailoredCv && typeof offer.tailoredCv === "object") {
-    out.tailoredCv = stripUndefinedDeep(offer.tailoredCv);
-  }
-  if (offer.interviewPrep && typeof offer.interviewPrep === "object") {
-    out.interviewPrep = stripUndefinedDeep(offer.interviewPrep);
-  }
-
-  const appliedDate = optionalTrimmedString(offer.appliedDate, 40);
-  if (appliedDate) out.appliedDate = appliedDate;
-  else if (isUpdate) out.appliedDate = deleteField();
-
-  const notes = optionalTrimmedString(offer.notes, 6000);
-  if (notes) out.notes = notes;
-  else if (isUpdate) out.notes = deleteField();
 
   return out;
 }
@@ -1468,6 +1527,53 @@ export function buildJobOfferUpdatePayload(offer: Partial<JobOffer>) {
     ...buildJobOfferFields(offer, true),
     updatedAt: serverTimestamp(),
   };
+}
+
+/**
+ * Construye un payload de actualización parcial real para Firestore `updateDoc`,
+ * incluyendo únicamente las claves presentes en `patch` más `updatedAt`.
+ */
+export function buildJobOfferPatchPayload(patch: JobOfferPatch) {
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if ("schemaVersion" in patch) {
+    payload.schemaVersion =
+      typeof patch.schemaVersion === "number" && Number.isFinite(patch.schemaVersion)
+        ? Math.max(1, Math.min(10, Math.trunc(patch.schemaVersion)))
+        : 2;
+  }
+
+  if ("description" in patch) {
+    payload.description = clampString(patch.description, 25000);
+  }
+
+  if ("status" in patch) {
+    payload.status = VALID_OFFER_STATUSES.has(patch.status as JobOfferStatus)
+      ? (patch.status as JobOfferStatus)
+      : "saved";
+  }
+
+  for (const key of ALL_OFFER_OPTIONAL_KEYS) {
+    if (key in patch) {
+      payload[key] = sanitizeOfferOptionalField(key, patch, true);
+    }
+  }
+
+  if (
+    "tailoredSelectionTargetSummary" in patch &&
+    !("tailoredSelection" in patch)
+  ) {
+    const targetSummary = optionalTrimmedString(
+      patch.tailoredSelectionTargetSummary ?? undefined,
+      4000
+    );
+    payload["tailoredSelection.targetSummary"] = targetSummary || deleteField();
+    payload["tailoredSelection.updatedAt"] = Date.now();
+  }
+
+  return payload;
 }
 
 export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffer {
@@ -1553,6 +1659,10 @@ export function docToJobOffer(raw: Record<string, unknown>, id: string): JobOffe
     interviewPrep:
       raw.interviewPrep && typeof raw.interviewPrep === "object"
         ? (raw.interviewPrep as JobOffer["interviewPrep"])
+        : undefined,
+    cvValidation:
+      raw.cvValidation && typeof raw.cvValidation === "object"
+        ? (raw.cvValidation as JobOffer["cvValidation"])
         : undefined,
     appliedDate: optionalTrimmedString(raw.appliedDate, 40),
     notes: optionalTrimmedString(raw.notes, 6000),

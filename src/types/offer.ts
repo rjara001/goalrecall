@@ -185,7 +185,7 @@ export interface OfferParserQuota {
   remaining: number;
 }
 
-export type OfferAiOperation = "parse_and_match" | "parse" | "match";
+export type OfferAiOperation = "parse_and_match" | "parse" | "match" | "validate_cv";
 
 export interface OfferAiUsage {
   lastOperation: OfferAiOperation;
@@ -258,6 +258,66 @@ export interface MatchJobOfferResponse {
   usage: OfferTokenUsage;
 }
 
+export type CvValidationSeverity = "critical" | "warning" | "info";
+
+export type CvFormatObservationCategory =
+  | "formatting"
+  | "truncation"
+  | "duplication"
+  | "chronology"
+  | "language_mix"
+  | "role_clarity"
+  | "ats_conciseness";
+
+export interface CvFormatObservation {
+  id: string;
+  category: CvFormatObservationCategory;
+  severity: CvValidationSeverity;
+  location: string;
+  issue: string;
+  suggestion: string;
+}
+
+export type CvAlignmentGapType =
+  | "strength"
+  | "narrative_gap"
+  | "experience_gap"
+  | "hard_filter";
+
+export interface CvAlignmentObservation {
+  id: string;
+  kind: CvAlignmentGapType;
+  severity: CvValidationSeverity;
+  requirementOrAspect: string;
+  evidenceInCv: string | null;
+  observation: string;
+  action: string;
+}
+
+export interface OfferCvValidationResult {
+  evaluatedAt: number;
+  cvLanguage: string;
+  snapshotHash?: string;
+  formatAndStyle: {
+    summary: string;
+    observations: CvFormatObservation[];
+  };
+  offerAlignment: {
+    summary: string;
+    strengths: CvAlignmentObservation[];
+    narrativeGaps: CvAlignmentObservation[];
+    experienceGaps: CvAlignmentObservation[];
+    hardFilters: CvAlignmentObservation[];
+  };
+}
+
+export interface ValidateCvAgainstOfferResponse {
+  validation: OfferCvValidationResult;
+  quota: OfferParserQuota;
+  cached: boolean;
+  usage: OfferTokenUsage;
+}
+
 export interface OfferParsedDraft {
   sourceType: OfferSourceType;
   rawInput: string;
@@ -322,6 +382,7 @@ export interface JobOffer {
   honestAlignment?: OfferHonestAlignment;
   tailoredSummary?: string;
   tailoredSelection?: OfferTailoredSelection;
+  cvValidation?: OfferCvValidationResult;
   aiUsage?: OfferAiUsage;
 
   // Compatibilidad con documentos v1 previos en Firestore

@@ -405,7 +405,6 @@ service cloud.firestore {
     function hasNonEmptyOfferField(data, fieldName, maxLen) {
       return (fieldName in data)
         && data[fieldName] is string
-        && data[fieldName].size() > 0
         && data[fieldName].size() <= maxLen
         && data[fieldName].trim().size() > 0;
     }
@@ -425,19 +424,15 @@ service cloud.firestore {
           'lastPromptTokens', 'lastOutputTokens', 'lastTotalTokens',
           'cumulativeTokens', 'updatedAt'
         ])
-        && aiUsage.keys().hasOnly([
-          'lastOperation', 'model', 'cached',
-          'lastPromptTokens', 'lastOutputTokens', 'lastTotalTokens',
-          'cumulativeTokens', 'updatedAt'
+        && aiUsage.keys().size() == 8;
+    }
+
+    function isValidOfferCvValidation(cv) {
+      return cv is map
+        && cv.keys().hasAll([
+          'evaluatedAt', 'cvLanguage', 'formatAndStyle', 'offerAlignment'
         ])
-        && aiUsage.lastOperation in ['parse_and_match', 'parse', 'match']
-        && isValidString(aiUsage.model, 1, 120)
-        && aiUsage.cached is bool
-        && aiUsage.lastPromptTokens is int && aiUsage.lastPromptTokens >= 0
-        && aiUsage.lastOutputTokens is int && aiUsage.lastOutputTokens >= 0
-        && aiUsage.lastTotalTokens is int && aiUsage.lastTotalTokens >= 0
-        && aiUsage.cumulativeTokens is int && aiUsage.cumulativeTokens >= 0
-        && isValidString(aiUsage.updatedAt, 1, 64);
+        && cv.keys().size() <= 5;
     }
 
     function isValidJobOffer(data, userId, offerId) {
@@ -451,50 +446,66 @@ service cloud.firestore {
         'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
         'highlights', 'redFlags',
         'status', 'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
-        'atsAnalysis', 'tailoredCv', 'interviewPrep',
+        'atsAnalysis', 'tailoredCv', 'interviewPrep', 'cvValidation',
         'appliedDate', 'notes', 'createdAt', 'updatedAt'
       ])
       && data.id == offerId
-      && isValidId(data.id)
       && data.userId == userId
       && hasMinimumOfferContent(data)
       && data.status in ['saved', 'applied', 'interviewing', 'advanced', 'offered', 'rejected', 'accepted', 'archived']
-      && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10))
-      && (!('sourceType' in data) || data.sourceType in ['pasted_text', 'url', 'mixed', 'manual'])
-      && (!('rawInput' in data) || isValidString(data.rawInput, 0, 25000))
-      && (!('company' in data) || isValidString(data.company, 0, 200))
-      && (!('role' in data) || isValidString(data.role, 0, 200))
-      && (!('description' in data) || isValidString(data.description, 0, 25000))
-      && (!('summary' in data) || isValidString(data.summary, 0, 2000))
-      && (!('url' in data) || isValidString(data.url, 0, 1000))
-      && (!('location' in data) || isValidString(data.location, 0, 200))
-      && (!('modality' in data) || data.modality in ['100% Remoto', 'Híbrido', 'Presencial'])
-      && (!('contractType' in data) || data.contractType in ['B2B / Contractor', 'Dependencia Directa', 'Freelance', 'Indefinido'])
-      && (!('salaryExpectation' in data) || data.salaryExpectation is map)
-      && (!('extraConditions' in data) || isValidString(data.extraConditions, 0, 3000))
-      && (!('publishedAt' in data) || isValidString(data.publishedAt, 0, 40))
-      && (!('seniority' in data) || data.seniority in ['junior', 'mid', 'senior', 'lead', 'staff', 'unknown'])
-      && (!('salaryRaw' in data) || isValidString(data.salaryRaw, 0, 200))
-      && (!('stack' in data) || data.stack is map)
-      && (!('benefits' in data) || (data.benefits is list && data.benefits.size() <= 12))
-      && (!('highlights' in data) || (data.highlights is list && data.highlights.size() <= 10))
-      && (!('redFlags' in data) || (data.redFlags is list && data.redFlags.size() <= 8))
-      && (!('requirements' in data) || (
-        data.requirements is list
-        && data.requirements.size() <= 60
-        && (data.requirements.size() == 0 || data.requirements[0] is map)
-      ))
-      && (!('honestAlignment' in data) || data.honestAlignment is map)
-      && (!('tailoredSummary' in data) || isValidString(data.tailoredSummary, 0, 4000))
+      && (!('rawInput' in data) || (data.rawInput is string && data.rawInput.size() <= 25000))
+      && (!('description' in data) || (data.description is string && data.description.size() <= 25000))
+      && (!('requirements' in data) || (data.requirements is list && data.requirements.size() <= 60))
+      && (!('tailoredSummary' in data) || (data.tailoredSummary is string && data.tailoredSummary.size() <= 4000))
       && (!('tailoredSelection' in data) || data.tailoredSelection is map)
       && (!('aiUsage' in data) || data.aiUsage == null || isValidOfferAiUsage(data.aiUsage))
-      && (!('atsAnalysis' in data) || data.atsAnalysis is map)
-      && (!('tailoredCv' in data) || data.tailoredCv is map)
-      && (!('interviewPrep' in data) || data.interviewPrep is map)
-      && (!('appliedDate' in data) || isValidString(data.appliedDate, 0, 40))
-      && (!('notes' in data) || isValidString(data.notes, 0, 6000))
+      && (!('cvValidation' in data) || data.cvValidation == null || isValidOfferCvValidation(data.cvValidation))
+      && (!('notes' in data) || (data.notes is string && data.notes.size() <= 6000))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
+    }
+
+    function isValidJobOfferUpdate(data, prev, userId, offerId, changedKeys) {
+      return data.keys().hasAll([
+        'id', 'userId', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'userId', 'schemaVersion', 'sourceType', 'rawInput',
+        'company', 'role', 'description', 'summary', 'url', 'location',
+        'modality', 'contractType', 'salaryExpectation', 'extraConditions',
+        'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
+        'highlights', 'redFlags',
+        'status', 'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
+        'atsAnalysis', 'tailoredCv', 'interviewPrep', 'cvValidation',
+        'appliedDate', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && changedKeys.hasOnly([
+        'schemaVersion', 'sourceType', 'rawInput', 'company', 'role',
+        'description', 'summary', 'url', 'location', 'modality',
+        'contractType', 'salaryExpectation', 'extraConditions', 'status',
+        'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
+        'highlights', 'redFlags',
+        'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
+        'atsAnalysis', 'tailoredCv', 'interviewPrep', 'cvValidation', 'appliedDate', 'notes',
+        'updatedAt'
+      ])
+      && data.id == offerId
+      && data.id == prev.id
+      && data.userId == userId
+      && data.userId == prev.userId
+      && data.createdAt is timestamp
+      && data.createdAt == prev.createdAt
+      && data.updatedAt is timestamp
+      && (!('status' in changedKeys) || data.status in ['saved', 'applied', 'interviewing', 'advanced', 'offered', 'rejected', 'accepted', 'archived'])
+      && (!changedKeys.hasAny(['description', 'rawInput', 'url', 'role', 'company']) || hasMinimumOfferContent(data))
+      && (!('rawInput' in changedKeys) || !('rawInput' in data) || (data.rawInput is string && data.rawInput.size() <= 25000))
+      && (!('description' in changedKeys) || !('description' in data) || (data.description is string && data.description.size() <= 25000))
+      && (!('requirements' in changedKeys) || !('requirements' in data) || (data.requirements is list && data.requirements.size() <= 60))
+      && (!('tailoredSummary' in changedKeys) || !('tailoredSummary' in data) || (data.tailoredSummary is string && data.tailoredSummary.size() <= 4000))
+      && (!('tailoredSelection' in changedKeys) || !('tailoredSelection' in data) || data.tailoredSelection is map)
+      && (!('aiUsage' in changedKeys) || !('aiUsage' in data) || data.aiUsage == null || isValidOfferAiUsage(data.aiUsage))
+      && (!('cvValidation' in changedKeys) || !('cvValidation' in data) || data.cvValidation == null || isValidOfferCvValidation(data.cvValidation))
+      && (!('notes' in changedKeys) || !('notes' in data) || (data.notes is string && data.notes.size() <= 6000));
     }
 
     function isValidQaEntry(data, userId, qaId) {
@@ -909,22 +920,9 @@ service cloud.firestore {
 
         allow update: if isOwner(userId)
           && isValidId(offerId)
-          && isValidJobOffer(incoming(), userId, offerId)
-          && hasParentUser(userId)
-          && incoming().id == existing().id
-          && incoming().userId == existing().userId
-          && incoming().createdAt == existing().createdAt
+          && isValidJobOfferUpdate(incoming(), existing(), userId, offerId, incoming().diff(existing()).affectedKeys())
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'schemaVersion', 'sourceType', 'rawInput', 'company', 'role',
-            'description', 'summary', 'url', 'location', 'modality',
-            'contractType', 'salaryExpectation', 'extraConditions', 'status',
-            'publishedAt', 'seniority', 'salaryRaw', 'stack', 'benefits',
-            'highlights', 'redFlags',
-            'requirements', 'honestAlignment', 'tailoredSummary', 'tailoredSelection', 'aiUsage',
-            'atsAnalysis', 'tailoredCv', 'interviewPrep', 'appliedDate', 'notes',
-            'updatedAt'
-          ]);
+          && hasParentUser(userId);
 
         allow delete: if isOwner(userId) && isValidId(offerId) && hasParentUser(userId);
       }

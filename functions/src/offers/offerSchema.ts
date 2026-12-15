@@ -3,6 +3,7 @@ import { Schema, Type } from "@google/genai";
 export const OFFER_SCHEMA_VERSION = "2026-12-11.v2";
 export const OFFER_PARSE_AND_MATCH_SCHEMA_VERSION = "2026-12-14.parse_and_match.v2";
 export const OFFER_MATCH_SCHEMA_VERSION = "2026-12-14.match.v2";
+export const OFFER_CV_VALIDATE_SCHEMA_VERSION = "2026-12-15.cv_validate.v1";
 
 export type ParsedOfferSeniority =
   | "junior"
@@ -423,3 +424,161 @@ export function normalizeParsedOffer(raw: unknown): ParsedJobOffer {
     redFlags: cleanStringArray(obj.redFlags, 4),
   };
 }
+
+export type CvValidationSeverity = "critical" | "warning" | "info";
+
+export type CvFormatObservationCategory =
+  | "formatting"
+  | "truncation"
+  | "duplication"
+  | "chronology"
+  | "language_mix"
+  | "role_clarity"
+  | "ats_conciseness";
+
+export interface CvFormatObservation {
+  id: string;
+  category: CvFormatObservationCategory;
+  severity: CvValidationSeverity;
+  location: string;
+  issue: string;
+  suggestion: string;
+}
+
+export type CvAlignmentGapType =
+  | "strength"
+  | "narrative_gap"
+  | "experience_gap"
+  | "hard_filter";
+
+export interface CvAlignmentObservation {
+  id: string;
+  kind: CvAlignmentGapType;
+  severity: CvValidationSeverity;
+  requirementOrAspect: string;
+  evidenceInCv: string | null;
+  observation: string;
+  action: string;
+}
+
+export interface OfferCvValidationResult {
+  evaluatedAt: number;
+  cvLanguage: string;
+  snapshotHash?: string;
+  formatAndStyle: {
+    summary: string;
+    observations: CvFormatObservation[];
+  };
+  offerAlignment: {
+    summary: string;
+    strengths: CvAlignmentObservation[];
+    narrativeGaps: CvAlignmentObservation[];
+    experienceGaps: CvAlignmentObservation[];
+    hardFilters: CvAlignmentObservation[];
+  };
+}
+
+export interface CvValidationExperienceInput {
+  company: string;
+  role: string;
+  period: string;
+  location?: string;
+  parallelRoleLabel?: string;
+  summary?: string;
+  bullets: string[];
+  technologies?: string[];
+}
+
+export interface CvValidationSnapshotInput {
+  language: "es" | "en";
+  headline?: string;
+  summary?: string;
+  location?: string;
+  experiences: CvValidationExperienceInput[];
+  skills: string[];
+  certifications: string[];
+  education: string[];
+  languages: string[];
+}
+
+const CV_FORMAT_OBSERVATION_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    category: {
+      type: Type.STRING,
+      enum: [
+        "formatting",
+        "truncation",
+        "duplication",
+        "chronology",
+        "language_mix",
+        "role_clarity",
+        "ats_conciseness",
+      ],
+    },
+    severity: { type: Type.STRING, enum: ["critical", "warning", "info"] },
+    location: { type: Type.STRING },
+    issue: { type: Type.STRING },
+    suggestion: { type: Type.STRING },
+  },
+  required: ["category", "severity", "location", "issue", "suggestion"],
+};
+
+const CV_ALIGNMENT_OBSERVATION_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    severity: { type: Type.STRING, enum: ["critical", "warning", "info"] },
+    requirementOrAspect: { type: Type.STRING },
+    evidenceInCv: { type: Type.STRING, nullable: true },
+    observation: { type: Type.STRING },
+    action: { type: Type.STRING },
+  },
+  required: ["severity", "requirementOrAspect", "evidenceInCv", "observation", "action"],
+};
+
+export const OFFER_CV_VALIDATE_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    formatAndStyle: {
+      type: Type.OBJECT,
+      properties: {
+        summary: { type: Type.STRING },
+        observations: {
+          type: Type.ARRAY,
+          items: CV_FORMAT_OBSERVATION_SCHEMA,
+        },
+      },
+      required: ["summary", "observations"],
+    },
+    offerAlignment: {
+      type: Type.OBJECT,
+      properties: {
+        summary: { type: Type.STRING },
+        strengths: {
+          type: Type.ARRAY,
+          items: CV_ALIGNMENT_OBSERVATION_SCHEMA,
+        },
+        narrativeGaps: {
+          type: Type.ARRAY,
+          items: CV_ALIGNMENT_OBSERVATION_SCHEMA,
+        },
+        experienceGaps: {
+          type: Type.ARRAY,
+          items: CV_ALIGNMENT_OBSERVATION_SCHEMA,
+        },
+        hardFilters: {
+          type: Type.ARRAY,
+          items: CV_ALIGNMENT_OBSERVATION_SCHEMA,
+        },
+      },
+      required: [
+        "summary",
+        "strengths",
+        "narrativeGaps",
+        "experienceGaps",
+        "hardFilters",
+      ],
+    },
+  },
+  required: ["formatAndStyle", "offerAlignment"],
+};

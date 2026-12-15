@@ -54,7 +54,9 @@ import {
   buildInboxMessageCreatePayload,
   buildInboxMessageUpdatePayload,
   buildJobOfferCreatePayload,
+  buildJobOfferPatchPayload,
   buildJobOfferUpdatePayload,
+  type JobOfferPatch,
   buildLogDateUpdatePayload,
   buildLogEntryCreatePayload,
   buildLogEntryUpdatePayload,
@@ -2262,6 +2264,49 @@ export async function updateJobOfferFirestore(offer: JobOffer): Promise<JobOffer
       buildJobOfferUpdatePayload(updated)
     );
     return updated;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function patchJobOfferFirestore(
+  currentOffer: JobOffer,
+  patch: JobOfferPatch
+): Promise<JobOffer> {
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const offerId = sanitizeDocId(currentOffer.id, "offer");
+  const path = `users/${uid}/offers/${offerId}`;
+  const now = Date.now();
+  const payload = buildJobOfferPatchPayload(patch);
+
+  const { tailoredSelectionTargetSummary, ...restPatch } = patch;
+  const merged: JobOffer = {
+    ...currentOffer,
+    ...restPatch,
+    id: offerId,
+    userId: uid,
+    updatedAt: now,
+  };
+
+  if ("tailoredSelectionTargetSummary" in patch && !("tailoredSelection" in patch)) {
+    const cleanedSummary = tailoredSelectionTargetSummary?.trim() || undefined;
+    const baseSelection = currentOffer.tailoredSelection ?? {
+      selectedExperienceIds: [],
+      selectedLogIds: [],
+      highlightedSkillNames: [],
+      updatedAt: now,
+    };
+    merged.tailoredSelection = {
+      ...baseSelection,
+      targetSummary: cleanedSummary,
+      updatedAt: now,
+    };
+  }
+
+  try {
+    await updateDoc(doc(firestore, "users", uid, "offers", offerId), payload);
+    return merged;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

@@ -422,6 +422,7 @@ export default function App() {
                   storedCv={workspace.storedCv}
                   user={workspace.user}
                   onSaveOffer={workspace.handleSaveJobOffer}
+                  onPatchOffer={workspace.handlePatchJobOffer}
                   onAddOffer={workspace.handleAddJobOffer}
                   onDeleteOffer={workspace.handleDeleteJobOffer}
                   onOpenQuickLog={() => modals.openQuickLog()}
@@ -618,6 +619,7 @@ export default function App() {
               storedCv={workspace.storedCv}
               user={workspace.user}
               onSaveOffer={workspace.handleSaveJobOffer}
+              onPatchOffer={workspace.handlePatchJobOffer}
               onAddOffer={workspace.handleAddJobOffer}
               onDeleteOffer={workspace.handleDeleteJobOffer}
               onOpenQuickLog={() => modals.openQuickLog()}

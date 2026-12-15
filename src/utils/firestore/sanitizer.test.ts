@@ -9,6 +9,7 @@ import {
   buildExperienceRevisionCreatePayload,
   buildInboxMessageCreatePayload,
   buildJobOfferCreatePayload,
+  buildJobOfferPatchPayload,
   buildJobOfferUpdatePayload,
   buildLogDateUpdatePayload,
   buildLogEntryCreatePayload,
@@ -820,5 +821,75 @@ describe("Firestore sanitizer payloads", () => {
       tailoredSummary: "   ",
     }) as Record<string, unknown>;
     expect(clearedSummaryUpdate.tailoredSummary).toEqual(deleteField());
+  });
+
+  it("builds minimal partial patch payloads for JobOffer without resending full document", () => {
+    const applySummaryPatch = buildJobOfferPatchPayload({
+      tailoredSelectionTargetSummary: "   Resumen enfocado para esta vacante.   ",
+    }) as Record<string, unknown>;
+    assertNoUndefinedDeep(applySummaryPatch);
+
+    expect(Object.keys(applySummaryPatch).sort()).toEqual([
+      "tailoredSelection.targetSummary",
+      "tailoredSelection.updatedAt",
+      "updatedAt",
+    ]);
+    expect(applySummaryPatch["tailoredSelection.targetSummary"]).toBe(
+      "Resumen enfocado para esta vacante."
+    );
+    expect(typeof applySummaryPatch["tailoredSelection.updatedAt"]).toBe("number");
+    expect(applySummaryPatch.updatedAt).toEqual(serverTimestamp());
+
+    const clearSummaryPatch = buildJobOfferPatchPayload({
+      tailoredSelectionTargetSummary: "   ",
+    }) as Record<string, unknown>;
+    expect(clearSummaryPatch["tailoredSelection.targetSummary"]).toEqual(deleteField());
+
+    const statusPatch = buildJobOfferPatchPayload({
+      status: "applied",
+    }) as Record<string, unknown>;
+    expect(Object.keys(statusPatch).sort()).toEqual(["status", "updatedAt"]);
+    expect(statusPatch.status).toBe("applied");
+
+    const clearedNotesPatch = buildJobOfferPatchPayload({
+      notes: "   ",
+    }) as Record<string, unknown>;
+    expect(Object.keys(clearedNotesPatch).sort()).toEqual(["notes", "updatedAt"]);
+    expect(clearedNotesPatch.notes).toEqual(deleteField());
+  });
+
+  it("avoids duplicating identical rawInput and selectedAchievementIds on JobOffer write", () => {
+    const created = buildJobOfferCreatePayload(
+      {
+        company: "Acme",
+        role: "Senior Engineer",
+        description: "Build distributed systems",
+        rawInput: "  Build distributed systems  ",
+        tailoredSelection: {
+          selectedExperienceIds: ["exp-1"],
+          selectedLogIds: ["log-1", "log-2"],
+          selectedAchievementIds: ["log-1", "log-2"],
+          highlightedSkillNames: ["TypeScript"],
+          updatedAt: 1733600000000,
+        },
+      },
+      "uid-1",
+      "offer-dedup-1"
+    ) as Record<string, unknown>;
+
+    expect(created.rawInput).toBeUndefined();
+    const sel = created.tailoredSelection as Record<string, unknown>;
+    expect(sel.selectedLogIds).toEqual(["log-1", "log-2"]);
+    expect(sel.selectedAchievementIds).toBeUndefined();
+
+    const hydrated = docToJobOffer(
+      {
+        ...created,
+        createdAt: 1733600000000,
+        updatedAt: 1733600000000,
+      },
+      "offer-dedup-1"
+    );
+    expect(hydrated.tailoredSelection?.selectedAchievementIds).toEqual(["log-1", "log-2"]);
   });
 });

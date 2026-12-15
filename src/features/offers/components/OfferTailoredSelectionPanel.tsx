@@ -8,7 +8,8 @@ import {
   UserProfile,
   WorkExperience,
 } from "../../../types";
-import { OfferTailoredSelection } from "../../../types/offer";
+import { OfferCvValidationResult, OfferTailoredSelection } from "../../../types/offer";
+import { OfferCvValidationPanel } from "./OfferCvValidationPanel";
 import {
   compareLogEntriesByOrder,
   getExperienceChildLogs,
@@ -50,6 +51,13 @@ export interface OfferTailoredSelectionPanelProps {
   isDirty: boolean;
   isSaving: boolean;
   language: string;
+  cvValidation?: OfferCvValidationResult | null;
+  isCvValidationStale?: boolean;
+  isValidatingCv?: boolean;
+  cvValidationError?: string | null;
+  canValidateCv?: boolean;
+  cvValidationDisabledReason?: string;
+  onValidateCv?: () => void;
 }
 
 export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelProps> = ({
@@ -66,6 +74,13 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
   isDirty,
   isSaving,
   language,
+  cvValidation,
+  isCvValidationStale = false,
+  isValidatingCv = false,
+  cvValidationError = null,
+  canValidateCv = true,
+  cvValidationDisabledReason,
+  onValidateCv,
 }) => {
   const isEn = language === "en";
   const activeExps = useMemo(
@@ -832,6 +847,19 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
           </div>
         )}
       </div>
+
+      {onValidateCv && (
+        <OfferCvValidationPanel
+          validation={cvValidation}
+          isStale={isCvValidationStale}
+          isBusy={isValidatingCv}
+          canValidate={canValidateCv}
+          disabledReason={cvValidationDisabledReason}
+          errorMessage={cvValidationError}
+          onRunValidation={onValidateCv}
+          language={language}
+        />
+      )}
     </div>
   );
 };

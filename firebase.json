@@ -64,6 +64,10 @@
         "function": "matchJobOffer"
       },
       {
+        "source": "/api/offers/validate-cv",
+        "function": "validateCvAgainstOffer"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

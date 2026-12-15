@@ -58,6 +58,12 @@ import {
   CvExportSectionKey,
   CvTemplateId,
 } from "../types";
+import { OfferCvValidationResult } from "../../../types/offer";
+import { OfferCvValidationPanel } from "../../offers/components/OfferCvValidationPanel";
+import {
+  computeCvValidationFingerprint,
+  validateCvAgainstOfferWithAi,
+} from "../../offers/services/offerAiParser";
 import { CvPaperPreview } from "./CvPaperPreview";
 
 export interface CvExportModalProps {
@@ -75,7 +81,7 @@ export interface CvExportModalProps {
   ) => void;
 }
 
-type CuratorTab = "profile" | "experiences" | "extras";
+type CuratorTab = "profile" | "experiences" | "extras" | "validation";
 
 const SECTION_LABEL_ES: Record<CvExportSectionKey, string> = {
   summary: "Perfil Profesional",
@@ -115,6 +121,11 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
   const [zoom, setZoom] = useState<85 | 100 | 115>(100);
   const [busyFormat, setBusyFormat] = useState<"pdf" | "docx" | "md" | null>(null);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [modalValidation, setModalValidation] = useState<OfferCvValidationResult | null>(
+    offer?.cvValidation ?? null
+  );
+  const [isValidatingModalCv, setIsValidatingModalCv] = useState(false);
+  const [modalValidationError, setModalValidationError] = useState<string | null>(null);
 
   const activeExperiences = useMemo(
     () => experiences.filter((e) => !e.deletedAt),
@@ -127,6 +138,8 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setModalValidation(offer?.cvValidation ?? null);
+    setModalValidationError(null);
     const initialDraft = buildInitialCvExportDraft({
       user,
       experiences: activeExperiences,
@@ -176,6 +189,55 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
       storedCv,
     });
   }, [draft, user, activeExperiences, activeLogs, certifications, storedCv]);
+
+  const modalValidationFingerprint = useMemo(() => {
+    if (!offer || !exportDoc) return "";
+    return computeCvValidationFingerprint({
+      doc: exportDoc,
+      offer,
+      uiLanguage: appLanguage,
+    });
+  }, [offer, exportDoc, appLanguage]);
+
+  const isModalValidationStale = Boolean(
+    modalValidation?.snapshotHash &&
+      modalValidationFingerprint &&
+      modalValidation.snapshotHash !== modalValidationFingerprint
+  );
+
+  const canValidateInModal = Boolean(
+    offer &&
+      ((offer.description || offer.rawInput || offer.summary || "").trim().length >= 40 ||
+        (offer.requirements && offer.requirements.length > 0))
+  );
+
+  const handleRunModalValidation = async () => {
+    if (!offer || !exportDoc || isValidatingModalCv) return;
+    setIsValidatingModalCv(true);
+    setModalValidationError(null);
+    try {
+      const result = await validateCvAgainstOfferWithAi({
+        cvDocument: exportDoc,
+        offer,
+        uiLanguage: appLanguage,
+      });
+      setModalValidation(result.validation);
+      onExportToast?.(
+        result.cached
+          ? "Validación del CV cargada desde caché (0 cuota consumida)"
+          : "Validación del CV completada con IA",
+        "success"
+      );
+    } catch (err) {
+      setModalValidationError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo validar el CV contra esta oferta."
+      );
+    } finally {
+      setIsValidatingModalCv(false);
+    }
+  };
 
   const nowMonthIndex = useMemo(() => getReferenceMonthIndex(), []);
   const logById = useMemo(
@@ -904,13 +966,14 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
           {/* Left Panel: Content Selection */}
           <aside className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-border bg-panel flex flex-col min-h-0 max-h-[45vh] lg:max-h-none">
-            <div className="px-4 pt-3 pb-2 border-b border-border flex items-center gap-1 shrink-0">
+            <div className="px-4 pt-3 pb-2 border-b border-border flex items-center gap-1 overflow-x-auto shrink-0">
               {(
                 [
                   { id: "experiences", label: "Experiencias" },
                   { id: "profile", label: "Encabezado" },
                   { id: "extras", label: "Skills y Orden" },
-                ] as const
+                  ...(offer ? [{ id: "validation", label: "Validar IA" }] : []),
+                ] as { id: CuratorTab; label: string }[]
               ).map((tab) => (
                 <button
                   key={tab.id}
@@ -1520,6 +1583,24 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                     </label>
                   </div>
                 </div>
+              )}
+
+              {activeTab === "validation" && offer && (
+                <OfferCvValidationPanel
+                  validation={modalValidation}
+                  isStale={isModalValidationStale}
+                  isBusy={isValidatingModalCv}
+                  canValidate={canValidateInModal}
+                  disabledReason={
+                    !canValidateInModal
+                      ? "La oferta necesita descripción o requisitos para validar el CV."
+                      : undefined
+                  }
+                  errorMessage={modalValidationError}
+                  onRunValidation={handleRunModalValidation}
+                  language={appLanguage}
+                  compact
+                />
               )}
             </div>
           </aside>

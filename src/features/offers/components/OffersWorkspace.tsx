@@ -25,11 +25,14 @@ import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmen
 import {
   buildOfferAiUsage,
   buildVaultMatchSummary,
+  computeCvValidationFingerprint,
   DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
   fetchCurrentOfferQuota,
   matchJobOfferWithAi,
   OfferAiParseError,
+  validateCvAgainstOfferWithAi,
 } from "../services/offerAiParser";
+import { buildCanonicalCvDocumentForOffer } from "../services/offerToCvExportBridge";
 import { getOfferEntitlements } from "../services/offerEntitlements";
 import {
   createManualRequirement,
@@ -38,6 +41,7 @@ import {
 } from "../services/offerParser";
 import { OfferSortOrder, sortOffersByCreatedAt } from "../services/offerSorting";
 import { OfferHonestReviewPanel } from "./OfferHonestReviewPanel";
+import type { JobOfferPatch } from "../../../utils/firestore/sanitizer";
 import { OfferIngestModal } from "./OfferIngestModal";
 import { OfferListSidebar } from "./OfferListSidebar";
 import { OfferMetadataEditor } from "./OfferMetadataEditor";
@@ -55,6 +59,11 @@ export interface OffersWorkspaceProps {
   user: UserProfile | null;
   onSaveOffer: (
     offer: JobOffer,
+    options?: { toastMessage?: string }
+  ) => Promise<void> | void;
+  onPatchOffer?: (
+    offer: JobOffer,
+    patch: JobOfferPatch,
     options?: { toastMessage?: string }
   ) => Promise<void> | void;
   onAddOffer: (offer: Omit<JobOffer, "id" | "createdAt" | "updatedAt">) => Promise<void> | void;
@@ -81,6 +90,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
   storedCv = null,
   user,
   onSaveOffer,
+  onPatchOffer,
   onAddOffer,
   onDeleteOffer,
   onOpenCvExport,
@@ -233,13 +243,42 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setActiveTab("honest_review");
   };
 
+  const persistOfferPatch = async (
+    offer: JobOffer,
+    patch: JobOfferPatch,
+    options?: { toastMessage?: string }
+  ) => {
+    if (onPatchOffer) {
+      await onPatchOffer(offer, patch, options);
+      return;
+    }
+    const { tailoredSelectionTargetSummary, ...restPatch } = patch;
+    const fallbackOffer: JobOffer = {
+      ...offer,
+      ...restPatch,
+    };
+    if ("tailoredSelectionTargetSummary" in patch && !("tailoredSelection" in patch)) {
+      const cleaned = tailoredSelectionTargetSummary?.trim() || undefined;
+      fallbackOffer.tailoredSelection = {
+        ...(offer.tailoredSelection || {
+          selectedExperienceIds: [],
+          selectedLogIds: [],
+          highlightedSkillNames: [],
+          updatedAt: Date.now(),
+        }),
+        targetSummary: cleaned,
+        updatedAt: Date.now(),
+      };
+    }
+    await onSaveOffer(fallbackOffer, options);
+  };
+
   const handleStatusChange = async (nextStatus: JobOfferStatus) => {
     if (!currentOffer || isBusy) return;
     setIsBusy(true);
     setWorkspaceError(null);
     try {
-      await onSaveOffer({
-        ...currentOffer,
+      await persistOfferPatch(currentOffer, {
         status: nextStatus,
       });
     } catch (err) {
@@ -256,9 +295,9 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
       vault,
       currentOffer
     );
-    await onSaveOffer(
+    await persistOfferPatch(
+      currentOffer,
       {
-        ...currentOffer,
         schemaVersion: 2,
         requirements: reqsToUse,
         honestAlignment: alignment,
@@ -308,13 +347,15 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         "match"
       );
 
-      await onSaveOffer(
+      await persistOfferPatch(
+        currentOffer,
         {
-          ...currentOffer,
           schemaVersion: 2,
           requirements: reqsToUse,
           honestAlignment: result.alignment,
-          tailoredSummary: result.tailoredSummary ?? currentOffer.tailoredSummary,
+          ...(result.tailoredSummary !== undefined
+            ? { tailoredSummary: result.tailoredSummary }
+            : {}),
           tailoredSelection: draftSelection || suggestedSelection,
           aiUsage: nextAiUsage,
         },
@@ -345,6 +386,97 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     }
   };
 
+  const [isValidatingCv, setIsValidatingCv] = useState(false);
+  const [cvValidationError, setCvValidationError] = useState<string | null>(null);
+
+  const liveCanonicalCvDoc = useMemo(() => {
+    if (!currentOffer) return null;
+    const effectiveOffer: JobOffer = draftSelection
+      ? { ...currentOffer, tailoredSelection: draftSelection }
+      : currentOffer;
+    return buildCanonicalCvDocumentForOffer({
+      offer: effectiveOffer,
+      user,
+      experiences,
+      logs,
+      certifications,
+      storedCv,
+      language: language === "en" ? "en" : "es",
+    });
+  }, [currentOffer, draftSelection, user, experiences, logs, certifications, storedCv, language]);
+
+  const currentCvFingerprint = useMemo(() => {
+    if (!currentOffer || !liveCanonicalCvDoc) return "";
+    return computeCvValidationFingerprint({
+      doc: liveCanonicalCvDoc,
+      offer: currentOffer,
+      uiLanguage: language,
+    });
+  }, [currentOffer, liveCanonicalCvDoc, language]);
+
+  const isCvValidationStale = Boolean(
+    currentOffer?.cvValidation?.snapshotHash &&
+      currentCvFingerprint &&
+      currentOffer.cvValidation.snapshotHash !== currentCvFingerprint
+  );
+
+  const hasEnoughOfferContextForValidation = Boolean(
+    currentOffer &&
+      ((currentOffer.description || currentOffer.rawInput || currentOffer.summary || "").trim()
+        .length >= 40 ||
+        (currentOffer.requirements && currentOffer.requirements.length > 0))
+  );
+
+  const handleValidateCvAgainstOffer = async () => {
+    if (!currentOffer || !liveCanonicalCvDoc || isValidatingCv || isBusy) return;
+    setIsValidatingCv(true);
+    setCvValidationError(null);
+    try {
+      const result = await validateCvAgainstOfferWithAi({
+        cvDocument: liveCanonicalCvDoc,
+        offer: currentOffer,
+        uiLanguage: language,
+      });
+      setQuota(result.quota);
+      const nextAiUsage = buildOfferAiUsage(
+        currentOffer.aiUsage,
+        result.usage,
+        "validate_cv"
+      );
+      await persistOfferPatch(
+        currentOffer,
+        {
+          ...(draftSelection ? { tailoredSelection: draftSelection } : {}),
+          cvValidation: result.validation,
+          aiUsage: nextAiUsage,
+        },
+        {
+          toastMessage: result.cached
+            ? isEn
+              ? "CV audit loaded from cache (0 quota used)"
+              : "Validación del CV cargada desde caché (0 cuota consumida)"
+            : isEn
+              ? "CV audit completed with AI"
+              : "Validación del CV completada con IA",
+        }
+      );
+      setIsSelectionDirty(false);
+    } catch (err) {
+      if (err instanceof OfferAiParseError && err.quota) {
+        setQuota(err.quota);
+      }
+      setCvValidationError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? "Could not audit CV against this offer."
+            : "No se pudo validar el CV contra esta oferta."
+      );
+    } finally {
+      setIsValidatingCv(false);
+    }
+  };
+
   const handleUpdateRequirements = async (nextRequirements: OfferRequirementItem[]) => {
     if (!currentOffer || isBusy) return;
     setIsBusy(true);
@@ -356,8 +488,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         currentOffer
       );
       const nextSelection = draftSelection || suggestedSelection;
-      await onSaveOffer({
-        ...currentOffer,
+      await persistOfferPatch(currentOffer, {
         schemaVersion: 2,
         requirements: nextRequirements,
         honestAlignment: alignment,
@@ -377,8 +508,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setIsBusy(true);
     setWorkspaceError(null);
     try {
-      await onSaveOffer({
-        ...currentOffer,
+      await persistOfferPatch(currentOffer, {
         schemaVersion: 2,
         tailoredSelection: draftSelection,
       });
@@ -396,9 +526,9 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setWorkspaceError(null);
     try {
       const cleaned = nextTailoredSummary.trim();
-      await onSaveOffer(
+      await persistOfferPatch(
+        currentOffer,
         {
-          ...currentOffer,
           schemaVersion: 2,
           tailoredSummary: cleaned || undefined,
         },
@@ -430,12 +560,19 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         targetSummary: cleaned,
         updatedAt: Date.now(),
       };
-      await onSaveOffer(
-        {
-          ...currentOffer,
-          schemaVersion: 2,
-          tailoredSelection: nextSelection,
-        },
+      const canPatchTargetSummaryOnly =
+        Boolean(currentOffer.tailoredSelection) && !isSelectionDirty;
+
+      await persistOfferPatch(
+        currentOffer,
+        canPatchTargetSummaryOnly
+          ? {
+              tailoredSelectionTargetSummary: cleaned ?? null,
+            }
+          : {
+              schemaVersion: 2,
+              tailoredSelection: nextSelection,
+            },
         {
           toastMessage: cleaned
             ? isEn
@@ -462,10 +599,28 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setIsBusy(true);
     setWorkspaceError(null);
     try {
-      await onSaveOffer({
-        ...updated,
-        schemaVersion: 2,
-      });
+      const metadataKeys = [
+        "role",
+        "company",
+        "url",
+        "location",
+        "publishedAt",
+        "salaryRaw",
+        "modality",
+        "contractType",
+        "description",
+        "notes",
+      ] as const;
+      const metadataPatch: JobOfferPatch = {};
+      for (const key of metadataKeys) {
+        if (!currentOffer || updated[key] !== currentOffer[key]) {
+          (metadataPatch as Record<string, unknown>)[key] = updated[key];
+        }
+      }
+      if (Object.keys(metadataPatch).length === 0) {
+        return;
+      }
+      await persistOfferPatch(currentOffer || updated, metadataPatch);
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : "No se pudo actualizar la oferta.");
     } finally {
@@ -835,6 +990,25 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         isDirty={isSelectionDirty}
                         isSaving={isBusy}
                         language={language}
+                        cvValidation={currentOffer.cvValidation}
+                        isCvValidationStale={isCvValidationStale}
+                        isValidatingCv={isValidatingCv}
+                        cvValidationError={cvValidationError}
+                        canValidateCv={
+                          hasEnoughOfferContextForValidation && quota.remaining > 0
+                        }
+                        cvValidationDisabledReason={
+                          !hasEnoughOfferContextForValidation
+                            ? isEn
+                              ? "Add offer description or requirements before auditing."
+                              : "Añade descripción o requisitos en la oferta antes de validar."
+                            : quota.remaining === 0
+                              ? isEn
+                                ? "Monthly AI quota reached."
+                                : "Cuota mensual de IA alcanzada."
+                              : undefined
+                        }
+                        onValidateCv={handleValidateCvAgainstOffer}
                       />
                     )}
 
