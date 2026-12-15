@@ -16,7 +16,12 @@ import { buildRequirementsFromParsedOffer } from "./offerAiParser";
 import { evaluateOfferAlignment, VaultContext } from "./honestAlignmentEngine";
 import { getOfferEntitlements, MAX_FREE_FOCUSED_OFFERS } from "./offerEntitlements";
 import { buildCanonicalCvDocumentForOffer } from "./offerToCvExportBridge";
-import { buildOfferAiUsage, buildVaultMatchSummary } from "./offerAiParser";
+import {
+  buildCvValidationSnapshotFromDocument,
+  buildOfferAiUsage,
+  buildVaultMatchSummary,
+} from "./offerAiParser";
+import type { CvExportDocument } from "../../cv-export/types";
 import { ALL_OFFER_STATUSES, getOfferStatusLabel } from "../components/OfferStatusMeta";
 
 const mockUser: UserProfile = {
@@ -614,5 +619,103 @@ describe("offerAiParser -> VaultMatchSummary & aiUsage telemetry", () => {
     expect(secondRun.cached).toBe(false);
     expect(secondRun.lastTotalTokens).toBe(400);
     expect(secondRun.cumulativeTokens).toBe(920);
+  });
+
+  it("prioritizes offer-matching skills and logs without dropping items at 60", () => {
+    const fillerSkills = Array.from({ length: 75 }, (_, i) => ({
+      name: `AA-Skill-${String(i).padStart(2, "0")}`,
+      category: "Technical" as const,
+    }));
+    const targetSkills = [
+      { name: "Python", category: "Technical" as const },
+      { name: "TypeScript", category: "Technical" as const },
+      { name: "LLMs", category: "Technical" as const },
+      { name: "Claude", category: "Technical" as const },
+      { name: "MCP", category: "Technical" as const },
+    ];
+    const fillerLogs = Array.from({ length: 75 }, (_, i) => ({
+      ...mockLogs[0],
+      id: `00-log-${String(i).padStart(2, "0")}`,
+      title: `Routine task ${i}`,
+      impact: "Maintained internal dashboard",
+      tags: ["internal"],
+      date: "2024-01-01",
+    }));
+    const targetLog = {
+      ...mockLogs[0],
+      id: "zz-log-mcp",
+      title: "Built MCP server with Python and Claude",
+      impact: "Automated LLM workflows in TypeScript",
+      tags: ["Python", "MCP", "Claude"],
+      date: "2025-05-01",
+    };
+
+    const summary = buildVaultMatchSummary(
+      {
+        user: { ...mockUser, skills: [...fillerSkills, ...targetSkills] },
+        experiences: mockExperiences,
+        logs: [...fillerLogs, targetLog],
+        certifications: mockCerts,
+        storedCv: null,
+      },
+      {
+        offerText: "Senior AI Engineer with Python, TypeScript, LLMs, Claude and MCP.",
+      }
+    );
+
+    expect(summary.skills.length).toBeGreaterThan(60);
+    expect(summary.skills.slice(0, 5)).toEqual(
+      expect.arrayContaining(["Python", "TypeScript", "LLMs", "Claude", "MCP"])
+    );
+    expect(summary.logs[0].id).toBe("zz-log-mcp");
+  });
+
+  it("includes skillGroups in CV validation snapshot only when groupSkillsByCategory is active", () => {
+    const baseDoc: CvExportDocument = {
+      template: "ats",
+      language: "es",
+      contact: {
+        name: "Ana Dev",
+        headline: "AI Engineer",
+        email: "ana@example.com",
+        phone: "",
+        location: "Madrid",
+        linkedin: "",
+        github: "",
+        portfolio: "",
+      },
+      summary: "Built LLM systems.",
+      experiences: [],
+      skillGroups: [
+        { category: "Lenguajes", items: ["Python", "TypeScript"] },
+        { category: "AI", items: ["LLMs", "MCP"] },
+      ],
+      flatSkills: ["Python", "TypeScript", "LLMs", "MCP"],
+      certifications: [],
+      education: [],
+      languages: [],
+      sectionOrder: ["summary", "experiences", "skills", "certifications", "education", "languages"],
+      showTechnologiesPerRole: true,
+      groupSkillsByCategory: true,
+      labels: {
+        summary: "Resumen",
+        experiences: "Experiencia",
+        skills: "Habilidades",
+        certifications: "Certificaciones",
+        education: "Educación",
+        languages: "Idiomas",
+        technologiesPrefix: "Tecnologías:",
+        present: "Actualidad",
+      },
+    };
+
+    const grouped = buildCvValidationSnapshotFromDocument(baseDoc);
+    expect(grouped.skillGroups).toEqual(baseDoc.skillGroups);
+
+    const ungrouped = buildCvValidationSnapshotFromDocument({
+      ...baseDoc,
+      groupSkillsByCategory: false,
+    });
+    expect(ungrouped.skillGroups).toBeUndefined();
   });
 });

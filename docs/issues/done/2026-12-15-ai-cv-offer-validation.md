@@ -1,105 +1,65 @@
-# P2: Validación de CV contra Oferta con IA (Formato/Estilo y Encaje de Fondo)
-
-**Fecha:** 2026-12-15  
-**Prioridad:** P2  
-**Estado:** Pendiente de aprobación  
-
----
+# Plan P2: Precisión y alineación de validación IA del CV y matching de oferta
 
 ## 1. Contexto y Objetivo
+La validación IA del CV contra la oferta (`validateCvAgainstOffer`) y el matching previo (`buildVaultMatchSummary`) presentan falsos positivos, omisiones y desfases respecto al PDF exportado debido a:
 
-Implementar en **GoalRecall** una validación asistida por IA del CV generado/seleccionado para una oferta frente al texto y requisitos de dicha oferta, integrada en la pestaña **Adaptar CV** (`OfferTailoredSelectionPanel.tsx`) de `OffersWorkspace.tsx` (con acceso directo al documento canónico que se exportará).
+1. **Truncamiento artificial previo a la validación:** `sanitizeCvSnapshotForValidation` recorta con `clampStr` (`slice(0, maxLen)`) los bullets a 350 chars, `experience.summary` a 400 chars, `summary` a 1500 chars y `skills` a 60 ítems (60 chars), mientras `VALIDATE_CV_SYSTEM_INSTRUCTION` pide detectar truncamientos —provocando falsos críticos por cortes hechos por el propio backend. **No debe truncarse contenido válido del CV al generar/auditar**; el ajuste y depuración de contenido pertenece a la instancia de **Bitácora**.
+2. **Cortes ciegos en el matching del historial:** `buildVaultMatchSummary` y `sanitizeVaultMatchSummary` cortan `skills` por orden alfabético en 60 ítems y `logs` por `id` en 60 ítems, dejando fuera habilidades o logros relevantes (p. ej. `Python`, `TypeScript`, `LLMs`, `Claude`, `MCP`) y marcándolos como faltantes.
+3. **Desfase de snapshot y contexto temporal:** `buildCvValidationSnapshotFromDocument` envía `flatSkills` sin `skillGroups`, las validaciones desde el modal (`CvExportModal.tsx`) se quedan en estado local sin distinguir claramente que corresponden al borrador/edición local frente a la oferta guardada, y `validateCvAgainstOffer.ts` no inyecta la fecha actual (`TODAY_DATE`), no audita orden cronológico inverso explícitamente ni respeta adecuadamente `parallelRoleLabel`.
+4. **Calibración de severidades (`narrativeGaps`):** Pedir hasta 6 `narrativeGaps` sin criterios estrictos entre `warning`, `info` y `[]` (cuando el encaje ya es sólido) genera alertas `Atención` de relleno (p. ej., keywords de AWS o TDD).
 
-El análisis devolverá observaciones estructuradas, accionables y concretas en **dos frentes separados**:
-
-1. **`formatAndStyle` (Formato, estructura y estilo):**
-   - **Problemas de formato o redacción:** detección de bullets duplicados o truncados con `...`, paréntesis o listas mal cerradas/cortadas en habilidades técnicas, repetición excesiva de tecnologías o relleno genérico.
-   - **Inconsistencias cronológicas o de estructura:** múltiples puestos marcados como actuales (`Actualidad` / `Present`) o solapamientos sin contexto claro, mezcla de idiomas en una misma sección o falta de claridad entre rol principal, consultoría y productos propios.
-   - **Legibilidad humana y ATS:** evaluación de claridad, concisión y escaneabilidad.
-
-2. **`offerAlignment` (Ajuste a la oferta y encaje de fondo):**
-   - **Evaluación de fondo más allá de keywords sueltas:** qué pesa a favor del perfil, qué enfoque falta en la narrativa (p. ej. foco *customer-facing*, resolución de problemas ambiguos, despliegue *end-to-end* frente a arquitectura puramente interna) y qué brechas o filtros duros existen (idioma, ubicación/reubicación, visa, años de experiencia o modalidad).
-   - **Distinción explícita de brechas:** separar claramente entre una **brecha real de experiencia** (*experience_gap*) y una **brecha de redacción/enfoque en el CV** (*narrative_gap* — experiencia existente en el CV que está mal enfocada o poco visible para esta oferta).
-
-**Reglas innegociables:**
-- Basar cada observación **exclusivamente** en el CV proporcionado (snapshot canónico generado para la oferta) y en el texto/requisitos de la oferta (cero inventos o inferencias no respaldadas).
-- Devolver puntos concretos y accionables (referenciando secciones, puestos, bullets o requisitos reales), evitando consejos genéricos.
-- Reutilizar la infraestructura existente de IA de ofertas (`offerAiInfra.ts`: auth Bearer token, cuota mensual atómica, caché por hash SHA-256 en Firestore, `gemini-2.5-flash-lite` con `temperature: 0` y `responseSchema` estricto).
+**Objetivo:** Mantener normalización segura sin truncamientos destructivos, priorizar el matching frente a la oferta sin descartes ciegos, alinear el snapshot validado con el PDF exportado (`skillGroups`), mantener clara la frontera entre estado local del modal y persistencia en la oferta, inyectar `TODAY_DATE` y reglas claras de cronología/paralelismo/severidad en la validación IA, y cubrir todo con tests unitarios.
 
 ---
 
 ## 2. Impacto Técnico
 
-### Tipos compartidos (`src/types/offer.ts`)
-- Definir tipos de resultado de validación:
-  - `CvValidationSeverity = "critical" | "warning" | "info"`
-  - `CvFormatObservation`: `{ id: string; category: "formatting" | "truncation" | "duplication" | "chronology" | "language_mix" | "role_clarity" | "ats_conciseness"; severity: CvValidationSeverity; location: string; issue: string; suggestion: string }`
-  - `CvAlignmentGapType = "strength" | "narrative_gap" | "experience_gap" | "hard_filter"`
-  - `CvAlignmentObservation`: `{ id: string; kind: CvAlignmentGapType; severity: CvValidationSeverity; requirementOrAspect: string; evidenceInCv: string | null; observation: string; action: string }`
-  - `OfferCvValidationResult`: `{ evaluatedAt: number; cvLanguage: string; formatAndStyle: { summary: string; observations: CvFormatObservation[] }; offerAlignment: { summary: string; strengths: CvAlignmentObservation[]; narrativeGaps: CvAlignmentObservation[]; experienceGaps: CvAlignmentObservation[]; hardFilters: CvAlignmentObservation[] } }`
-- Añadir campo opcional `cvValidation?: OfferCvValidationResult` en `JobOffer` y ampliar `OfferAiOperation` con `"validate_cv"`.
-
-### Backend (`functions/src/offers/`)
-- **`functions/src/offers/offerSchema.ts`:**
-  - Añadir `OFFER_CV_VALIDATE_SCHEMA_VERSION`, interfaces del payload/respuesta y `OFFER_CV_VALIDATE_RESPONSE_SCHEMA` usando `Type` de `@google/genai` (estructurando `formatAndStyle` y `offerAlignment` con arrays acotados y campos obligatorios).
-- **`functions/src/offers/offerAiInfra.ts`:**
-  - Añadir helper de sanitización del snapshot del CV (`sanitizeCvDocumentForValidation`) para enviar únicamente lo necesario (título, resumen, experiencias con empresa/rol/fechas/bullets, habilidades, certificaciones, idiomas) acotado en tamaño para optimizar tokens.
-  - Añadir helper `normalizeAndValidateCvValidation` para garantizar integridad de salida, deduplicación, límites de longitud y evitar categorías inválidas.
-- **`functions/src/offers/validateCvAgainstOffer.ts` (nuevo):**
-  - Cloud Function 2nd Gen (`onRequest` de `firebase-functions/v2/https`) con `{ cors: resolveAllowedOrigins(), invoker: "public", maxInstances: 10, timeoutSeconds: 45, memory: "256MiB" }`.
-  - Verificación obligatoria de `admin.auth().verifyIdToken` vía `verifyOfferRequestAuth`.
-  - Validación de entrada (`offerText` / `requirements` y `cvSnapshot`), limpieza determinista con `textCleaner.ts`, hash compuesto (`cvHash + offerHash + SCHEMA_VERSION`) para caché en Firestore (`parsedOfferCache` o subcolección dedicada con TTL 30 días, 0 tokens en hit).
-  - Pre-check y consumo atómico de cuota mensual en `users/{uid}/usage/{YYYY-MM}` (`consumeMonthlyQuota`) usando la misma infraestructura de `matchJobOffer.ts`.
-  - Prompt del sistema estricto con regla **ZERO HALLUCINATION**, separación explícita de `formatAndStyle` vs `offerAlignment`, y distinción obligatoria entre `narrative_gap` y `experience_gap`.
-- **`functions/src/index.ts` & `firebase.json`:**
-  - Exportar `validateCvAgainstOffer` en `functions/src/index.ts`.
-  - Añadir rewrite `"/api/offers/validate-cv"` -> `function: "validateCvAgainstOffer"` en `firebase.json`.
-
-### Seguridad (`firestore.rules`)
-- Revisar `firestore.rules` (delegando a `firestore-rules-author` si se requiere modificar reglas) para permitir guardar el campo opcional `cvValidation` dentro de `/users/{userId}/offers/{offerId}` en `isValidJobOffer` / `affectedKeys().hasOnly(...)` manteniendo validación estricta de `request.auth != null && request.auth.uid == userId`.
-
-### Frontend (`src/features/offers/` & `src/features/cv-export/`)
-- **`src/features/offers/services/offerAiParser.ts`:**
-  - Añadir `validateCvAgainstOfferWithAi(params)` apuntando a `resolveOfferEndpoint("validateCvAgainstOffer", "/api/offers/validate-cv")` con ID Token de Firebase Auth, manejo de errores tipados y actualización de cuota/uso de tokens.
-- **`src/features/offers/components/OfferCvValidationPanel.tsx` (nuevo):**
-  - Componente presentacional con dos secciones/frentes claramente separados:
-    1. **Formato, estructura y estilo (`formatAndStyle`)**: badges por severidad, ubicación exacta en el CV (`location`), problema detectado y acción concreta.
-    2. **Ajuste a la oferta y encaje de fondo (`offerAlignment`)**: bloques diferenciados para *Qué pesa a favor*, *Brechas de redacción/enfoque* (corregibles editando el CV), *Brechas reales de experiencia* y *Filtros duros* (idioma, ubicación, visa, modalidad, años).
-  - Botón para ejecutar / re-evaluar la validación, estado de carga, indicador de frescura (si el usuario cambió la selección del CV tras la última validación), y estado vacío / sin oferta con texto suficiente.
-- **`src/features/offers/components/OfferTailoredSelectionPanel.tsx` y `OffersWorkspace.tsx`:**
-  - Integrar la acción/panel de validación en la pestaña **Adaptar CV** (`cv_selection`), construyendo el snapshot canónico actual mediante `buildCanonicalCvDocumentForOffer` (`offerToCvExportBridge.ts`) para validar exactamente el CV que el usuario va a exportar (respetando `draftSelection` actual, incluyendo ediciones no guardadas aún o indicando guardar/validar).
-  - Persistir `cvValidation` en la oferta (y mostrar consumo de tokens / caché de forma consistente con `OffersWorkspace.tsx`).
+### Archivos y símbolos afectados
+- **`functions/src/offers/offerAiInfra.ts`**:
+  - `sanitizeCvSnapshotForValidation` (líneas 706-779): mantener normalización segura de strings (`trim`, limpieza de caracteres de control/invisibles) sin truncar contenido válido del CV ni cortar a mitad de palabra (`bullets`, `summary`, `experiences[].summary`, `skills`, `technologies`); si en algún extremo hiciera falta acotar por seguridad/token budget, usar un umbral amplio sin cortes silenciosos ni a mitad de palabra.
+  - `sanitizeVaultMatchSummary` (líneas 251-326): ampliar umbrales y evitar descartes ciegos por orden alfabético o `id`.
+- **`functions/src/offers/offerSchema.ts`** / **`src/types/index.ts`**:
+  - Revisar `CvValidationSnapshotInput` / `CvValidationSnapshotPayload` para soportar `skillGroups` opcional cuando `groupSkillsByCategory` esté activo.
+- **`functions/src/offers/validateCvAgainstOffer.ts`**:
+  - `promptPayload` (líneas 213-228): inyectar `TODAY_DATE` (fecha ISO actual) para evaluar fechas futuras de forma determinista.
+  - `VALIDATE_CV_SYSTEM_INSTRUCTION` (líneas 39-60):
+    - Exigir validación de orden cronológico inverso en `chronology`.
+    - Respetar `parallelRoleLabel` y roles paralelos legítimos sin marcarlos como solapamientos inválidos.
+    - Calibrar `narrativeGaps` para usar `warning` únicamente en ausencias centrales al rol, degradar sugerencias de énfasis/keywords a `info` y devolver `[]` cuando el encaje ya sea sólido.
+- **`src/features/offers/services/offerAiParser.ts`**:
+  - `buildVaultMatchSummary` (líneas 141-219): priorizar primero los ítems (`skills`, `experiences`, `logs`) que hacen match con los términos/requisitos de la oferta (cuando haya contexto de oferta) y mantener el resto sin descartarlos a ciegas por orden alfabético (`skills.slice(0, 60)`) o por `id` (`logs.slice(0, 60)`), con un umbral amplio que cubra el historial real.
+  - `buildCvValidationSnapshotFromDocument` (líneas 300-332): incluir `skillGroups` cuando `doc.groupSkillsByCategory` esté activo para que el validador vea la misma estructura que el PDF.
+- **`src/features/cv-export/components/CvExportModal.tsx`** y **`src/features/offers/components/OffersWorkspace.tsx`**:
+  - Mantener la frontera clara: la validación ejecutada sobre ediciones locales/borrador en `CvExportModal` permanece en estado local del modal (sin abrir escrituras `updateDoc` ambiguas hacia la oferta), mostrando claramente si corresponde a un borrador/edición local distinto al estado guardado o al PDF exportado; la persistencia en la oferta sigue gestionándose en `OffersWorkspace`.
+- **Tests**:
+  - `functions/src/offers/offerCvValidation.test.ts`
+  - `src/features/offers/services/offersCore.test.ts`
 
 ---
 
 ## 3. Plan de Pasos Detallado
 
-1. **Contratos y tipos (`src/types/offer.ts` y `functions/src/offers/offerSchema.ts`):**
-   - Definir las interfaces de `OfferCvValidationResult`, `CvFormatObservation` y `CvAlignmentObservation`.
-   - Crear `OFFER_CV_VALIDATE_RESPONSE_SCHEMA` y `OFFER_CV_VALIDATE_SCHEMA_VERSION`.
-2. **Backend IA (`functions/src/offers/`):**
-   - Añadir sanitizador de `CvExportDocument` y normalizador de respuesta en `offerAiInfra.ts`.
-   - Implementar `validateCvAgainstOffer.ts` (Gen 2 `onRequest`, auth, cache por hash, cuota mensual, prompt estricto anti-alucinación).
-   - Exportar la función en `functions/src/index.ts` y registrar rewrite en `firebase.json`.
-   - Añadir tests unitarios en `functions/src/offers/` para sanitización/normalización y casos borde.
-3. **Reglas de Firestore (`firestore.rules`):**
-   - Delegar a `firestore-rules-author` la actualización de `firestore.rules` para admitir `cvValidation` en `/users/{userId}/offers/{offerId}`.
-4. **Cliente y UI (`src/features/offers/`):**
-   - Implementar `validateCvAgainstOfferWithAi` en `offerAiParser.ts`.
-   - Crear `OfferCvValidationPanel.tsx` con la vista separada en `formatAndStyle` y `offerAlignment` (distinguiendo `narrative_gap` vs `experience_gap` vs `hard_filter`).
-   - Integrar el panel en `OfferTailoredSelectionPanel.tsx` y cablear el handler y persistencia en `OffersWorkspace.tsx` usando `buildCanonicalCvDocumentForOffer`.
-   - Añadir tests unitarios de lógica/renderizado del panel o bridge si aplica.
-5. **Validación final:**
-   - Ejecutar `npx tsc --noEmit` (raíz y `functions/`), `npx vite build`, y tests unitarios relevantes (`vitest`).
+1. **Snapshot con normalización segura y sin truncamiento destructivo (`offerAiInfra.ts`, `offerSchema.ts`, `src/types/index.ts`)**
+   - Actualizar `sanitizeCvSnapshotForValidation` para normalizar strings de forma segura (`trim`, eliminar caracteres de control/invisibles) sin truncar contenido válido del CV ni cortar a mitad de palabra en `summary`, `bullets`, `experience.summary` o `skills` (usando solo un límite de seguridad extremo si hiciera falta por token budget, sin cortes silenciosos).
+   - Añadir soporte opcional para `skillGroups` en el contrato del snapshot de validación.
+2. **Matching priorizado sin pérdida silenciosa (`offerAiParser.ts`, `offerAiInfra.ts`)**
+   - Actualizar `buildVaultMatchSummary` (aceptando opcionalmente texto/requisitos de la oferta) y `sanitizeVaultMatchSummary` para priorizar primero los ítems (`skills`, `experiences`, `logs`) que hacen match con los términos/requisitos de la oferta y conservar el resto con un umbral amplio sin descartes ciegos por orden alfabético o `id`.
+3. **Validación IA, `TODAY_DATE`, Cronología y Severidades (`validateCvAgainstOffer.ts`)**
+   - Inyectar `TODAY_DATE` en `promptPayload`.
+   - Actualizar `VALIDATE_CV_SYSTEM_INSTRUCTION` con reglas explícitas de orden cronológico inverso, respeto a `parallelRoleLabel`, y calibración estricta de `narrativeGaps` (`warning` vs `info` vs `[]`).
+4. **Alineación de Snapshot y UI (`offerAiParser.ts`, `CvExportModal.tsx`, `OffersWorkspace.tsx`)**
+   - Incluir `skillGroups` en `buildCvValidationSnapshotFromDocument` cuando `doc.groupSkillsByCategory` esté activo.
+   - En `CvExportModal.tsx` y `OffersWorkspace.tsx`, dejar explícito cuándo la validación corresponde a un borrador/edición local no persistida (estado local del modal, sin `updateDoc` implícitos) vs. la validación persistida en la oferta.
+5. **Tests y Verificación**
+   - Añadir/actualizar tests unitarios en `functions/src/offers/offerCvValidation.test.ts` y `src/features/offers/services/offersCore.test.ts`.
+   - Ejecutar `npx tsc --noEmit`, tests (`npx vitest run` y tests de `functions`) y `npx vite build`.
+   - Al completar y validar, mover el plan a `docs/issues/done/`.
 
 ---
 
 ## 4. Criterios de Aceptación
-
-- [ ] Desde la pestaña **Adaptar CV** de una oferta, el usuario puede lanzar la validación de su CV seleccionado/generado contra la oferta actual.
-- [ ] El backend (`validateCvAgainstOffer`) verifica Firebase Auth, respeta cuota mensual y caché por hash, usa `firebase-functions/v2/https` con `admin.apps.length` check y `responseSchema` estricto.
-- [ ] La respuesta y la UI presentan dos frentes claramente separados: `formatAndStyle` y `offerAlignment`.
-- [ ] `formatAndStyle` detecta e informa con ubicación concreta problemas reales presentes en el CV (bullets duplicados/truncados con `...`, paréntesis/listas cortadas, repetición, múltiples `Actualidad`, mezcla de idiomas, claridad entre rol principal/consultoría/productos propios, legibilidad ATS).
-- [ ] `offerAlignment` evalúa fortalezas, enfoque narrativo faltante y filtros duros (idioma, ubicación/reubicación, visa, años, modalidad), distinguiendo explícitamente entre brecha real de experiencia y brecha de redacción/enfoque.
-- [ ] Ninguna observación inventa datos ausentes en el CV o en la oferta; los resultados se persisten en la oferta (`firestore.rules` actualizadas).
-- [ ] `npx tsc --noEmit`, `npx vite build` y los tests pasan sin errores.
+- `sanitizeCvSnapshotForValidation` limpia caracteres de control y normaliza espacios sin truncar contenido válido del CV ni cortar a mitad de palabra.
+- `buildVaultMatchSummary` y `sanitizeVaultMatchSummary` priorizan coincidencias con la oferta y no descartan silenciosamente skills o logs relevantes por corte alfabético o por `id`.
+- `validateCvAgainstOffer` envía `TODAY_DATE`, audita orden cronológico inverso, respeta `parallelRoleLabel` y calibra `narrativeGaps` (`warning` solo para ausencias centrales al rol).
+- `buildCvValidationSnapshotFromDocument` incluye `skillGroups` cuando `groupSkillsByCategory` está activo, y `CvExportModal` / `OffersWorkspace` distinguen claramente validaciones locales de borrador/edición (sin `updateDoc` implícitos) frente al estado guardado de la oferta.
+- `npx tsc --noEmit`, suite de tests y `npx vite build` pasan sin errores tras el último cambio.

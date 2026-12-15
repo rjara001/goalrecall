@@ -40,7 +40,10 @@ import {
   parseOfferInput,
 } from "../services/offerParser";
 import { OfferSortOrder, sortOffersByCreatedAt } from "../services/offerSorting";
-import { resolveSelectedOfferAfterDelete } from "../services/offerSelection";
+import {
+  canDeleteOffer,
+  resolveSelectedOfferAfterDelete,
+} from "../services/offerSelection";
 import { OfferHonestReviewPanel } from "./OfferHonestReviewPanel";
 import type { JobOfferPatch } from "../../../utils/firestore/sanitizer";
 import { OfferIngestModal } from "./OfferIngestModal";
@@ -328,7 +331,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         return;
       }
 
-      const vaultSummary = buildVaultMatchSummary(vault);
+      const vaultSummary = buildVaultMatchSummary(vault, {
+        offerText: `${currentOffer.role || ""} ${currentOffer.summary || ""} ${currentOffer.description || ""}`,
+        requirements: reqsToUse,
+      });
       const result = await matchJobOfferWithAi({
         requirements: reqsToUse,
         vaultSummary,
@@ -631,6 +637,15 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
 
   const handleDelete = async (offerId: string) => {
     if (isBusy) return;
+    const targetOffer = offers.find((o) => o.id === offerId);
+    if (targetOffer && !canDeleteOffer(targetOffer)) {
+      setWorkspaceError(
+        isEn
+          ? "Sent offers cannot be deleted."
+          : "No se pueden eliminar ofertas en estado Enviada."
+      );
+      return;
+    }
     setIsBusy(true);
     setWorkspaceError(null);
     const activeId = currentOffer?.id || selectedOfferId;
@@ -1018,6 +1033,13 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                               : undefined
                         }
                         onValidateCv={handleValidateCvAgainstOffer}
+                        cvValidationScopeNote={
+                          isSelectionDirty
+                            ? isEn
+                              ? "You have unsaved draft changes; any saved audit reflects the previous selection until you save or re-audit."
+                              : "Hay cambios locales sin guardar en el borrador; la validación guardada corresponde a la selección anterior."
+                            : undefined
+                        }
                       />
                     )}
 

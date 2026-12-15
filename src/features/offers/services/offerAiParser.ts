@@ -134,15 +134,62 @@ async function postOfferAiEndpoint<TResponse>(
   return data as unknown as TResponse;
 }
 
+export interface VaultMatchOfferContext {
+  offerText?: string;
+  requirements?: OfferRequirementItem[];
+}
+
+function extractOfferMatchTokens(offerContext?: VaultMatchOfferContext): string[] {
+  if (!offerContext) return [];
+  const parts: string[] = [];
+  if (offerContext.offerText) parts.push(offerContext.offerText);
+  if (offerContext.requirements) {
+    for (const req of offerContext.requirements) {
+      if (req.label) parts.push(req.label);
+      if (req.normalizedKey) parts.push(req.normalizedKey);
+      if (req.category) parts.push(req.category);
+    }
+  }
+  const combined = parts.join(" ").toLowerCase();
+  if (!combined.trim()) return [];
+  const tokens = combined.match(/[a-z0-9+#._-]{2,}/gi) || [];
+  return Array.from(new Set(tokens.map((t) => t.toLowerCase())));
+}
+
+function scoreTextRelevance(text: string, tokens: string[], fullOfferLower: string): number {
+  if (!text) return 0;
+  const lower = text.toLowerCase();
+  let score = 0;
+  if (fullOfferLower && lower.length >= 2 && fullOfferLower.includes(lower)) {
+    score += 5;
+  }
+  for (const tok of tokens) {
+    if (lower.includes(tok)) score += 1;
+  }
+  return score;
+}
+
 /**
  * Builds a compact, deterministic summary of the user's vault for AI semantic matching.
  * Deterministic ordering ensures identical vault states produce identical SHA-256 cache keys.
+ * Prioritizes items matching offerContext first so key skills/logs are never dropped by caps.
  */
-export function buildVaultMatchSummary(vault: VaultContext): VaultMatchSummary {
+export function buildVaultMatchSummary(
+  vault: VaultContext,
+  offerContext?: VaultMatchOfferContext
+): VaultMatchSummary {
+  const offerTokens = extractOfferMatchTokens(offerContext);
+  const fullOfferLower = [
+    offerContext?.offerText || "",
+    ...(offerContext?.requirements || []).map((r) => `${r.label} ${r.normalizedKey || ""}`),
+  ]
+    .join(" ")
+    .toLowerCase();
+
   const skillSet = new Set<string>();
   for (const s of vault.user?.skills || []) {
     const name = s?.name?.trim();
-    if (name) skillSet.add(name.slice(0, 80));
+    if (name) skillSet.add(name.slice(0, 120));
   }
   if (vault.storedCv?.skills) {
     const cvSkills = [
@@ -153,33 +200,70 @@ export function buildVaultMatchSummary(vault: VaultContext): VaultMatchSummary {
     ];
     for (const s of cvSkills) {
       const clean = s.trim();
-      if (clean) skillSet.add(clean.slice(0, 80));
+      if (clean) skillSet.add(clean.slice(0, 120));
     }
   }
 
+  const prioritizedSkills = Array.from(skillSet)
+    .sort((a, b) => {
+      if (offerTokens.length > 0) {
+        const diff =
+          scoreTextRelevance(b, offerTokens, fullOfferLower) -
+          scoreTextRelevance(a, offerTokens, fullOfferLower);
+        if (diff !== 0) return diff;
+      }
+      return a.localeCompare(b);
+    })
+    .slice(0, 250);
+
   const experiences = [...vault.experiences]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .slice(0, 25)
+    .sort((a, b) => {
+      if (offerTokens.length > 0) {
+        const textA = `${a.role} ${a.company} ${a.summary || ""}`;
+        const textB = `${b.role} ${b.company} ${b.summary || ""}`;
+        const diff =
+          scoreTextRelevance(textB, offerTokens, fullOfferLower) -
+          scoreTextRelevance(textA, offerTokens, fullOfferLower);
+        if (diff !== 0) return diff;
+      }
+      if (Boolean(b.isCurrent) !== Boolean(a.isCurrent)) {
+        return b.isCurrent ? 1 : -1;
+      }
+      const dateCmp = (b.startDate || "").localeCompare(a.startDate || "");
+      return dateCmp !== 0 ? dateCmp : a.id.localeCompare(b.id);
+    })
+    .slice(0, 40)
     .map((exp) => ({
       id: exp.id,
-      company: (exp.company || "").trim().slice(0, 120),
-      role: (exp.role || "").trim().slice(0, 120),
+      company: (exp.company || "").trim().slice(0, 160),
+      role: (exp.role || "").trim().slice(0, 160),
       startDate: (exp.startDate || "").trim().slice(0, 32),
       ...(exp.endDate ? { endDate: exp.endDate.trim().slice(0, 32) } : {}),
       ...(exp.isCurrent ? { isCurrent: true } : {}),
-      ...(exp.summary ? { summary: exp.summary.trim().slice(0, 400) } : {}),
+      ...(exp.summary ? { summary: exp.summary.trim().slice(0, 800) } : {}),
     }));
 
   const logs = vault.logs
     .filter((l) => !l.deletedAt)
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .slice(0, 60)
+    .sort((a, b) => {
+      if (offerTokens.length > 0) {
+        const textA = `${a.title} ${a.impact} ${(a.tags || []).join(" ")} ${a.category || ""}`;
+        const textB = `${b.title} ${b.impact} ${(b.tags || []).join(" ")} ${b.category || ""}`;
+        const diff =
+          scoreTextRelevance(textB, offerTokens, fullOfferLower) -
+          scoreTextRelevance(textA, offerTokens, fullOfferLower);
+        if (diff !== 0) return diff;
+      }
+      const dateCmp = (b.date || "").localeCompare(a.date || "");
+      return dateCmp !== 0 ? dateCmp : a.id.localeCompare(b.id);
+    })
+    .slice(0, 150)
     .map((l) => ({
       id: l.id,
       ...(l.experienceId ? { experienceId: l.experienceId } : {}),
-      title: (l.title || "").trim().slice(0, 240),
-      impact: (l.impact || "").trim().slice(0, 320),
-      tags: (l.tags || []).map((t) => t.trim().slice(0, 50)).filter(Boolean).slice(0, 10),
+      title: (l.title || "").trim().slice(0, 320),
+      impact: (l.impact || "").trim().slice(0, 480),
+      tags: (l.tags || []).map((t) => t.trim().slice(0, 60)).filter(Boolean).slice(0, 15),
       category: (l.category || "").trim().slice(0, 80),
     }));
 
@@ -187,29 +271,37 @@ export function buildVaultMatchSummary(vault: VaultContext): VaultMatchSummary {
     vault.certifications,
     vault.storedCv
   )
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .slice(0, 25)
+    .sort((a, b) => {
+      if (offerTokens.length > 0) {
+        const diff =
+          scoreTextRelevance(`${b.name} ${b.issuer}`, offerTokens, fullOfferLower) -
+          scoreTextRelevance(`${a.name} ${a.issuer}`, offerTokens, fullOfferLower);
+        if (diff !== 0) return diff;
+      }
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, 50)
     .map((c) => ({
       id: c.id,
-      name: (c.name || "").trim().slice(0, 160),
-      issuer: (c.issuer || "").trim().slice(0, 120),
+      name: (c.name || "").trim().slice(0, 180),
+      issuer: (c.issuer || "").trim().slice(0, 140),
       ...(c.date ? { date: c.date.trim().slice(0, 32) } : {}),
     }));
 
   const cvSummary =
     (vault.storedCv?.summary?.trim() || vault.user?.bio?.trim() || "").slice(
       0,
-      1000
+      1500
     ) || undefined;
   const languages = (vault.storedCv?.languages || [])
     .map((lang) =>
       `${lang.language || ""}${lang.level ? ` (${lang.level})` : ""}`.trim()
     )
     .filter(Boolean)
-    .slice(0, 15);
+    .slice(0, 20);
 
   return {
-    skills: Array.from(skillSet).sort((a, b) => a.localeCompare(b)).slice(0, 60),
+    skills: prioritizedSkills,
     experiences,
     logs,
     certifications,
@@ -292,6 +384,10 @@ export interface CvValidationSnapshotPayload {
     technologies?: string[];
   }[];
   skills: string[];
+  skillGroups?: {
+    category: string;
+    items: string[];
+  }[];
   certifications: string[];
   education: string[];
   languages: string[];
@@ -319,6 +415,14 @@ export function buildCvValidationSnapshotFromDocument(
           : undefined,
     })),
     skills: doc.flatSkills,
+    ...(doc.groupSkillsByCategory && doc.skillGroups.length > 0
+      ? {
+          skillGroups: doc.skillGroups.map((g) => ({
+            category: g.category,
+            items: g.items,
+          })),
+        }
+      : {}),
     certifications: doc.certifications.map((c) =>
       [c.name, c.issuer, c.date].filter(Boolean).join(" — ")
     ),

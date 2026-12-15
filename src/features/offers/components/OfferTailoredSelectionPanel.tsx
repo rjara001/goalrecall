@@ -58,6 +58,7 @@ export interface OfferTailoredSelectionPanelProps {
   canValidateCv?: boolean;
   cvValidationDisabledReason?: string;
   onValidateCv?: () => void;
+  cvValidationScopeNote?: string;
 }
 
 export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelProps> = ({
@@ -81,6 +82,7 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
   canValidateCv = true,
   cvValidationDisabledReason,
   onValidateCv,
+  cvValidationScopeNote,
 }) => {
   const isEn = language === "en";
   const activeExps = useMemo(
@@ -858,6 +860,7 @@ export const OfferTailoredSelectionPanel: React.FC<OfferTailoredSelectionPanelPr
           errorMessage={cvValidationError}
           onRunValidation={onValidateCv}
           language={language}
+          scopeNote={cvValidationScopeNote}
         />
       )}
     </div>

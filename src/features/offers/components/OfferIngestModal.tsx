@@ -227,7 +227,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     setAiStatusNote(null);
 
     try {
-      const vaultSummary = buildVaultMatchSummary(vault);
+      const vaultSummary = buildVaultMatchSummary(vault, { offerText: rawText });
       const result = await parseJobOfferWithAi({
         rawText,
         capturedAt: new Date().toISOString().slice(0, 10),

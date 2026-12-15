@@ -3,7 +3,7 @@ import { Schema, Type } from "@google/genai";
 export const OFFER_SCHEMA_VERSION = "2026-12-11.v2";
 export const OFFER_PARSE_AND_MATCH_SCHEMA_VERSION = "2026-12-14.parse_and_match.v2";
 export const OFFER_MATCH_SCHEMA_VERSION = "2026-12-14.match.v2";
-export const OFFER_CV_VALIDATE_SCHEMA_VERSION = "2026-12-15.cv_validate.v1";
+export const OFFER_CV_VALIDATE_SCHEMA_VERSION = "2026-12-16.cv_validate.v2";
 
 export type ParsedOfferSeniority =
   | "junior"
@@ -489,6 +489,11 @@ export interface CvValidationExperienceInput {
   technologies?: string[];
 }
 
+export interface CvValidationSkillGroupInput {
+  category: string;
+  items: string[];
+}
+
 export interface CvValidationSnapshotInput {
   language: "es" | "en";
   headline?: string;
@@ -496,6 +501,7 @@ export interface CvValidationSnapshotInput {
   location?: string;
   experiences: CvValidationExperienceInput[];
   skills: string[];
+  skillGroups?: CvValidationSkillGroupInput[];
   certifications: string[];
   education: string[];
   languages: string[];

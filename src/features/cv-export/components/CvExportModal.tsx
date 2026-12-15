@@ -1600,6 +1600,11 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                   onRunValidation={handleRunModalValidation}
                   language={appLanguage}
                   compact
+                  scopeNote={
+                    appLanguage === "en"
+                      ? "Local draft/PDF audit only: runs against this modal's live preview and does not overwrite the saved offer audit."
+                      : "Validación local del borrador/PDF actual: evalúa esta vista previa y no sobrescribe la validación guardada en la oferta."
+                  }
                 />
               )}
             </div>

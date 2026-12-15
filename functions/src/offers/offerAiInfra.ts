@@ -243,6 +243,19 @@ export async function consumeMonthlyQuota(params: {
   });
 }
 
+function normalizeSafeStr(val: unknown, safetyMaxLen?: number): string {
+  if (typeof val !== "string") return "";
+  // Strip invisible/control characters (preserve \n and \t), then trim.
+  const cleaned = val
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, "")
+    .trim();
+  if (!safetyMaxLen || cleaned.length <= safetyMaxLen) return cleaned;
+  // Extreme safety guard: never cut mid-word if avoidable.
+  const slice = cleaned.slice(0, safetyMaxLen);
+  const lastSpace = slice.lastIndexOf(" ");
+  return lastSpace > safetyMaxLen * 0.7 ? slice.slice(0, lastSpace).trim() : slice.trim();
+}
+
 function clampStr(val: unknown, maxLen: number): string {
   if (typeof val !== "string") return "";
   return val.trim().slice(0, maxLen);
@@ -255,9 +268,9 @@ export function sanitizeVaultMatchSummary(raw: unknown): VaultMatchSummary | nul
   const skills = Array.isArray(obj.skills)
     ? obj.skills
         .filter((s): s is string => typeof s === "string")
-        .map((s) => s.trim().slice(0, 80))
+        .map((s) => normalizeSafeStr(s, 120))
         .filter(Boolean)
-        .slice(0, 60)
+        .slice(0, 250)
     : [];
 
   const experiences = Array.isArray(obj.experiences)
@@ -265,15 +278,15 @@ export function sanitizeVaultMatchSummary(raw: unknown): VaultMatchSummary | nul
         .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
         .map((e) => ({
           id: clampStr(e.id, 128),
-          company: clampStr(e.company, 120),
-          role: clampStr(e.role, 120),
+          company: normalizeSafeStr(e.company, 160),
+          role: normalizeSafeStr(e.role, 160),
           startDate: clampStr(e.startDate, 32),
           ...(clampStr(e.endDate, 32) ? { endDate: clampStr(e.endDate, 32) } : {}),
           ...(typeof e.isCurrent === "boolean" ? { isCurrent: e.isCurrent } : {}),
-          ...(clampStr(e.summary, 400) ? { summary: clampStr(e.summary, 400) } : {}),
+          ...(normalizeSafeStr(e.summary, 800) ? { summary: normalizeSafeStr(e.summary, 800) } : {}),
         }))
         .filter((e) => e.id && (e.role || e.company))
-        .slice(0, 25)
+        .slice(0, 40)
     : [];
 
   const logs = Array.isArray(obj.logs)
@@ -284,19 +297,19 @@ export function sanitizeVaultMatchSummary(raw: unknown): VaultMatchSummary | nul
           ...(clampStr(l.experienceId, 128)
             ? { experienceId: clampStr(l.experienceId, 128) }
             : {}),
-          title: clampStr(l.title, 240),
-          impact: clampStr(l.impact, 320),
+          title: normalizeSafeStr(l.title, 320),
+          impact: normalizeSafeStr(l.impact, 480),
           tags: Array.isArray(l.tags)
             ? l.tags
                 .filter((t): t is string => typeof t === "string")
-                .map((t) => t.trim().slice(0, 50))
+                .map((t) => normalizeSafeStr(t, 60))
                 .filter(Boolean)
-                .slice(0, 10)
+                .slice(0, 15)
             : [],
-          category: clampStr(l.category, 80),
+          category: normalizeSafeStr(l.category, 80),
         }))
         .filter((l) => l.id && (l.title || l.impact))
-        .slice(0, 60)
+        .slice(0, 150)
     : [];
 
   const certifications = Array.isArray(obj.certifications)
@@ -304,21 +317,21 @@ export function sanitizeVaultMatchSummary(raw: unknown): VaultMatchSummary | nul
         .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === "object"))
         .map((c) => ({
           id: clampStr(c.id, 128),
-          name: clampStr(c.name, 160),
-          issuer: clampStr(c.issuer, 120),
+          name: normalizeSafeStr(c.name, 180),
+          issuer: normalizeSafeStr(c.issuer, 140),
           ...(clampStr(c.date, 32) ? { date: clampStr(c.date, 32) } : {}),
         }))
         .filter((c) => c.id && c.name)
-        .slice(0, 25)
+        .slice(0, 50)
     : [];
 
-  const cvSummary = clampStr(obj.cvSummary, 1000) || undefined;
+  const cvSummary = normalizeSafeStr(obj.cvSummary, 1500) || undefined;
   const languages = Array.isArray(obj.languages)
     ? obj.languages
         .filter((l): l is string => typeof l === "string")
-        .map((l) => l.trim().slice(0, 80))
+        .map((l) => normalizeSafeStr(l, 80))
         .filter(Boolean)
-        .slice(0, 15)
+        .slice(0, 20)
     : undefined;
 
   return {
@@ -710,56 +723,66 @@ export function sanitizeCvSnapshotForValidation(
   const obj = raw as Record<string, unknown>;
 
   const language: "es" | "en" = obj.language === "en" ? "en" : "es";
-  const headline = clampStr(obj.headline, 180) || undefined;
-  const summary = clampStr(obj.summary, 1500) || undefined;
-  const location = clampStr(obj.location, 120) || undefined;
+  const headline = normalizeSafeStr(obj.headline, 400) || undefined;
+  const summary = normalizeSafeStr(obj.summary, 12000) || undefined;
+  const location = normalizeSafeStr(obj.location, 240) || undefined;
 
   const rawExps = Array.isArray(obj.experiences) ? obj.experiences : [];
   const experiences: CvValidationExperienceInput[] = [];
-  for (const item of rawExps.slice(0, 15)) {
+  for (const item of rawExps.slice(0, 30)) {
     if (!item || typeof item !== "object") continue;
     const e = item as Record<string, unknown>;
-    const company = clampStr(e.company, 120);
-    const role = clampStr(e.role, 120);
-    const period = clampStr(e.period, 80);
+    const company = normalizeSafeStr(e.company, 240);
+    const role = normalizeSafeStr(e.role, 240);
+    const period = normalizeSafeStr(e.period, 120);
     if (!company && !role) continue;
     const bullets = Array.isArray(e.bullets)
       ? e.bullets
-          .map((b) => clampStr(b, 350))
+          .map((b) => normalizeSafeStr(b, 4000))
           .filter(Boolean)
-          .slice(0, 12)
+          .slice(0, 30)
       : [];
     const technologies = Array.isArray(e.technologies)
       ? e.technologies
-          .map((t) => clampStr(t, 60))
+          .map((t) => normalizeSafeStr(t, 160))
           .filter(Boolean)
-          .slice(0, 15)
+          .slice(0, 50)
       : undefined;
 
     experiences.push({
       company: company || "Sin empresa",
       role: role || "Sin rol",
       period: period || "",
-      location: clampStr(e.location, 80) || undefined,
-      parallelRoleLabel: clampStr(e.parallelRoleLabel, 80) || undefined,
-      summary: clampStr(e.summary, 400) || undefined,
+      location: normalizeSafeStr(e.location, 160) || undefined,
+      parallelRoleLabel: normalizeSafeStr(e.parallelRoleLabel, 160) || undefined,
+      summary: normalizeSafeStr(e.summary, 4000) || undefined,
       bullets,
       technologies: technologies && technologies.length > 0 ? technologies : undefined,
     });
   }
 
-  const cleanList = (val: unknown, maxItems: number, maxLen: number): string[] =>
+  const cleanList = (val: unknown, maxItems: number, safetyMaxLen: number): string[] =>
     Array.isArray(val)
       ? val
-          .map((x) => clampStr(x, maxLen))
+          .map((x) => normalizeSafeStr(x, safetyMaxLen))
           .filter(Boolean)
           .slice(0, maxItems)
       : [];
 
-  const skills = cleanList(obj.skills, 60, 60);
-  const certifications = cleanList(obj.certifications, 20, 140);
-  const education = cleanList(obj.education, 10, 160);
-  const languages = cleanList(obj.languages, 10, 80);
+  const skills = cleanList(obj.skills, 250, 160);
+  const skillGroups = Array.isArray(obj.skillGroups)
+    ? obj.skillGroups
+        .filter((g): g is Record<string, unknown> => Boolean(g && typeof g === "object"))
+        .map((g) => ({
+          category: normalizeSafeStr(g.category, 120),
+          items: cleanList(g.items, 150, 160),
+        }))
+        .filter((g) => g.category && g.items.length > 0)
+        .slice(0, 20)
+    : undefined;
+  const certifications = cleanList(obj.certifications, 40, 240);
+  const education = cleanList(obj.education, 20, 240);
+  const languages = cleanList(obj.languages, 20, 120);
 
   if (!summary && experiences.length === 0 && skills.length === 0) {
     return null;
@@ -772,6 +795,7 @@ export function sanitizeCvSnapshotForValidation(
     location,
     experiences,
     skills,
+    ...(skillGroups && skillGroups.length > 0 ? { skillGroups } : {}),
     certifications,
     education,
     languages,

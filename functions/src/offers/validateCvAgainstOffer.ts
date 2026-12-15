@@ -36,10 +36,10 @@ if (!admin.apps.length) {
   admin.initializeApp({ projectId: "goalrecall-bb4d0" });
 }
 
-const VALIDATE_CV_SYSTEM_INSTRUCTION = `Audit a candidate's tailored CV_SNAPSHOT against the target JOB_OFFER (OFFER_TEXT and OFFER_REQUIREMENTS) and return concrete, actionable observations in TWO separate fronts.
+export const VALIDATE_CV_SYSTEM_INSTRUCTION = `Audit a candidate's tailored CV_SNAPSHOT against the target JOB_OFFER (OFFER_TEXT and OFFER_REQUIREMENTS) and return concrete, actionable observations in TWO separate fronts.
 
 STRICT GROUNDING & ZERO HALLUCINATION RULES:
-- Base EVERY observation EXCLUSIVELY on CV_SNAPSHOT and JOB_OFFER.
+- Base EVERY observation EXCLUSIVELY on CV_SNAPSHOT, JOB_OFFER, and TODAY_DATE.
 - NEVER invent experiences, metrics, languages, locations, visas, or offer requirements not present in the input.
 - Write all summaries, issues, observations, and actions in the language indicated by UI_LANGUAGE ("es" -> Spanish, "en" -> English). Keep exact quotes/locations as they appear in CV_SNAPSHOT.
 - Be concrete and specific (cite exact company/role/bullet/skill/requirement). Avoid generic platitudes.
@@ -48,7 +48,11 @@ FRONT 1 — formatAndStyle (Format, structure, and style of CV_SNAPSHOT):
 - Inspect for:
   1. formatting / truncation: duplicated bullets, bullets truncated with "...", unclosed parentheses or cut-off lists in skills/summaries, broken punctuation.
   2. duplication: excessive repetition of the same technology or generic filler phrases.
-  3. chronology / role_clarity: multiple roles marked as current ("Actualidad" / "Present") or overlapping periods without parallel context, mixing languages within the same section, or unclear distinction between primary employment, consulting, and personal products.
+  3. chronology / role_clarity:
+     - Use TODAY_DATE (YYYY-MM-DD) as the authoritative current date. Only flag a date as future if it is strictly after TODAY_DATE. Never treat dates on or before TODAY_DATE as future dates.
+     - Verify reverse chronological order across CV_SNAPSHOT.experiences (current/most recent roles first, older roles below). Flag out-of-order entries as "chronology".
+     - Respect legitimate parallel roles: if an experience has "parallelRoleLabel" set or clearly represents a parallel track (e.g., consulting, advisory, teaching, independent product/project alongside primary employment), do NOT flag it as an invalid overlap or conflicting "Actualidad"/"Present". Only flag unexplained overlapping full-time roles or missing parallel context.
+     - Flag mixing languages within the same section or unclear distinction between primary employment, consulting, and personal products when parallel context is missing.
   4. ats_conciseness: clarity, conciseness, and scannability for human recruiters and ATS.
 - Return at most 8 high-signal observations. If none apply in a category, do not invent issues.
 
@@ -56,8 +60,42 @@ FRONT 2 — offerAlignment (Deep profile fit & narrative alignment beyond keywor
 - Evaluate substantive fit against JOB_OFFER:
   1. strengths (max 6): What genuinely weighs in favor of the candidate for this specific role/context.
   2. narrativeGaps (max 6): Experience/evidence that ALREADY EXISTS in CV_SNAPSHOT, but whose framing/emphasis is missing or weak for this offer (e.g., customer-facing focus, handling ambiguous problems, end-to-end delivery vs. internal-only architecture). Clearly state what exists in CV_SNAPSHOT and how to reframe it.
+     - SEVERITY CALIBRATION FOR narrativeGaps:
+       * "warning": ONLY when a CORE / must-have requirement of JOB_OFFER has weak or buried framing in CV_SNAPSHOT that could cause a recruiter to overlook central fit.
+       * "info": Secondary reframing, optional emphasis, or nice-to-have keyword alignment (e.g., mentioning TDD, specific cloud/tooling phrasing when equivalent experience is already clear).
+       * Return [] (empty array) if the candidate's narrative and evidence already align solidly with JOB_OFFER. NEVER invent filler narrativeGaps just to populate the list.
   3. experienceGaps (max 6): Real missing experience, domain, or stack depth required by JOB_OFFER with NO evidence in CV_SNAPSHOT. Do NOT confuse this with narrativeGaps.
   4. hardFilters (max 5): Concrete eligibility/filter risks (language proficiency, location/relocation, work authorization/visa, required years of experience, work modality). Only flag if explicitly relevant between JOB_OFFER and CV_SNAPSHOT.`;
+
+export function buildValidateCvPromptPayload(params: {
+  uiLanguage: "es" | "en";
+  todayDate?: string;
+  offerRole?: string;
+  offerCompany?: string;
+  offerLocation?: string;
+  offerModality?: string;
+  requirements: { label: string; priority: string; category?: string }[];
+  offerText: string;
+  cvSnapshot: ReturnType<typeof sanitizeCvSnapshotForValidation>;
+}) {
+  return {
+    UI_LANGUAGE: params.uiLanguage,
+    TODAY_DATE: params.todayDate || new Date().toISOString().slice(0, 10),
+    JOB_OFFER: {
+      role: params.offerRole || undefined,
+      company: params.offerCompany || undefined,
+      location: params.offerLocation || undefined,
+      modality: params.offerModality || undefined,
+      requirements: params.requirements.map((r) => ({
+        label: r.label,
+        priority: r.priority,
+        category: r.category,
+      })),
+      offerText: params.offerText,
+    },
+    CV_SNAPSHOT: params.cvSnapshot,
+  };
+}
 
 export const validateCvAgainstOffer = onRequest(
   {
@@ -210,22 +248,16 @@ export const validateCvAgainstOffer = onRequest(
       return;
     }
 
-    const promptPayload = {
-      UI_LANGUAGE: uiLanguage,
-      JOB_OFFER: {
-        role: offerRole || undefined,
-        company: offerCompany || undefined,
-        location: offerLocation || undefined,
-        modality: offerModality || undefined,
-        requirements: requirements.map((r) => ({
-          label: r.label,
-          priority: r.priority,
-          category: r.category,
-        })),
-        offerText: cleanedOffer.cleanedText,
-      },
-      CV_SNAPSHOT: cvSnapshot,
-    };
+    const promptPayload = buildValidateCvPromptPayload({
+      uiLanguage,
+      offerRole,
+      offerCompany,
+      offerLocation,
+      offerModality,
+      requirements,
+      offerText: cleanedOffer.cleanedText,
+      cvSnapshot,
+    });
 
     let validation: OfferCvValidationResult;
     let promptTokens = 0;

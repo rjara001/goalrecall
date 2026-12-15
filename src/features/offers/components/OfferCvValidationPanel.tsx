@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileWarning,
+  Info,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -26,6 +27,7 @@ export interface OfferCvValidationPanelProps {
   onRunValidation: () => void;
   language: string;
   compact?: boolean;
+  scopeNote?: string;
 }
 
 const SEVERITY_STYLE: Record<
@@ -78,6 +80,7 @@ export const OfferCvValidationPanel: React.FC<OfferCvValidationPanelProps> = ({
   onRunValidation,
   language,
   compact = false,
+  scopeNote,
 }) => {
   const isEn = language === "en";
 
@@ -277,6 +280,20 @@ export const OfferCvValidationPanel: React.FC<OfferCvValidationPanelProps> = ({
         >
           <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {scopeNote && (
+        <div
+          className="rounded-lg p-2.5 text-xs border flex items-start gap-2"
+          style={{
+            borderColor: "rgba(59, 130, 246, 0.3)",
+            backgroundColor: "rgba(59, 130, 246, 0.08)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
+          <span>{scopeNote}</span>
         </div>
       )}
 
