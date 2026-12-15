@@ -40,6 +40,7 @@ import {
   parseOfferInput,
 } from "../services/offerParser";
 import { OfferSortOrder, sortOffersByCreatedAt } from "../services/offerSorting";
+import { resolveSelectedOfferAfterDelete } from "../services/offerSelection";
 import { OfferHonestReviewPanel } from "./OfferHonestReviewPanel";
 import type { JobOfferPatch } from "../../../utils/firestore/sanitizer";
 import { OfferIngestModal } from "./OfferIngestModal";
@@ -632,9 +633,17 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     if (isBusy) return;
     setIsBusy(true);
     setWorkspaceError(null);
+    const activeId = currentOffer?.id || selectedOfferId;
     try {
       await onDeleteOffer(offerId);
-      setSelectedOfferId("");
+      setSelectedOfferId(
+        resolveSelectedOfferAfterDelete({
+          deletedOfferId: offerId,
+          activeOfferId: activeId,
+          filteredOffers,
+          allOffers: offers,
+        })
+      );
     } catch (err) {
       setWorkspaceError(err instanceof Error ? err.message : "No se pudo eliminar la oferta.");
     } finally {
@@ -1089,6 +1098,8 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                   sortOrder={sortOrder}
                   onChangeSortOrder={setSortOrder}
                   onOpenNewOffer={() => setIsNewModalOpen(true)}
+                  onDeleteOffer={handleDelete}
+                  isDeleting={isBusy}
                   language={language}
                 />
 

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { JobOffer, JobOfferStatus } from "../../../types/offer";
 import { getOfferDisplayTitle } from "../services/offerParser";
@@ -17,6 +17,8 @@ export interface OfferListSidebarProps {
   sortOrder: OfferSortOrder;
   onChangeSortOrder: (order: OfferSortOrder) => void;
   onOpenNewOffer: () => void;
+  onDeleteOffer: (id: string) => Promise<void> | void;
+  isDeleting?: boolean;
   language: string;
 }
 
@@ -48,9 +50,27 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
   searchQuery,
   onChangeSearchQuery,
   onOpenNewOffer,
+  onDeleteOffer,
+  isDeleting = false,
   language,
 }) => {
   const isEn = language === "en";
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
+  const [deletingOfferId, setDeletingOfferId] = useState<string | null>(null);
+
+  const handleConfirmDelete = async (e: React.MouseEvent, offerId: string) => {
+    e.stopPropagation();
+    if (isDeleting || deletingOfferId) return;
+    setDeletingOfferId(offerId);
+    try {
+      await onDeleteOffer(offerId);
+      setConfirmingDeleteId(null);
+    } catch {
+      // El error se muestra en OffersWorkspace
+    } finally {
+      setDeletingOfferId(null);
+    }
+  };
 
   const filterTabs: { id: "all" | JobOfferStatus; label: string }[] = [
     { id: "all", label: isEn ? "All" : "Todas" },
@@ -114,19 +134,80 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
         ) : (
           filteredOffers.map((offer) => {
             const isSelected = offer.id === selectedOfferId;
+            const isConfirming = confirmingDeleteId === offer.id;
+            const isRowDeleting = deletingOfferId === offer.id;
+            const isBusy = isDeleting || Boolean(deletingOfferId);
             const { primaryTitle } = getOfferDisplayTitle(offer);
+
+            if (isConfirming) {
+              return (
+                <div
+                  key={offer.id}
+                  className={`c-offer-mini ${isSelected ? "active" : ""}`}
+                >
+                  <span className="truncate text-[11.5px] text-text-2">
+                    {primaryTitle}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => void handleConfirmDelete(e, offer.id)}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-bad/15 text-bad hover:bg-bad/25 transition-colors cursor-pointer border-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isRowDeleting
+                        ? isEn
+                          ? "..."
+                          : "..."
+                        : isEn
+                          ? "Delete"
+                          : "Eliminar"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmingDeleteId(null);
+                      }}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono text-text-2 hover:text-text hover:bg-surface-2 transition-colors cursor-pointer bg-transparent border-0 disabled:opacity-50"
+                    >
+                      {isEn ? "Cancel" : "Cancelar"}
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
             return (
-              <button
+              <div
                 key={offer.id}
-                type="button"
-                onClick={() => onSelectOffer(offer.id)}
                 className={`c-offer-mini ${isSelected ? "active" : ""}`}
               >
-                <span className="truncate">{primaryTitle}</span>
-                <span className={`c-status-pill ${getOfferStatusPillClass(offer.status)}`}>
-                  {getOfferStatusLabel(offer.status, language)}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectOffer(offer.id)}
+                  className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left bg-transparent border-0 p-0 cursor-pointer text-inherit font-inherit"
+                >
+                  <span className="truncate">{primaryTitle}</span>
+                  <span className={`c-status-pill ${getOfferStatusPillClass(offer.status)}`}>
+                    {getOfferStatusLabel(offer.status, language)}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmingDeleteId(offer.id);
+                  }}
+                  aria-label={isEn ? "Delete offer" : "Eliminar oferta"}
+                  title={isEn ? "Delete offer" : "Eliminar oferta"}
+                  className="shrink-0 w-5 h-5 inline-flex items-center justify-center rounded text-[13px] leading-none text-text-muted hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer bg-transparent border-0 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
             );
           })
         )}
