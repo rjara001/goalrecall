@@ -113,8 +113,7 @@ describe("offerQuota helpers", () => {
       language: "es",
       context: "validate_cv",
     });
-    expect(requestsMsgEs).toContain("límite de procesamientos");
-    expect(requestsMsgEs).toContain("15/15");
+    expect(requestsMsgEs).toContain("15 de 15 usos");
 
     const tokensMsgEs = formatMonthlyQuotaExceededMessage({
       quota: {
@@ -129,8 +128,8 @@ describe("offerQuota helpers", () => {
       language: "es",
       context: "validate_cv",
     });
-    expect(tokensMsgEs).toContain("tope de tokens");
-    expect(tokensMsgEs).toContain("9 de 15");
+    expect(tokensMsgEs).toContain("Capacidad mensual de IA alcanzada");
+    expect(tokensMsgEs).toContain("9 de 15 usos");
 
     const tokensMsgEn = formatMonthlyQuotaExceededMessage({
       quota: {
@@ -152,8 +151,8 @@ describe("offerQuota helpers", () => {
       tokenCap: 75_000,
       tokensRemaining: 0,
     })).toBe("tokens");
-    expect(tokensMsgEn).toContain("token cap");
-    expect(tokensMsgEn).toContain("9 of 15");
+    expect(tokensMsgEn).toContain("processing capacity reached");
+    expect(tokensMsgEn).toContain("9 of 15 uses");
     expect(tokensMsgEn).toContain("Free local match");
 
     const bothMsgEs = formatMonthlyQuotaExceededMessage({
@@ -169,8 +168,8 @@ describe("offerQuota helpers", () => {
       language: "es",
       context: "parse",
     });
-    expect(bothMsgEs).toContain("15/15");
-    expect(bothMsgEs).toContain("tope de tokens");
+    expect(bothMsgEs).toContain("15/15 usos");
+    expect(bothMsgEs).toContain("capacidad mensual");
     expect(bothMsgEs).toContain("manualmente");
   });
 });

@@ -26,14 +26,13 @@ import {
   buildOfferAiUsage,
   buildVaultMatchSummary,
   computeCvValidationFingerprint,
-  createDefaultOfferQuota,
-  fetchCurrentOfferQuota,
   formatMonthlyQuotaExceededMessage,
-  isOfferQuotaExhausted,
   matchJobOfferWithAi,
   OfferAiParseError,
   validateCvAgainstOfferWithAi,
 } from "../services/offerAiParser";
+import { useOfferAiQuota } from "../hooks/useOfferAiQuota";
+import { AiQuotaModal } from "./AiQuotaModal";
 import { OfferQuotaBadge } from "./OfferQuotaBadge";
 import { buildCanonicalCvDocumentForOffer } from "../services/offerToCvExportBridge";
 import { getOfferEntitlements } from "../services/offerEntitlements";
@@ -144,23 +143,17 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     useState<OfferRequirementPriority>("must_have");
   const [isBusy, setIsBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [quota, setQuota] = useState<OfferParserQuota>(createDefaultOfferQuota);
-  const [isRefreshingQuota, setIsRefreshingQuota] = useState(false);
-
-  const handleRefreshQuota = async () => {
-    if (isRefreshingQuota) return;
-    setIsRefreshingQuota(true);
-    try {
-      const latest = await fetchCurrentOfferQuota();
-      setQuota(latest);
-    } finally {
-      setIsRefreshingQuota(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetchCurrentOfferQuota().then(setQuota);
-  }, []);
+  const {
+    quota,
+    isExhausted: isQuotaExhausted,
+    isRefreshing: isRefreshingQuota,
+    refreshQuota: handleRefreshQuota,
+    updateQuota,
+    isModalOpen: isQuotaModalOpen,
+    modalContext: quotaModalContext,
+    openQuotaModal,
+    closeQuotaModal,
+  } = useOfferAiQuota();
 
   const [draftSelection, setDraftSelection] = useState<OfferTailoredSelection | null>(
     null
@@ -329,21 +322,31 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
 
   const handleRecalculateAlignment = async () => {
     if (!currentOffer || !computedForCurrent || isBusy) return;
-    setIsBusy(true);
-    setWorkspaceError(null);
     const reqsToUse =
       currentOffer.requirements !== undefined
         ? currentOffer.requirements
         : computedForCurrent.requirements;
 
-    const quotaExhausted = isOfferQuotaExhausted(quota);
+    if (reqsToUse.length === 0) {
+      setIsBusy(true);
+      setWorkspaceError(null);
+      try {
+        await runLocalDeterministicMatch(reqsToUse);
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
+    if (isQuotaExhausted) {
+      openQuotaModal("match");
+      return;
+    }
+
+    setIsBusy(true);
+    setWorkspaceError(null);
 
     try {
-      if (quotaExhausted || reqsToUse.length === 0) {
-        await runLocalDeterministicMatch(reqsToUse);
-        return;
-      }
-
       const vaultSummary = buildVaultMatchSummary(vault, {
         offerText: `${currentOffer.role || ""} ${currentOffer.summary || ""} ${currentOffer.description || ""}`,
         requirements: reqsToUse,
@@ -355,7 +358,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         offerSummary: currentOffer.summary,
       });
 
-      setQuota(result.quota);
+      updateQuota(result.quota);
       const { suggestedSelection } = evaluateOfferAlignment(
         reqsToUse,
         vault,
@@ -392,18 +395,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
       setIsSelectionDirty(false);
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
-        setQuota(err.quota);
+        updateQuota(err.quota);
       }
       if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
-        await runLocalDeterministicMatch(reqsToUse);
-        setWorkspaceError(
-          formatMonthlyQuotaExceededMessage({
-            quota: err.quota ?? quota,
-            fallbackMessage: err.message,
-            language,
-            context: "match",
-          })
-        );
+        openQuotaModal("match");
         return;
       }
       setWorkspaceError(
@@ -457,6 +452,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
 
   const handleValidateCvAgainstOffer = async () => {
     if (!currentOffer || !liveCanonicalCvDoc || isValidatingCv || isBusy) return;
+    if (isQuotaExhausted) {
+      openQuotaModal("validate_cv");
+      return;
+    }
     setIsValidatingCv(true);
     setCvValidationError(null);
     try {
@@ -465,7 +464,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         offer: currentOffer,
         uiLanguage: language,
       });
-      setQuota(result.quota);
+      updateQuota(result.quota);
       const nextAiUsage = buildOfferAiUsage(
         currentOffer.aiUsage,
         result.usage,
@@ -491,9 +490,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
       setIsSelectionDirty(false);
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
-        setQuota(err.quota);
+        updateQuota(err.quota);
       }
       if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        openQuotaModal("validate_cv");
         setCvValidationError(
           formatMonthlyQuotaExceededMessage({
             quota: err.quota ?? quota,
@@ -841,6 +841,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                 <OfferQuotaBadge
                   quota={quota}
                   language={language}
+                  onOpenDetails={() => openQuotaModal("overview")}
                   onRefresh={() => void handleRefreshQuota()}
                   isRefreshing={isRefreshingQuota}
                 />
@@ -884,10 +885,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     onClick={() => void handleRecalculateAlignment()}
                     className="c-btn primary inline-flex items-center gap-1.5 disabled:opacity-40"
                     title={
-                      isOfferQuotaExhausted(quota)
+                      isQuotaExhausted
                         ? isEn
-                          ? "Monthly AI quota reached — will run free local match"
-                          : "Cuota mensual IA agotada — usará match local gratis"
+                          ? "Monthly AI quota reached — click to see options or run free local match"
+                          : "Cuota mensual de IA agotada — haz clic para ver opciones o usar match local gratis"
                         : undefined
                     }
                   >
@@ -897,13 +898,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
                     <span>
-                      {isOfferQuotaExhausted(quota)
-                        ? isEn
-                          ? "Match locally (free)"
-                          : "Hacer match local (gratis)"
-                        : isEn
-                          ? "Match with AI"
-                          : "Hacer match con IA"}
+                      {isEn ? "Match with AI" : "Hacer match con IA"}
                     </span>
                   </button>
                 )}
@@ -1056,21 +1051,13 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         isCvValidationStale={isCvValidationStale}
                         isValidatingCv={isValidatingCv}
                         cvValidationError={cvValidationError}
-                        canValidateCv={
-                          hasEnoughOfferContextForValidation && !isOfferQuotaExhausted(quota)
-                        }
+                        canValidateCv={hasEnoughOfferContextForValidation}
                         cvValidationDisabledReason={
                           !hasEnoughOfferContextForValidation
                             ? isEn
                               ? "Add offer description or requirements before auditing."
                               : "Añade descripción o requisitos en la oferta antes de validar."
-                            : isOfferQuotaExhausted(quota)
-                              ? formatMonthlyQuotaExceededMessage({
-                                  quota,
-                                  language,
-                                  context: "validate_cv",
-                                })
-                              : undefined
+                            : undefined
                         }
                         onValidateCv={handleValidateCvAgainstOffer}
                         cvValidationScopeNote={
@@ -1233,6 +1220,26 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
           />
         </>
       )}
+
+      <AiQuotaModal
+        isOpen={isQuotaModalOpen}
+        onClose={closeQuotaModal}
+        quota={quota}
+        context={quotaModalContext}
+        userPlan={user?.plan}
+        userEmail={user?.email}
+        language={language}
+        onRefresh={() => void handleRefreshQuota()}
+        isRefreshing={isRefreshingQuota}
+        onUseFreeLocalMatch={() => {
+          if (!currentOffer || !computedForCurrent) return;
+          const reqs =
+            currentOffer.requirements !== undefined
+              ? currentOffer.requirements
+              : computedForCurrent.requirements;
+          void runLocalDeterministicMatch(reqs);
+        }}
+      />
     </div>
   );
 };

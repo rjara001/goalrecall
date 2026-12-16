@@ -58,15 +58,14 @@ import {
   CvExportSectionKey,
   CvTemplateId,
 } from "../types";
-import { OfferCvValidationResult, OfferParserQuota } from "../../../types/offer";
+import { OfferCvValidationResult } from "../../../types/offer";
 import { OfferCvValidationPanel } from "../../offers/components/OfferCvValidationPanel";
+import { AiQuotaModal } from "../../offers/components/AiQuotaModal";
 import { OfferQuotaBadge } from "../../offers/components/OfferQuotaBadge";
+import { useOfferAiQuota } from "../../offers/hooks/useOfferAiQuota";
 import {
   computeCvValidationFingerprint,
-  createDefaultOfferQuota,
-  fetchCurrentOfferQuota,
   formatMonthlyQuotaExceededMessage,
-  isOfferQuotaExhausted,
   OfferAiParseError,
   validateCvAgainstOfferWithAi,
 } from "../../offers/services/offerAiParser";
@@ -132,19 +131,17 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
   );
   const [isValidatingModalCv, setIsValidatingModalCv] = useState(false);
   const [modalValidationError, setModalValidationError] = useState<string | null>(null);
-  const [modalQuota, setModalQuota] = useState<OfferParserQuota>(createDefaultOfferQuota);
-  const [isRefreshingModalQuota, setIsRefreshingModalQuota] = useState(false);
-
-  const handleRefreshModalQuota = async () => {
-    if (isRefreshingModalQuota) return;
-    setIsRefreshingModalQuota(true);
-    try {
-      const latest = await fetchCurrentOfferQuota();
-      setModalQuota(latest);
-    } finally {
-      setIsRefreshingModalQuota(false);
-    }
-  };
+  const {
+    quota: modalQuota,
+    isExhausted: isModalQuotaExhausted,
+    isRefreshing: isRefreshingModalQuota,
+    refreshQuota: handleRefreshModalQuota,
+    updateQuota: updateModalQuota,
+    isModalOpen: isQuotaModalOpen,
+    modalContext: quotaModalContext,
+    openQuotaModal,
+    closeQuotaModal,
+  } = useOfferAiQuota({ loadOnMount: Boolean(isOpen && offer) });
 
   const activeExperiences = useMemo(
     () => experiences.filter((e) => !e.deletedAt),
@@ -159,9 +156,6 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
     if (!isOpen) return;
     setModalValidation(offer?.cvValidation ?? null);
     setModalValidationError(null);
-    if (offer) {
-      void fetchCurrentOfferQuota().then(setModalQuota);
-    }
     const initialDraft = buildInitialCvExportDraft({
       user,
       experiences: activeExperiences,
@@ -227,21 +221,20 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
       modalValidation.snapshotHash !== modalValidationFingerprint
   );
 
-  const canValidateInModal = Boolean(
-    offer &&
-      !isOfferQuotaExhausted(modalQuota) &&
-      ((offer.description || offer.rawInput || offer.summary || "").trim().length >= 40 ||
-        (offer.requirements && offer.requirements.length > 0))
-  );
-
   const hasOfferContextForValidation = Boolean(
     offer &&
       ((offer.description || offer.rawInput || offer.summary || "").trim().length >= 40 ||
         (offer.requirements && offer.requirements.length > 0))
   );
 
+  const canValidateInModal = hasOfferContextForValidation;
+
   const handleRunModalValidation = async () => {
     if (!offer || !exportDoc || isValidatingModalCv) return;
+    if (isModalQuotaExhausted) {
+      openQuotaModal("validate_cv");
+      return;
+    }
     setIsValidatingModalCv(true);
     setModalValidationError(null);
     try {
@@ -250,7 +243,7 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
         offer,
         uiLanguage: appLanguage,
       });
-      setModalQuota(result.quota);
+      updateModalQuota(result.quota);
       setModalValidation(result.validation);
       onExportToast?.(
         result.cached
@@ -260,9 +253,10 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
       );
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
-        setModalQuota(err.quota);
+        updateModalQuota(err.quota);
       }
       if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        openQuotaModal("validate_cv");
         setModalValidationError(
           formatMonthlyQuotaExceededMessage({
             quota: err.quota ?? modalQuota,
@@ -1638,6 +1632,7 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                     <OfferQuotaBadge
                       quota={modalQuota}
                       language={appLanguage}
+                      onOpenDetails={() => openQuotaModal("validate_cv")}
                       onRefresh={() => void handleRefreshModalQuota()}
                       isRefreshing={isRefreshingModalQuota}
                       compact
@@ -1653,13 +1648,7 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
                         ? appLanguage === "en"
                           ? "The offer needs a description or requirements to audit the CV."
                           : "La oferta necesita descripción o requisitos para validar el CV."
-                        : isOfferQuotaExhausted(modalQuota)
-                          ? formatMonthlyQuotaExceededMessage({
-                              quota: modalQuota,
-                              language: appLanguage,
-                              context: "validate_cv",
-                            })
-                          : undefined
+                        : undefined
                     }
                     errorMessage={modalValidationError}
                     onRunValidation={handleRunModalValidation}
@@ -1725,6 +1714,18 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
           </section>
         </div>
       </div>
+
+      <AiQuotaModal
+        isOpen={isQuotaModalOpen}
+        onClose={closeQuotaModal}
+        quota={modalQuota}
+        context={quotaModalContext}
+        userPlan={user?.plan}
+        userEmail={user?.email}
+        language={appLanguage}
+        onRefresh={() => void handleRefreshModalQuota()}
+        isRefreshing={isRefreshingModalQuota}
+      />
     </div>
   );
 };

@@ -22,8 +22,6 @@ import {
   buildOfferAiUsage,
   buildRequirementsFromParsedOffer,
   buildVaultMatchSummary,
-  createDefaultOfferQuota,
-  fetchCurrentOfferQuota,
   formatMonthlyQuotaExceededMessage,
   formatParsedSalaryLabel,
   isOfferQuotaExhausted,
@@ -33,6 +31,8 @@ import {
   OfferAiParseError,
   parseJobOfferWithAi,
 } from "../services/offerAiParser";
+import { useOfferAiQuota } from "../hooks/useOfferAiQuota";
+import { AiQuotaModal } from "./AiQuotaModal";
 import { OfferQuotaBadge } from "./OfferQuotaBadge";
 import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
 import { parseOfferInput } from "../services/offerParser";
@@ -132,19 +132,17 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
   const [urlInput, setUrlInput] = useState("");
   const [showStructuredFields, setShowStructuredFields] = useState(false);
 
-  const [quota, setQuota] = useState<OfferParserQuota>(createDefaultOfferQuota);
-  const [isRefreshingQuota, setIsRefreshingQuota] = useState(false);
-
-  const handleRefreshQuota = async () => {
-    if (isRefreshingQuota) return;
-    setIsRefreshingQuota(true);
-    try {
-      const latest = await fetchCurrentOfferQuota();
-      setQuota(latest);
-    } finally {
-      setIsRefreshingQuota(false);
-    }
-  };
+  const {
+    quota,
+    isExhausted: quotaExhausted,
+    isRefreshing: isRefreshingQuota,
+    refreshQuota: handleRefreshQuota,
+    updateQuota,
+    isModalOpen: isQuotaModalOpen,
+    modalContext: quotaModalContext,
+    openQuotaModal,
+    closeQuotaModal,
+  } = useOfferAiQuota();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [hasAiResult, setHasAiResult] = useState(false);
   const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
@@ -202,13 +200,12 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     setTailoredSummaryDraft("");
     setErrorMsg(null);
 
-    void fetchCurrentOfferQuota().then((q) => {
-      setQuota(q);
-      if (q.remaining === 0) {
+    void handleRefreshQuota().then((q) => {
+      if (isOfferQuotaExhausted(q)) {
         setShowStructuredFields(true);
       }
     });
-  }, [isOpen]);
+  }, [isOpen, handleRefreshQuota]);
 
   const parsedDraft = useMemo(
     () => parseOfferInput({ rawText, url: urlInput }),
@@ -224,16 +221,19 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
 
   if (!isOpen) return null;
 
-  const quotaExhausted = isOfferQuotaExhausted(quota);
   const isOverLimitChars = rawText.length > OFFER_TEXT_MAX_CHARS;
   const canAnalyze =
     !isAnalyzing &&
     !isSaving &&
-    !quotaExhausted &&
     rawText.trim().length > 0;
 
   const handleAnalyzeWithAi = async () => {
     if (!canAnalyze) return;
+    if (quotaExhausted) {
+      setShowStructuredFields(true);
+      openQuotaModal("parse");
+      return;
+    }
     setIsAnalyzing(true);
     setErrorMsg(null);
     setAiStatusNote(null);
@@ -254,7 +254,8 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
         cached,
         usage,
       } = result;
-      setQuota(nextQuota);
+
+      updateQuota(nextQuota);
       setLastAiOffer(offer);
       setLastAiAlignment(aiAlignment || null);
       setTailoredSummaryDraft(aiTailoredSummary || "");
@@ -291,12 +292,11 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
       );
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
-        setQuota(err.quota);
-        if (isOfferQuotaExhausted(err.quota)) {
-          setShowStructuredFields(true);
-        }
+        updateQuota(err.quota);
       }
       if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        setShowStructuredFields(true);
+        openQuotaModal("parse");
         setErrorMsg(
           formatMonthlyQuotaExceededMessage({
             quota: err.quota ?? quota,
@@ -480,6 +480,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
               <OfferQuotaBadge
                 quota={quota}
                 language={language}
+                onOpenDetails={() => openQuotaModal("parse")}
                 onRefresh={() => void handleRefreshQuota()}
                 isRefreshing={isRefreshingQuota}
               />
@@ -796,6 +797,18 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
           </div>
         </form>
       </div>
+
+      <AiQuotaModal
+        isOpen={isQuotaModalOpen}
+        onClose={closeQuotaModal}
+        quota={quota}
+        context={quotaModalContext}
+        userPlan={vault.user?.plan}
+        userEmail={vault.user?.email}
+        language={language}
+        onRefresh={() => void handleRefreshQuota()}
+        isRefreshing={isRefreshingQuota}
+      />
     </div>
   );
 };

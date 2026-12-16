@@ -155,22 +155,22 @@ export function formatMonthlyQuotaExceededMessage(params: {
   let base: string;
   if (exceededBy === "both" && hasTokenInfo) {
     base = isEn
-      ? `Monthly AI quota reached: both processing limit (${quota.used}/${quota.limit}) and token cap (${tokensUsedStr}/${tokenCapStr} tokens) were reached.`
-      : `Cuota mensual de IA alcanzada: se completaron los procesamientos (${quota.used}/${quota.limit}) y el tope de tokens (${tokensUsedStr}/${tokenCapStr} tokens).`;
+      ? `Monthly AI quota reached: you used all ${quota.used}/${quota.limit} monthly analyses and the monthly processing capacity (${tokensUsedStr}/${tokenCapStr} tokens).`
+      : `Cuota mensual de IA agotada: completaste tus ${quota.used}/${quota.limit} usos del mes y la capacidad mensual (${tokensUsedStr}/${tokenCapStr} tokens).`;
   } else if (exceededBy === "tokens" && hasTokenInfo) {
     base = isEn
-      ? `Monthly AI quota reached due to token cap (${tokensUsedStr}/${tokenCapStr} tokens used; ${quota.remaining} of ${quota.limit} analyses remaining).`
-      : `Cuota mensual de IA alcanzada por tope de tokens (${tokensUsedStr}/${tokenCapStr} tokens usados; quedan ${quota.remaining} de ${quota.limit} procesamientos).`;
+      ? `Monthly AI processing capacity reached due to text volume (${tokensUsedStr}/${tokenCapStr} tokens), even though ${quota.remaining} of ${quota.limit} uses remain.`
+      : `Capacidad mensual de IA alcanzada por volumen de texto (${tokensUsedStr}/${tokenCapStr} tokens), aunque te queden ${quota.remaining} de ${quota.limit} usos.`;
   } else if (exceededBy === "requests") {
     base = isEn
-      ? `Monthly AI quota reached due to processing limit (${quota.used}/${quota.limit} analyses used${hasTokenInfo ? `; ${tokensUsedStr}/${tokenCapStr} tokens` : ""}).`
-      : `Cuota mensual de IA alcanzada por límite de procesamientos (${quota.used}/${quota.limit} procesamientos usados${hasTokenInfo ? `; ${tokensUsedStr}/${tokenCapStr} tokens` : ""}).`;
+      ? `Monthly AI quota reached: you used ${quota.used} of ${quota.limit} analyses this month.`
+      : `Cuota mensual de IA agotada: ya consumiste ${quota.used} de ${quota.limit} usos este mes.`;
   } else {
     base =
       fallbackMessage ||
       (isEn
         ? `Monthly AI quota reached (${quota.used}/${quota.limit} analyses).`
-        : `Cuota mensual de IA alcanzada (${quota.used}/${quota.limit} procesamientos).`);
+        : `Cuota mensual de IA alcanzada (${quota.used}/${quota.limit} usos).`);
   }
 
   if (context === "parse") {
