@@ -50,10 +50,16 @@ export interface ParsedJobOffer {
   redFlags: string[];
 }
 
+export type OfferQuotaExceededBy = "requests" | "tokens" | "both";
+
 export interface OfferParserQuota {
   used: number;
   limit: number;
   remaining: number;
+  tokensUsed?: number;
+  tokenCap?: number;
+  tokensRemaining?: number;
+  exceededBy?: OfferQuotaExceededBy;
 }
 
 export interface OfferTokenUsage {

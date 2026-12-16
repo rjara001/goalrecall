@@ -18,6 +18,7 @@ import {
   DEFAULT_MONTHLY_PARSE_LIMIT,
   DEFAULT_MONTHLY_TOKEN_CAP,
   FIRESTORE_DATABASE_ID,
+  formatBackendQuotaExceededMessage,
   getCurrentPeriodKey,
   normalizeAndValidateCvValidation,
   normalizeRequirementsInput,
@@ -196,7 +197,8 @@ export const validateCvAgainstOffer = onRequest(
         if (expiresAt > Date.now() && cacheData?.validation) {
           const quota: OfferParserQuota = await readCurrentQuotaSummary(
             usageRef,
-            monthlyLimit
+            monthlyLimit,
+            monthlyTokenCap
           );
           res.status(200).json({
             validation: cacheData.validation as OfferCvValidationResult,
@@ -222,8 +224,7 @@ export const validateCvAgainstOffer = onRequest(
       const preCheck = await preCheckMonthlyQuota(usageRef, monthlyLimit, monthlyTokenCap);
       if (preCheck.exceeded) {
         res.status(429).json({
-          error:
-            "Has alcanzado el límite de procesamientos disponibles este mes.",
+          error: formatBackendQuotaExceededMessage(preCheck.quota),
           code: "MONTHLY_QUOTA_EXCEEDED",
           quota: preCheck.quota,
         });
@@ -321,8 +322,25 @@ export const validateCvAgainstOffer = onRequest(
         totalTokens,
       });
     } catch (txErr) {
+      if (txErr instanceof Error && txErr.message === "MONTHLY_QUOTA_EXCEEDED") {
+        const latestQuota = await readCurrentQuotaSummary(
+          usageRef,
+          monthlyLimit,
+          monthlyTokenCap
+        );
+        res.status(429).json({
+          code: "MONTHLY_QUOTA_EXCEEDED",
+          error: formatBackendQuotaExceededMessage(latestQuota),
+          quota: latestQuota,
+        });
+        return;
+      }
       console.error("[validateCvAgainstOffer] Usage transaction failed:", txErr);
-      quotaSummary = await readCurrentQuotaSummary(usageRef, monthlyLimit);
+      quotaSummary = await readCurrentQuotaSummary(
+        usageRef,
+        monthlyLimit,
+        monthlyTokenCap
+      );
     }
 
     try {

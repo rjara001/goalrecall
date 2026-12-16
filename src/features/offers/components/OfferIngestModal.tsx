@@ -22,15 +22,18 @@ import {
   buildOfferAiUsage,
   buildRequirementsFromParsedOffer,
   buildVaultMatchSummary,
-  DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+  createDefaultOfferQuota,
   fetchCurrentOfferQuota,
+  formatMonthlyQuotaExceededMessage,
   formatParsedSalaryLabel,
+  isOfferQuotaExhausted,
   mapParsedSalaryToExpectation,
   mapWorkModeToOfferModality,
   OFFER_TEXT_MAX_CHARS,
   OfferAiParseError,
   parseJobOfferWithAi,
 } from "../services/offerAiParser";
+import { OfferQuotaBadge } from "./OfferQuotaBadge";
 import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
 import { parseOfferInput } from "../services/offerParser";
 import { OFFER_MODALITIES } from "./OfferStatusMeta";
@@ -129,11 +132,19 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
   const [urlInput, setUrlInput] = useState("");
   const [showStructuredFields, setShowStructuredFields] = useState(false);
 
-  const [quota, setQuota] = useState<OfferParserQuota>({
-    used: 0,
-    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-  });
+  const [quota, setQuota] = useState<OfferParserQuota>(createDefaultOfferQuota);
+  const [isRefreshingQuota, setIsRefreshingQuota] = useState(false);
+
+  const handleRefreshQuota = async () => {
+    if (isRefreshingQuota) return;
+    setIsRefreshingQuota(true);
+    try {
+      const latest = await fetchCurrentOfferQuota();
+      setQuota(latest);
+    } finally {
+      setIsRefreshingQuota(false);
+    }
+  };
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [hasAiResult, setHasAiResult] = useState(false);
   const [aiStatusNote, setAiStatusNote] = useState<string | null>(null);
@@ -213,11 +224,12 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
 
   if (!isOpen) return null;
 
+  const quotaExhausted = isOfferQuotaExhausted(quota);
   const isOverLimitChars = rawText.length > OFFER_TEXT_MAX_CHARS;
   const canAnalyze =
     !isAnalyzing &&
     !isSaving &&
-    quota.remaining > 0 &&
+    !quotaExhausted &&
     rawText.trim().length > 0;
 
   const handleAnalyzeWithAi = async () => {
@@ -280,17 +292,28 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
         setQuota(err.quota);
-        if (err.quota.remaining === 0) {
+        if (isOfferQuotaExhausted(err.quota)) {
           setShowStructuredFields(true);
         }
       }
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : isEn
-            ? "Could not analyze offer. You can still fill fields manually."
-            : "No se pudo analizar la oferta. Puedes completar los campos manualmente."
-      );
+      if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        setErrorMsg(
+          formatMonthlyQuotaExceededMessage({
+            quota: err.quota ?? quota,
+            fallbackMessage: err.message,
+            language,
+            context: "parse",
+          })
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : isEn
+              ? "Could not analyze offer. You can still fill fields manually."
+              : "No se pudo analizar la oferta. Puedes completar los campos manualmente."
+        );
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -454,17 +477,12 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
                   ? "Paste job posting text"
                   : "Texto de la oferta"}
               </span>
-              <span
-                className={`font-mono text-[12px] tabular-nums px-2 py-0.5 rounded-[5px] border ${
-                  quota.remaining === 0
-                    ? "bg-accent-subtle border-border-strong text-accent"
-                    : "bg-canvas border-border text-text-secondary"
-                }`}
-              >
-                {isEn
-                  ? `Analyses available this month: ${quota.remaining} of ${quota.limit}`
-                  : `Procesamientos disponibles este mes: ${quota.remaining} de ${quota.limit}`}
-              </span>
+              <OfferQuotaBadge
+                quota={quota}
+                language={language}
+                onRefresh={() => void handleRefreshQuota()}
+                isRefreshing={isRefreshingQuota}
+              />
             </div>
 
             <textarea
@@ -517,11 +535,13 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
               </button>
             </div>
 
-            {quota.remaining === 0 && (
+            {quotaExhausted && (
               <p className="text-[12px] text-text-secondary">
-                {isEn
-                  ? "You have used all your analyses for this month. You can still fill in the offer details manually below."
-                  : "Agotaste tus procesamientos disponibles este mes. Puedes seguir rellenando los campos manualmente abajo."}
+                {formatMonthlyQuotaExceededMessage({
+                  quota,
+                  language,
+                  context: "parse",
+                })}
               </p>
             )}
 

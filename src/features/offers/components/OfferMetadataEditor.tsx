@@ -6,6 +6,7 @@ import {
   OfferModality,
 } from "../../../types/offer";
 import { OFFER_MODALITIES } from "./OfferStatusMeta";
+import { canDeleteOffer } from "../services/offerSelection";
 
 export interface OfferMetadataEditorProps {
   offer: JobOffer;
@@ -239,7 +240,7 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
               <span>{isEn ? "Archive" : "Archivar"}</span>
             </button>
           )}
-          {!confirmDelete ? (
+          {canDeleteOffer(offer) && (!confirmDelete ? (
             <button
               type="button"
               disabled={isBusy}
@@ -267,7 +268,7 @@ export const OfferMetadataEditor: React.FC<OfferMetadataEditorProps> = ({
                 {isEn ? "Cancel" : "Cancelar"}
               </button>
             </div>
-          )}
+          ))}
         </div>
 
         <button

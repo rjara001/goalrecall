@@ -74,14 +74,50 @@ export function getCurrentPeriodKey(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
 }
 
-export function buildQuotaSummary(used: number, limit: number): OfferParserQuota {
+export function buildQuotaSummary(
+  used: number,
+  limit: number,
+  tokensUsed = 0,
+  tokenCap = DEFAULT_MONTHLY_TOKEN_CAP
+): OfferParserQuota {
   const safeUsed = Math.max(0, Math.trunc(used));
   const safeLimit = Math.max(1, Math.trunc(limit));
+  const safeTokensUsed = Math.max(0, Math.trunc(tokensUsed));
+  const safeTokenCap = Math.max(1, Math.trunc(tokenCap));
+  const requestsExceeded = safeUsed >= safeLimit;
+  const tokensExceeded = safeTokensUsed >= safeTokenCap;
+  const exceededBy =
+    requestsExceeded && tokensExceeded
+      ? "both"
+      : requestsExceeded
+        ? "requests"
+        : tokensExceeded
+          ? "tokens"
+          : undefined;
+
   return {
     used: safeUsed,
     limit: safeLimit,
     remaining: Math.max(0, safeLimit - safeUsed),
+    tokensUsed: safeTokensUsed,
+    tokenCap: safeTokenCap,
+    tokensRemaining: Math.max(0, safeTokenCap - safeTokensUsed),
+    ...(exceededBy ? { exceededBy } : {}),
   };
+}
+
+export function formatBackendQuotaExceededMessage(quota: OfferParserQuota): string {
+  const used = quota.used;
+  const limit = quota.limit;
+  const tokensUsed = quota.tokensUsed ?? 0;
+  const tokenCap = quota.tokenCap ?? DEFAULT_MONTHLY_TOKEN_CAP;
+  if (quota.exceededBy === "both") {
+    return `Has alcanzado el límite mensual de procesamientos (${used}/${limit}) y de tokens (${tokensUsed.toLocaleString("es-ES")}/${tokenCap.toLocaleString("es-ES")}).`;
+  }
+  if (quota.exceededBy === "tokens") {
+    return `Has alcanzado el tope mensual de tokens de IA (${tokensUsed.toLocaleString("es-ES")}/${tokenCap.toLocaleString("es-ES")} tokens; ${quota.remaining} procesamientos restantes).`;
+  }
+  return `Has alcanzado el límite mensual de procesamientos disponibles (${used}/${limit}).`;
 }
 
 export async function verifyOfferRequestAuth(
@@ -128,7 +164,8 @@ export async function verifyOfferRequestAuth(
 
 export async function readCurrentQuotaSummary(
   usageRef: DocumentReference,
-  monthlyParseLimit: number
+  monthlyParseLimit: number,
+  monthlyTokenCap = DEFAULT_MONTHLY_TOKEN_CAP
 ): Promise<OfferParserQuota> {
   const usageSnap = await usageRef.get();
   const usageData = usageSnap.data();
@@ -140,7 +177,15 @@ export async function readCurrentQuotaSummary(
     typeof usageData?.offerParsesLimit === "number"
       ? usageData.offerParsesLimit
       : monthlyParseLimit;
-  return buildQuotaSummary(used, limit);
+  const tokensUsed =
+    typeof usageData?.totalTokensUsed === "number"
+      ? usageData.totalTokensUsed
+      : 0;
+  const tokenCap =
+    typeof usageData?.monthlyTokenCap === "number"
+      ? usageData.monthlyTokenCap
+      : monthlyTokenCap;
+  return buildQuotaSummary(used, limit, tokensUsed, tokenCap);
 }
 
 export interface QuotaCheckResult {
@@ -171,7 +216,7 @@ export async function preCheckMonthlyQuota(
   const exceeded = preUsed >= preLimit || preTokens >= preTokenCap;
   return {
     exceeded,
-    quota: buildQuotaSummary(preUsed, preLimit),
+    quota: buildQuotaSummary(preUsed, preLimit, preTokens, preTokenCap),
   };
 }
 
@@ -239,7 +284,12 @@ export async function consumeMonthlyQuota(params: {
       });
     }
 
-    return buildQuotaSummary(currentUsed + 1, currentLimit);
+    return buildQuotaSummary(
+      currentUsed + 1,
+      currentLimit,
+      currentTokens + totalTokens,
+      currentTokenCap
+    );
   });
 }
 

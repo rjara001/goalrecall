@@ -23,6 +23,7 @@ import {
   DEFAULT_MONTHLY_PARSE_LIMIT,
   DEFAULT_MONTHLY_TOKEN_CAP,
   FIRESTORE_DATABASE_ID,
+  formatBackendQuotaExceededMessage,
   getCurrentPeriodKey,
   normalizeAndValidateAlignment,
   normalizeTailoredSummary,
@@ -158,7 +159,11 @@ export const parseJobOffer = onRequest(
           cacheData?.offer &&
           (!isParseAndMatch || cacheData?.alignment)
         ) {
-          const quota = await readCurrentQuotaSummary(usageRef, monthlyParseLimit);
+          const quota = await readCurrentQuotaSummary(
+            usageRef,
+            monthlyParseLimit,
+            monthlyTokenCap
+          );
           const cachedModel =
             typeof cacheData.model === "string" && cacheData.model.trim()
               ? cacheData.model.trim()
@@ -202,8 +207,7 @@ export const parseJobOffer = onRequest(
       if (preCheck.exceeded) {
         res.status(429).json({
           code: "MONTHLY_QUOTA_EXCEEDED",
-          error:
-            "Has alcanzado el límite de procesamientos disponibles este mes. Puedes seguir cargando la oferta manualmente.",
+          error: `${formatBackendQuotaExceededMessage(preCheck.quota)} Puedes seguir cargando la oferta manualmente.`,
           quota: preCheck.quota,
         });
         return;
@@ -318,15 +322,15 @@ export const parseJobOffer = onRequest(
       });
     } catch (txErr) {
       if (txErr instanceof Error && txErr.message === "MONTHLY_QUOTA_EXCEEDED") {
+        const latestQuota = await readCurrentQuotaSummary(
+          usageRef,
+          monthlyParseLimit,
+          monthlyTokenCap
+        );
         res.status(429).json({
           code: "MONTHLY_QUOTA_EXCEEDED",
-          error:
-            "Has alcanzado el límite de procesamientos disponibles este mes. Puedes seguir cargando la oferta manualmente.",
-          quota: {
-            used: monthlyParseLimit,
-            limit: monthlyParseLimit,
-            remaining: 0,
-          },
+          error: `${formatBackendQuotaExceededMessage(latestQuota)} Puedes seguir cargando la oferta manualmente.`,
+          quota: latestQuota,
         });
         return;
       }

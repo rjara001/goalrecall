@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { JobOffer } from "../../../types/offer";
-import { resolveSelectedOfferAfterDelete } from "./offerSelection";
+import {
+  canDeleteOffer,
+  resolveSelectedOfferAfterDelete,
+} from "./offerSelection";
 
 function makeOffer(id: string): JobOffer {
   return {
@@ -77,5 +80,19 @@ describe("resolveSelectedOfferAfterDelete", () => {
     });
 
     expect(nextId).toBe("");
+  });
+});
+
+describe("canDeleteOffer", () => {
+  it("disallows deleting offers in applied (Enviada) status", () => {
+    expect(canDeleteOffer({ status: "applied" })).toBe(false);
+  });
+
+  it("allows deleting offers in other statuses", () => {
+    expect(canDeleteOffer({ status: "saved" })).toBe(true);
+    expect(canDeleteOffer({ status: "interviewing" })).toBe(true);
+    expect(canDeleteOffer({ status: "advanced" })).toBe(true);
+    expect(canDeleteOffer({ status: "rejected" })).toBe(true);
+    expect(canDeleteOffer({ status: "archived" })).toBe(true);
   });
 });

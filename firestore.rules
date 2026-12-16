@@ -924,7 +924,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && hasParentUser(userId);
 
-        allow delete: if isOwner(userId) && isValidId(offerId) && hasParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(offerId) && hasParentUser(userId) && existing().status != 'applied';
       }
 
       // Subcollection: Global Q&A Bank (/users/{userId}/qaBank/{qaId})

@@ -4,6 +4,7 @@ import { JobOffer, JobOfferStatus } from "../../../types/offer";
 import { getOfferDisplayTitle } from "../services/offerParser";
 import { OfferSortOrder } from "../services/offerSorting";
 import { getOfferStatusLabel } from "./OfferStatusMeta";
+import { canDeleteOffer } from "../services/offerSelection";
 
 export interface OfferListSidebarProps {
   offers: JobOffer[];
@@ -134,7 +135,8 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
         ) : (
           filteredOffers.map((offer) => {
             const isSelected = offer.id === selectedOfferId;
-            const isConfirming = confirmingDeleteId === offer.id;
+            const allowDelete = canDeleteOffer(offer);
+            const isConfirming = allowDelete && confirmingDeleteId === offer.id;
             const isRowDeleting = deletingOfferId === offer.id;
             const isBusy = isDeleting || Boolean(deletingOfferId);
             const { primaryTitle } = getOfferDisplayTitle(offer);
@@ -194,19 +196,21 @@ export const OfferListSidebar: React.FC<OfferListSidebarProps> = ({
                     {getOfferStatusLabel(offer.status, language)}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setConfirmingDeleteId(offer.id);
-                  }}
-                  aria-label={isEn ? "Delete offer" : "Eliminar oferta"}
-                  title={isEn ? "Delete offer" : "Eliminar oferta"}
-                  className="shrink-0 w-5 h-5 inline-flex items-center justify-center rounded text-[13px] leading-none text-text-muted hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer bg-transparent border-0 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
+                {allowDelete && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmingDeleteId(offer.id);
+                    }}
+                    aria-label={isEn ? "Delete offer" : "Eliminar oferta"}
+                    title={isEn ? "Delete offer" : "Eliminar oferta"}
+                    className="shrink-0 w-5 h-5 inline-flex items-center justify-center rounded text-[13px] leading-none text-text-muted hover:text-bad hover:bg-bad/10 transition-colors cursor-pointer bg-transparent border-0 p-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                )}
               </div>
             );
           })

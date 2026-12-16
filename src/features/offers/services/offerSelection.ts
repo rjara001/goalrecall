@@ -1,5 +1,12 @@
 import { JobOffer } from "../../../types/offer";
 
+/**
+ * Offers in "applied" ("Enviada") status cannot be deleted.
+ */
+export function canDeleteOffer(offer: Pick<JobOffer, "status">): boolean {
+  return offer.status !== "applied";
+}
+
 export interface ResolveSelectedOfferAfterDeleteParams {
   deletedOfferId: string;
   activeOfferId: string;

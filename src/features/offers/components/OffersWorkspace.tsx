@@ -26,12 +26,15 @@ import {
   buildOfferAiUsage,
   buildVaultMatchSummary,
   computeCvValidationFingerprint,
-  DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+  createDefaultOfferQuota,
   fetchCurrentOfferQuota,
+  formatMonthlyQuotaExceededMessage,
+  isOfferQuotaExhausted,
   matchJobOfferWithAi,
   OfferAiParseError,
   validateCvAgainstOfferWithAi,
 } from "../services/offerAiParser";
+import { OfferQuotaBadge } from "./OfferQuotaBadge";
 import { buildCanonicalCvDocumentForOffer } from "../services/offerToCvExportBridge";
 import { getOfferEntitlements } from "../services/offerEntitlements";
 import {
@@ -141,11 +144,19 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     useState<OfferRequirementPriority>("must_have");
   const [isBusy, setIsBusy] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
-  const [quota, setQuota] = useState<OfferParserQuota>({
-    used: 0,
-    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-  });
+  const [quota, setQuota] = useState<OfferParserQuota>(createDefaultOfferQuota);
+  const [isRefreshingQuota, setIsRefreshingQuota] = useState(false);
+
+  const handleRefreshQuota = async () => {
+    if (isRefreshingQuota) return;
+    setIsRefreshingQuota(true);
+    try {
+      const latest = await fetchCurrentOfferQuota();
+      setQuota(latest);
+    } finally {
+      setIsRefreshingQuota(false);
+    }
+  };
 
   useEffect(() => {
     void fetchCurrentOfferQuota().then(setQuota);
@@ -325,8 +336,10 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         ? currentOffer.requirements
         : computedForCurrent.requirements;
 
+    const quotaExhausted = isOfferQuotaExhausted(quota);
+
     try {
-      if (quota.remaining === 0 || reqsToUse.length === 0) {
+      if (quotaExhausted || reqsToUse.length === 0) {
         await runLocalDeterministicMatch(reqsToUse);
         return;
       }
@@ -383,6 +396,14 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
       }
       if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
         await runLocalDeterministicMatch(reqsToUse);
+        setWorkspaceError(
+          formatMonthlyQuotaExceededMessage({
+            quota: err.quota ?? quota,
+            fallbackMessage: err.message,
+            language,
+            context: "match",
+          })
+        );
         return;
       }
       setWorkspaceError(
@@ -471,6 +492,17 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     } catch (err) {
       if (err instanceof OfferAiParseError && err.quota) {
         setQuota(err.quota);
+      }
+      if (err instanceof OfferAiParseError && err.code === "MONTHLY_QUOTA_EXCEEDED") {
+        setCvValidationError(
+          formatMonthlyQuotaExceededMessage({
+            quota: err.quota ?? quota,
+            fallbackMessage: err.message,
+            language,
+            context: "validate_cv",
+          })
+        );
+        return;
       }
       setCvValidationError(
         err instanceof Error
@@ -806,6 +838,12 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <OfferQuotaBadge
+                  quota={quota}
+                  language={language}
+                  onRefresh={() => void handleRefreshQuota()}
+                  isRefreshing={isRefreshingQuota}
+                />
                 {currentOffer && (
                   <>
                     <label className="sr-only" htmlFor="offer-status-select">
@@ -846,7 +884,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                     onClick={() => void handleRecalculateAlignment()}
                     className="c-btn primary inline-flex items-center gap-1.5 disabled:opacity-40"
                     title={
-                      quota.remaining === 0
+                      isOfferQuotaExhausted(quota)
                         ? isEn
                           ? "Monthly AI quota reached — will run free local match"
                           : "Cuota mensual IA agotada — usará match local gratis"
@@ -859,7 +897,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
                     <span>
-                      {quota.remaining === 0
+                      {isOfferQuotaExhausted(quota)
                         ? isEn
                           ? "Match locally (free)"
                           : "Hacer match local (gratis)"
@@ -1019,17 +1057,19 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                         isValidatingCv={isValidatingCv}
                         cvValidationError={cvValidationError}
                         canValidateCv={
-                          hasEnoughOfferContextForValidation && quota.remaining > 0
+                          hasEnoughOfferContextForValidation && !isOfferQuotaExhausted(quota)
                         }
                         cvValidationDisabledReason={
                           !hasEnoughOfferContextForValidation
                             ? isEn
                               ? "Add offer description or requirements before auditing."
                               : "Añade descripción o requisitos en la oferta antes de validar."
-                            : quota.remaining === 0
-                              ? isEn
-                                ? "Monthly AI quota reached."
-                                : "Cuota mensual de IA alcanzada."
+                            : isOfferQuotaExhausted(quota)
+                              ? formatMonthlyQuotaExceededMessage({
+                                  quota,
+                                  language,
+                                  context: "validate_cv",
+                                })
                               : undefined
                         }
                         onValidateCv={handleValidateCvAgainstOffer}

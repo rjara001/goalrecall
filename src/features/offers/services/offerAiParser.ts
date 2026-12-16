@@ -7,6 +7,7 @@ import {
   OfferAiUsage,
   OfferModality,
   OfferParserQuota,
+  OfferQuotaExceededBy,
   OfferRequirementItem,
   OfferSalaryExpectation,
   OfferTokenUsage,
@@ -23,8 +24,171 @@ import { VaultContext } from "./honestAlignmentEngine";
 import { normalizeRequirementKey } from "./offerParser";
 
 export const DEFAULT_MONTHLY_OFFER_PARSE_LIMIT = 15;
+export const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
 export const OFFER_TEXT_MAX_CHARS = 10_000;
 export const OFFER_TEXT_MIN_CHARS = 80;
+
+export function createDefaultOfferQuota(): OfferParserQuota {
+  return {
+    used: 0,
+    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+    tokensUsed: 0,
+    tokenCap: DEFAULT_MONTHLY_TOKEN_CAP,
+    tokensRemaining: DEFAULT_MONTHLY_TOKEN_CAP,
+  };
+}
+
+export function resolveQuotaExceededBy(
+  quota?: OfferParserQuota
+): OfferQuotaExceededBy | undefined {
+  if (!quota) return undefined;
+  if (quota.exceededBy) return quota.exceededBy;
+
+  const requestsExceeded = quota.remaining <= 0 || quota.used >= quota.limit;
+  const hasTokens =
+    typeof quota.tokensUsed === "number" && typeof quota.tokenCap === "number";
+  const tokensExceeded =
+    (typeof quota.tokensRemaining === "number" && quota.tokensRemaining <= 0) ||
+    (hasTokens && (quota.tokensUsed as number) >= (quota.tokenCap as number));
+
+  if (requestsExceeded && tokensExceeded) return "both";
+  if (requestsExceeded) return "requests";
+  if (tokensExceeded) return "tokens";
+  return undefined;
+}
+
+export function isOfferQuotaExhausted(quota?: OfferParserQuota): boolean {
+  return Boolean(resolveQuotaExceededBy(quota));
+}
+
+export function isOfferQuotaNearLimit(quota?: OfferParserQuota): boolean {
+  if (!quota || isOfferQuotaExhausted(quota)) return false;
+  const reqRatio = quota.limit > 0 ? quota.used / quota.limit : 0;
+  const tokenRatio =
+    typeof quota.tokensUsed === "number" &&
+    typeof quota.tokenCap === "number" &&
+    quota.tokenCap > 0
+      ? quota.tokensUsed / quota.tokenCap
+      : 0;
+  return reqRatio >= 0.8 || tokenRatio >= 0.8;
+}
+
+export function formatCompactTokenCount(value: number): string {
+  const safe = Math.max(0, Math.trunc(value));
+  if (safe < 1000) return String(safe);
+  const inK = safe / 1000;
+  return Number.isInteger(inK) ? `${inK}k` : `${inK.toFixed(1).replace(/\.0$/, "")}k`;
+}
+
+export function parseUsageDocToQuota(
+  data: Record<string, unknown> | undefined | null
+): OfferParserQuota {
+  const used =
+    typeof data?.offerParsesUsed === "number" && data.offerParsesUsed >= 0
+      ? Math.trunc(data.offerParsesUsed)
+      : 0;
+  const limit =
+    typeof data?.offerParsesLimit === "number" && data.offerParsesLimit > 0
+      ? Math.trunc(data.offerParsesLimit)
+      : DEFAULT_MONTHLY_OFFER_PARSE_LIMIT;
+  const tokensUsed =
+    typeof data?.totalTokensUsed === "number" && data.totalTokensUsed >= 0
+      ? Math.trunc(data.totalTokensUsed)
+      : 0;
+  const tokenCap =
+    typeof data?.monthlyTokenCap === "number" && data.monthlyTokenCap > 0
+      ? Math.trunc(data.monthlyTokenCap)
+      : DEFAULT_MONTHLY_TOKEN_CAP;
+
+  const requestsExceeded = used >= limit;
+  const tokensExceeded = tokensUsed >= tokenCap;
+  const exceededBy: OfferQuotaExceededBy | undefined =
+    requestsExceeded && tokensExceeded
+      ? "both"
+      : requestsExceeded
+        ? "requests"
+        : tokensExceeded
+          ? "tokens"
+          : undefined;
+
+  return {
+    used,
+    limit,
+    remaining: Math.max(0, limit - used),
+    tokensUsed,
+    tokenCap,
+    tokensRemaining: Math.max(0, tokenCap - tokensUsed),
+    ...(exceededBy ? { exceededBy } : {}),
+  };
+}
+
+export function formatMonthlyQuotaExceededMessage(params: {
+  quota?: OfferParserQuota;
+  fallbackMessage?: string;
+  language?: string;
+  context?: "parse" | "match" | "validate_cv";
+}): string {
+  const { quota, fallbackMessage, language, context } = params;
+  const isEn = language === "en";
+
+  if (!quota) {
+    return (
+      fallbackMessage ||
+      (isEn
+        ? "Monthly AI quota reached."
+        : "Has alcanzado la cuota mensual de IA.")
+    );
+  }
+
+  const exceededBy = resolveQuotaExceededBy(quota);
+  const fmt = new Intl.NumberFormat(isEn ? "en-US" : "es-ES");
+  const hasTokenInfo =
+    typeof quota.tokensUsed === "number" && typeof quota.tokenCap === "number";
+  const tokensUsedStr = hasTokenInfo
+    ? fmt.format(quota.tokensUsed as number)
+    : undefined;
+  const tokenCapStr = hasTokenInfo
+    ? fmt.format(quota.tokenCap as number)
+    : undefined;
+
+  let base: string;
+  if (exceededBy === "both" && hasTokenInfo) {
+    base = isEn
+      ? `Monthly AI quota reached: both processing limit (${quota.used}/${quota.limit}) and token cap (${tokensUsedStr}/${tokenCapStr} tokens) were reached.`
+      : `Cuota mensual de IA alcanzada: se completaron los procesamientos (${quota.used}/${quota.limit}) y el tope de tokens (${tokensUsedStr}/${tokenCapStr} tokens).`;
+  } else if (exceededBy === "tokens" && hasTokenInfo) {
+    base = isEn
+      ? `Monthly AI quota reached due to token cap (${tokensUsedStr}/${tokenCapStr} tokens used; ${quota.remaining} of ${quota.limit} analyses remaining).`
+      : `Cuota mensual de IA alcanzada por tope de tokens (${tokensUsedStr}/${tokenCapStr} tokens usados; quedan ${quota.remaining} de ${quota.limit} procesamientos).`;
+  } else if (exceededBy === "requests") {
+    base = isEn
+      ? `Monthly AI quota reached due to processing limit (${quota.used}/${quota.limit} analyses used${hasTokenInfo ? `; ${tokensUsedStr}/${tokenCapStr} tokens` : ""}).`
+      : `Cuota mensual de IA alcanzada por límite de procesamientos (${quota.used}/${quota.limit} procesamientos usados${hasTokenInfo ? `; ${tokensUsedStr}/${tokenCapStr} tokens` : ""}).`;
+  } else {
+    base =
+      fallbackMessage ||
+      (isEn
+        ? `Monthly AI quota reached (${quota.used}/${quota.limit} analyses).`
+        : `Cuota mensual de IA alcanzada (${quota.used}/${quota.limit} procesamientos).`);
+  }
+
+  if (context === "parse") {
+    return `${base} ${
+      isEn
+        ? "You can still fill in the offer details manually."
+        : "Puedes seguir completando la oferta manualmente."
+    }`;
+  }
+  if (context === "match") {
+    return `${base} ${
+      isEn
+        ? "Free local match was used instead."
+        : "Se ejecutó el match local determinista sin costo."
+    }`;
+  }
+  return base;
+}
 
 function getCurrentPeriodKey(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM
@@ -42,15 +206,11 @@ function resolveOfferEndpoint(fnName: string, apiPath: string): string {
 }
 
 /**
- * Fetches the user's current monthly processing quota from Firestore (read-only).
- * Never exposes internal token counters to the UI.
+ * Fetches the user's current monthly AI usage & quota from Firestore (read-only).
+ * Shared across parseJobOffer, matchJobOffer, and validateCvAgainstOffer.
  */
 export async function fetchCurrentOfferQuota(): Promise<OfferParserQuota> {
-  const fallback: OfferParserQuota = {
-    used: 0,
-    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-  };
+  const fallback = createDefaultOfferQuota();
 
   const uid = auth?.currentUser?.uid;
   if (!uid || !db) return fallback;
@@ -59,21 +219,7 @@ export async function fetchCurrentOfferQuota(): Promise<OfferParserQuota> {
     const period = getCurrentPeriodKey();
     const snap = await getDoc(doc(db, "users", uid, "usage", period));
     if (!snap.exists()) return fallback;
-    const data = snap.data();
-    const used =
-      typeof data?.offerParsesUsed === "number" && data.offerParsesUsed >= 0
-        ? Math.trunc(data.offerParsesUsed)
-        : 0;
-    const limit =
-      typeof data?.offerParsesLimit === "number" && data.offerParsesLimit > 0
-        ? Math.trunc(data.offerParsesLimit)
-        : DEFAULT_MONTHLY_OFFER_PARSE_LIMIT;
-
-    return {
-      used,
-      limit,
-      remaining: Math.max(0, limit - used),
-    };
+    return parseUsageDocToQuota(snap.data() as Record<string, unknown>);
   } catch {
     return fallback;
   }

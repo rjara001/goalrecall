@@ -17,6 +17,7 @@ import {
   DEFAULT_MONTHLY_PARSE_LIMIT,
   DEFAULT_MONTHLY_TOKEN_CAP,
   FIRESTORE_DATABASE_ID,
+  formatBackendQuotaExceededMessage,
   getCurrentPeriodKey,
   normalizeAndValidateAlignment,
   normalizeRequirementsInput,
@@ -146,7 +147,11 @@ export const matchJobOffer = onRequest(
           expiresAt > Date.now() &&
           cacheData?.alignment
         ) {
-          const quota = await readCurrentQuotaSummary(usageRef, monthlyParseLimit);
+          const quota = await readCurrentQuotaSummary(
+            usageRef,
+            monthlyParseLimit,
+            monthlyTokenCap
+          );
           const cachedModel =
             typeof cacheData.model === "string" && cacheData.model.trim()
               ? cacheData.model.trim()
@@ -190,8 +195,7 @@ export const matchJobOffer = onRequest(
       if (preCheck.exceeded) {
         res.status(429).json({
           code: "MONTHLY_QUOTA_EXCEEDED",
-          error:
-            "Has alcanzado el límite de procesamientos disponibles este mes. Puedes usar el match determinista local sin costo.",
+          error: `${formatBackendQuotaExceededMessage(preCheck.quota)} Puedes usar el match determinista local sin costo.`,
           quota: preCheck.quota,
         });
         return;
@@ -301,15 +305,15 @@ export const matchJobOffer = onRequest(
       });
     } catch (txErr) {
       if (txErr instanceof Error && txErr.message === "MONTHLY_QUOTA_EXCEEDED") {
+        const latestQuota = await readCurrentQuotaSummary(
+          usageRef,
+          monthlyParseLimit,
+          monthlyTokenCap
+        );
         res.status(429).json({
           code: "MONTHLY_QUOTA_EXCEEDED",
-          error:
-            "Has alcanzado el límite de procesamientos disponibles este mes. Puedes usar el match determinista local sin costo.",
-          quota: {
-            used: monthlyParseLimit,
-            limit: monthlyParseLimit,
-            remaining: 0,
-          },
+          error: `${formatBackendQuotaExceededMessage(latestQuota)} Puedes usar el match determinista local sin costo.`,
+          quota: latestQuota,
         });
         return;
       }
