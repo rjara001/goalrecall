@@ -50,6 +50,7 @@ export const ja: TranslationSchema = {
     inbox: "受信箱",
     offers: "求人 & マッチング",
     features: "機能一覧",
+    pricing: "料金プラン",
     docs: "ドキュメント",
     publicView: "公開ショーケース",
     importCv: "CVインポート",

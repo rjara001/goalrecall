@@ -18,9 +18,12 @@ import {
   ChevronDown,
   Download,
   Share2,
+  Crown,
 } from "lucide-react";
 import { UserProfile } from "../types";
 import { useI18n, LanguageSelector } from "../i18n";
+import { deriveBillingState } from "../services/billingService";
+import { getPlanDefinition } from "../utils/plans";
 import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
 import { BrandLogo } from "./BrandLogo";
 
@@ -36,6 +39,7 @@ interface NavbarProps {
   onOpenSettings: () => void;
   onOpenShareModal?: () => void;
   onOpenAvatarModal?: () => void;
+  onOpenPlans?: () => void;
   onLogout: () => void;
   user: UserProfile | null;
   unreadInboxCount: number;
@@ -54,11 +58,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSettings,
   onOpenShareModal,
   onOpenAvatarModal,
+  onOpenPlans,
   onLogout,
   user,
   publicLogsCount,
 }) => {
   const { t } = useI18n();
+  const billingState = deriveBillingState(user);
+  const activePlanDef = getPlanDefinition(billingState.effectivePlan);
+  const isPaidPlan = activePlanDef.planId !== "free";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -103,9 +111,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="font-heading font-semibold tracking-[-0.02em] text-[16px] text-text-primary group-hover:text-accent transition-colors">
                 Goal Recall
               </span>
-              <span className="text-[12px] font-mono font-medium text-text-secondary bg-elevated border border-border px-1.5 py-0.5 rounded-[4px] tracking-[0.04em]">
-                PRO
-              </span>
             </div>
             <p className="font-mono text-[12px] text-text-secondary hidden sm:block leading-none mt-0.5">
               {t.common.tagline}
@@ -127,6 +132,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <Layers className="w-3.5 h-3.5" />
                 <span>{t.nav.features}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  const scrollToPricing = () => {
+                    document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" });
+                  };
+                  if (activeView !== "landing") {
+                    setActiveView("landing");
+                    if (typeof window !== "undefined") {
+                      window.setTimeout(scrollToPricing, 60);
+                    }
+                  } else {
+                    scrollToPricing();
+                  }
+                }}
+                className="px-3 py-1.5 rounded-[6px] transition-colors font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 text-text-secondary hover:text-text-primary hover:bg-accent-subtle"
+              >
+                <Crown className="w-3.5 h-3.5 text-accent" />
+                <span>{t.nav.pricing}</span>
               </button>
 
               <button
@@ -233,6 +258,28 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           ) : (
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenPlans) {
+                    onOpenPlans();
+                  } else {
+                    setActiveView("landing");
+                    if (typeof window !== "undefined") {
+                      window.history.pushState(null, "", "/#pricing");
+                    }
+                  }
+                }}
+                className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border font-mono text-[11.5px] tracking-[0.02em] transition-colors cursor-pointer ${
+                  isPaidPlan
+                    ? "bg-accent-subtle border-border-strong text-accent font-semibold hover:bg-accent/15"
+                    : "bg-elevated border-border text-text-secondary font-medium hover:border-border-strong hover:text-text-primary"
+                }`}
+                title={activePlanDef.displayName}
+              >
+                {isPaidPlan && <Crown className="w-3 h-3" />}
+                {activePlanDef.displayName}
+              </button>
 
               {/* Primary Action Button: + Nuevo Logro */}
               <button
@@ -302,8 +349,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <Lock className="w-3 h-3 text-accent" />
                           {t.nav.privateVaultActive}
                         </span>
-                        <span className="bg-panel px-1.5 py-0.5 rounded-[4px] border border-border">
-                          Google
+                        <span
+                          className={`px-1.5 py-0.5 rounded-[4px] border inline-flex items-center gap-1 ${
+                            isPaidPlan
+                              ? "bg-accent-subtle border-border-strong text-accent font-semibold"
+                              : "bg-panel border-border text-text-secondary"
+                          }`}
+                        >
+                          {isPaidPlan && <Crown className="w-3 h-3" />}
+                          {activePlanDef.displayName}
                         </span>
                       </div>
                     </div>

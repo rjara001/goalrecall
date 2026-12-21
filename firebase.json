@@ -68,6 +68,18 @@
         "function": "validateCvAgainstOffer"
       },
       {
+        "source": "/api/stripe/checkout-session",
+        "function": "stripeCheckoutSession"
+      },
+      {
+        "source": "/api/stripe/manage-subscription",
+        "function": "stripeBillingPortal"
+      },
+      {
+        "source": "/api/stripe/webhook",
+        "function": "stripeWebhook"
+      },
+      {
         "source": "/u/**",
         "destination": "/index.html"
       },

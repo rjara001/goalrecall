@@ -3,6 +3,7 @@ import {
   BookOpen,
   Briefcase,
   Camera,
+  Crown,
   Download,
   Eye,
   FileUp,
@@ -22,6 +23,8 @@ import { UserProfile } from "../types";
 import { resolveAvatarUrl } from "../utils/storage/keys";
 import { ActiveView, QuartersTab } from "../hooks/useAppRouting";
 import { SupportedLanguage, LanguageSelector, useI18n } from "../i18n";
+import { deriveBillingState } from "../services/billingService";
+import { getPlanDefinition } from "../utils/plans";
 import { BrandLogo } from "./BrandLogo";
 
 interface SidebarExtraLabels {
@@ -35,6 +38,10 @@ interface SidebarExtraLabels {
   shareShowcase: string;
   closeNav: string;
   editProfile: string;
+  planPrefix: string;
+  plansLink: string;
+  manageSubscription: string;
+  planChipTitle: string;
 }
 
 const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
@@ -49,6 +56,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "Compartir enlace",
     closeNav: "Cerrar menú",
     editProfile: "Editar perfil (nombre, título, ubicación)",
+    planPrefix: "Plan",
+    plansLink: "Planes",
+    manageSubscription: "Gestionar suscripción",
+    planChipTitle: "Ver plan y facturación",
   },
   en: {
     privateWorkspace: "Private workspace",
@@ -61,6 +72,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "Share link",
     closeNav: "Close navigation",
     editProfile: "Edit profile (name, title, location)",
+    planPrefix: "Plan",
+    plansLink: "Plans",
+    manageSubscription: "Manage subscription",
+    planChipTitle: "View plan & billing",
   },
   pt: {
     privateWorkspace: "Espaço privado",
@@ -73,6 +88,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "Compartilhar link",
     closeNav: "Fechar menu",
     editProfile: "Editar perfil (nome, cargo, localização)",
+    planPrefix: "Plano",
+    plansLink: "Planos",
+    manageSubscription: "Gerenciar assinatura",
+    planChipTitle: "Ver plano e cobrança",
   },
   fr: {
     privateWorkspace: "Espace privé",
@@ -85,6 +104,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "Partager le lien",
     closeNav: "Fermer le menu",
     editProfile: "Modifier le profil (nom, titre, localisation)",
+    planPrefix: "Offre",
+    plansLink: "Offres",
+    manageSubscription: "Gérer l'abonnement",
+    planChipTitle: "Voir l'offre et la facturation",
   },
   de: {
     privateWorkspace: "Privater Bereich",
@@ -97,6 +120,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "Link teilen",
     closeNav: "Menü schließen",
     editProfile: "Profil bearbeiten (Name, Titel, Standort)",
+    planPrefix: "Tarif",
+    plansLink: "Tarife",
+    manageSubscription: "Abo verwalten",
+    planChipTitle: "Tarif & Abrechnung ansehen",
   },
   ja: {
     privateWorkspace: "プライベート空間",
@@ -109,6 +136,10 @@ const SIDEBAR_LABELS: Record<SupportedLanguage, SidebarExtraLabels> = {
     shareShowcase: "リンクを共有",
     closeNav: "メニューを閉じる",
     editProfile: "プロフィールを編集（氏名・肩書き・所在地）",
+    planPrefix: "プラン",
+    plansLink: "プラン",
+    manageSubscription: "サブスクリプション管理",
+    planChipTitle: "プランと請求を表示",
   },
 };
 
@@ -128,6 +159,8 @@ export interface WorkspaceSidebarProps {
   onOpenSettings: () => void;
   onOpenAvatarModal: () => void;
   onOpenProfile: () => void;
+  onOpenPlans?: () => void;
+  onOpenBillingPortal?: () => Promise<void>;
   onLogout: () => void;
   isMobileOpen: boolean;
   onCloseMobile: () => void;
@@ -149,12 +182,20 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   onOpenSettings,
   onOpenAvatarModal,
   onOpenProfile,
+  onOpenPlans,
+  onOpenBillingPortal,
   onLogout,
   isMobileOpen,
   onCloseMobile,
 }) => {
   const { t, language } = useI18n();
   const labels = SIDEBAR_LABELS[language] || SIDEBAR_LABELS.es;
+  const billingState = deriveBillingState(user);
+  const activePlanDef = getPlanDefinition(billingState.effectivePlan);
+  const isPaidPlan = activePlanDef.planId !== "free";
+  const canManagePortal = Boolean(
+    isPaidPlan && billingState.hasActiveCustomer && onOpenBillingPortal
+  );
 
   const navigateAndClose = (fn: () => void) => {
     fn();
@@ -172,26 +213,42 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
     <div className="h-full flex flex-col bg-panel border-r border-border">
       {/* Brand Header */}
       <div className="h-14 px-4 border-b border-border flex items-center justify-between gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={() =>
-            navigateAndClose(() => {
-              onNavigateView("quarters");
-              onSelectQuartersTab("timeline");
-            })
-          }
-          className="flex items-center gap-2.5 text-left group min-w-0"
-        >
-          <BrandLogo className="w-8 h-8 rounded-[6px] border border-border group-hover:border-border-strong transition-colors" />
-          <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() =>
+              navigateAndClose(() => {
+                onNavigateView("quarters");
+                onSelectQuartersTab("timeline");
+              })
+            }
+            className="flex items-center gap-2.5 text-left group min-w-0"
+          >
+            <BrandLogo className="w-8 h-8 rounded-[6px] border border-border group-hover:border-border-strong transition-colors shrink-0" />
             <span className="font-heading font-semibold tracking-[-0.02em] text-[16px] text-text-primary group-hover:text-accent transition-colors truncate">
               Goal Recall
             </span>
-            <span className="font-mono text-[12px] font-medium text-text-secondary shrink-0">
-              PRO
-            </span>
-          </div>
-        </button>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (canManagePortal && onOpenBillingPortal) {
+                navigateAndClose(() => void onOpenBillingPortal());
+              } else if (onOpenPlans) {
+                navigateAndClose(onOpenPlans);
+              }
+            }}
+            title={labels.planChipTitle}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border font-mono text-[11px] tracking-[0.02em] shrink-0 transition-colors cursor-pointer ${
+              isPaidPlan
+                ? "bg-accent-subtle border-border-strong text-accent font-semibold hover:bg-accent/15"
+                : "bg-elevated border-border text-text-secondary font-medium hover:border-border-strong hover:text-text-primary"
+            }`}
+          >
+            {isPaidPlan && <Crown className="w-2.5 h-2.5" />}
+            <span>{activePlanDef.displayName}</span>
+          </button>
+        </div>
 
         {showCloseButton && (
           <button
@@ -450,6 +507,33 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
             <SettingsIcon className="w-3.5 h-3.5" />
             <span>{t.nav.settings}</span>
           </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] bg-canvas/70 border border-border text-[12px]">
+          <span className="font-mono text-text-secondary truncate flex items-center gap-1.5">
+            {isPaidPlan && <Crown className="w-3 h-3 text-accent shrink-0" />}
+            <span>
+              {labels.planPrefix}:{" "}
+              <strong className="text-text-primary font-semibold">
+                {activePlanDef.displayName}
+              </strong>
+            </span>
+          </span>
+          {(onOpenPlans || canManagePortal) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (canManagePortal && onOpenBillingPortal) {
+                  navigateAndClose(() => void onOpenBillingPortal());
+                } else if (onOpenPlans) {
+                  navigateAndClose(onOpenPlans);
+                }
+              }}
+              className="font-medium text-accent hover:text-accent-hover hover:underline shrink-0 cursor-pointer"
+            >
+              {canManagePortal ? labels.manageSubscription : labels.plansLink}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-2 p-2 rounded-[9px] bg-canvas border border-border">

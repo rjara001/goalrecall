@@ -35,7 +35,7 @@ export const getAiUsage = (
 };
 
 export const checkCanUseAi = (
-  plan: "free" | "pro" = "free",
+  plan: "free" | "pro" | "power" = "free",
   nowMs: number = Date.now(),
   usageRecord?: AiUsageRecord | null
 ): {
@@ -48,7 +48,7 @@ export const checkCanUseAi = (
   const usage = getAiUsage(new Date(nowMs), usageRecord);
   const cooldownRemainingMs = Math.max(0, usage.lastUsed + AI_COOLDOWN_MS - nowMs);
 
-  if (plan === "pro") {
+  if (plan === "pro" || plan === "power") {
     return {
       canUse: cooldownRemainingMs === 0,
       reason:
@@ -118,7 +118,7 @@ export const getAuditAiUsage = (
 };
 
 export const checkCanUseAuditAi = (
-  plan: "free" | "pro" = "free",
+  plan: "free" | "pro" | "power" = "free",
   nowMs: number = Date.now(),
   usageRecord?: AiUsageRecord | null
 ): {
@@ -131,7 +131,7 @@ export const checkCanUseAuditAi = (
   const usage = getAuditAiUsage(new Date(nowMs), usageRecord);
   const cooldownRemainingMs = Math.max(0, usage.lastUsed + AUDIT_AI_COOLDOWN_MS - nowMs);
 
-  if (plan === "pro") {
+  if (plan === "pro" || plan === "power") {
     const secondsLeft = Math.ceil(cooldownRemainingMs / 1000);
     return {
       canUse: cooldownRemainingMs === 0,

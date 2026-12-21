@@ -22,20 +22,30 @@ import type { CvExportDocument } from "../../cv-export/types";
 import { collectAllCertifications } from "../../cv-export/services/cvExportBuilder";
 import { VaultContext } from "./honestAlignmentEngine";
 import { normalizeRequirementKey } from "./offerParser";
+import {
+  getDefaultPlanId,
+  getPlanQuotas,
+  resolveEffectivePlan,
+} from "../../../utils/plans";
 
-export const DEFAULT_MONTHLY_OFFER_PARSE_LIMIT = 15;
-export const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
 export const OFFER_TEXT_MAX_CHARS = 10_000;
 export const OFFER_TEXT_MIN_CHARS = 80;
+export const DEFAULT_MONTHLY_OFFER_PARSE_LIMIT =
+  getPlanQuotas(getDefaultPlanId()).monthlyUses ?? 0;
+export const DEFAULT_MONTHLY_TOKEN_CAP =
+  getPlanQuotas(getDefaultPlanId()).technicalTokenCap ?? 0;
 
-export function createDefaultOfferQuota(): OfferParserQuota {
+export function createDefaultOfferQuota(planId?: string | null): OfferParserQuota {
+  const quotas = getPlanQuotas(planId || getDefaultPlanId());
+  const limit = quotas.monthlyUses ?? 0;
+  const tokenCap = quotas.technicalTokenCap ?? 0;
   return {
     used: 0,
-    limit: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
-    remaining: DEFAULT_MONTHLY_OFFER_PARSE_LIMIT,
+    limit,
+    remaining: limit,
     tokensUsed: 0,
-    tokenCap: DEFAULT_MONTHLY_TOKEN_CAP,
-    tokensRemaining: DEFAULT_MONTHLY_TOKEN_CAP,
+    tokenCap,
+    tokensRemaining: tokenCap,
   };
 }
 
@@ -82,24 +92,32 @@ export function formatCompactTokenCount(value: number): string {
 }
 
 export function parseUsageDocToQuota(
-  data: Record<string, unknown> | undefined | null
+  data: Record<string, unknown> | undefined | null,
+  planId?: string | null
 ): OfferParserQuota {
+  const planQuotas = getPlanQuotas(planId || getDefaultPlanId());
+  const fallbackLimit = planQuotas.monthlyUses ?? 0;
+  const fallbackTokenCap = planQuotas.technicalTokenCap ?? 0;
   const used =
     typeof data?.offerParsesUsed === "number" && data.offerParsesUsed >= 0
       ? Math.trunc(data.offerParsesUsed)
       : 0;
   const limit =
-    typeof data?.offerParsesLimit === "number" && data.offerParsesLimit > 0
-      ? Math.trunc(data.offerParsesLimit)
-      : DEFAULT_MONTHLY_OFFER_PARSE_LIMIT;
+    planId
+      ? fallbackLimit
+      : typeof data?.offerParsesLimit === "number" && data.offerParsesLimit > 0
+        ? Math.trunc(data.offerParsesLimit)
+        : fallbackLimit;
   const tokensUsed =
     typeof data?.totalTokensUsed === "number" && data.totalTokensUsed >= 0
       ? Math.trunc(data.totalTokensUsed)
       : 0;
   const tokenCap =
-    typeof data?.monthlyTokenCap === "number" && data.monthlyTokenCap > 0
-      ? Math.trunc(data.monthlyTokenCap)
-      : DEFAULT_MONTHLY_TOKEN_CAP;
+    planId
+      ? fallbackTokenCap
+      : typeof data?.monthlyTokenCap === "number" && data.monthlyTokenCap > 0
+        ? Math.trunc(data.monthlyTokenCap)
+        : fallbackTokenCap;
 
   const requestsExceeded = used >= limit;
   const tokensExceeded = tokensUsed >= tokenCap;
@@ -210,16 +228,25 @@ function resolveOfferEndpoint(fnName: string, apiPath: string): string {
  * Shared across parseJobOffer, matchJobOffer, and validateCvAgainstOffer.
  */
 export async function fetchCurrentOfferQuota(): Promise<OfferParserQuota> {
-  const fallback = createDefaultOfferQuota();
-
   const uid = auth?.currentUser?.uid;
-  if (!uid || !db) return fallback;
+  if (!uid || !db) return createDefaultOfferQuota();
 
+  let effectivePlan = getDefaultPlanId();
+  try {
+    const userSnap = await getDoc(doc(db, "users", uid));
+    if (userSnap.exists()) {
+      effectivePlan = resolveEffectivePlan(userSnap.data() as Record<string, unknown>);
+    }
+  } catch {
+    // Fall back to default plan if user doc read fails
+  }
+
+  const fallback = createDefaultOfferQuota(effectivePlan);
   try {
     const period = getCurrentPeriodKey();
     const snap = await getDoc(doc(db, "users", uid, "usage", period));
     if (!snap.exists()) return fallback;
-    return parseUsageDocToQuota(snap.data() as Record<string, unknown>);
+    return parseUsageDocToQuota(snap.data() as Record<string, unknown>, effectivePlan);
   } catch {
     return fallback;
   }

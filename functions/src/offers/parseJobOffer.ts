@@ -15,23 +15,23 @@ import {
   ParsedJobOffer,
 } from "./offerSchema";
 import {
+  AI_KEY_SECRETS,
   buildRequirementsFromParsedOfferBackend,
   CACHE_TTL_MS,
   computeCompositeHash,
   consumeMonthlyQuota,
   DEFAULT_MODEL,
-  DEFAULT_MONTHLY_PARSE_LIMIT,
-  DEFAULT_MONTHLY_TOKEN_CAP,
   FIRESTORE_DATABASE_ID,
   formatBackendQuotaExceededMessage,
   getCurrentPeriodKey,
+  isGeminiRateLimitError,
   normalizeAndValidateAlignment,
   normalizeTailoredSummary,
-  parsePositiveInt,
   preCheckMonthlyQuota,
   readCurrentQuotaSummary,
   resolveAllowedOrigins,
-  resolveGeminiApiKey,
+  resolveGeminiApiKeyForPlan,
+  resolveUserPlanQuotaLimits,
   sanitizeVaultMatchSummary,
   verifyOfferRequestAuth,
 } from "./offerAiInfra";
@@ -89,6 +89,7 @@ export const parseJobOffer = onRequest(
     maxInstances: 10,
     timeoutSeconds: 45,
     memory: "256MiB",
+    secrets: AI_KEY_SECRETS,
   },
   async (req, res) => {
     if (req.method !== "POST") {
@@ -118,14 +119,7 @@ export const parseJobOffer = onRequest(
 
     const db = getFirestore(admin.app(), FIRESTORE_DATABASE_ID);
     const period = getCurrentPeriodKey();
-    const monthlyParseLimit = parsePositiveInt(
-      process.env.MONTHLY_OFFER_PARSE_LIMIT,
-      DEFAULT_MONTHLY_PARSE_LIMIT
-    );
-    const monthlyTokenCap = parsePositiveInt(
-      process.env.MONTHLY_OFFER_TOKEN_CAP,
-      DEFAULT_MONTHLY_TOKEN_CAP
-    );
+    const { effectivePlan, monthlyParseLimit, monthlyTokenCap } = await resolveUserPlanQuotaLimits(db, uid);
 
     const usageRef = db
       .collection("users")
@@ -219,12 +213,14 @@ export const parseJobOffer = onRequest(
     }
 
     // 5. Layer 3: Structured Outputs extraction (+ optional match) via @google/genai
-    const apiKey = resolveGeminiApiKey();
-    if (!apiKey || apiKey.toUpperCase() === "MY_GEMINI_API_KEY") {
-      res.status(503).json({
-        code: "GEMINI_API_KEY_MISSING",
+    const { apiKey, keyTier } = resolveGeminiApiKeyForPlan(effectivePlan);
+    if (!apiKey) {
+      res.status(keyTier === "free" ? 429 : 503).json({
+        code: keyTier === "free" ? "AI_RATE_LIMITED" : "GEMINI_API_KEY_MISSING",
         error:
-          "El servicio de análisis con IA no está configurado. Puedes completar los campos manualmente.",
+          keyTier === "free"
+            ? "La cuota gratuita de IA está temporalmente saturada. Espera unos minutos, completa los campos manualmente o actualiza a Pro/Power."
+            : "El servicio de análisis con IA no está configurado. Puedes completar los campos manualmente.",
       });
       return;
     }
@@ -299,6 +295,16 @@ export const parseJobOffer = onRequest(
           : promptTokens + outputTokens;
     } catch (llmErr) {
       console.error("[parseJobOffer] LLM extraction failed:", llmErr);
+      if (isGeminiRateLimitError(llmErr)) {
+        res.status(429).json({
+          code: "AI_RATE_LIMITED",
+          error:
+            keyTier === "free"
+              ? "Se alcanzó el límite temporal del plan gratuito. Espera unos instantes o actualiza a Pro/Power."
+              : "Límite temporal de peticiones de IA alcanzado. Reintenta en unos segundos.",
+        });
+        return;
+      }
       res.status(502).json({
         code: "LLM_EXTRACTION_FAILED",
         error:

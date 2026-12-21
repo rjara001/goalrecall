@@ -325,6 +325,20 @@ export function docToUserProfile(raw: Record<string, unknown>, uid: string): Use
       : [],
     authProvider: resolveSanitizedAuthProvider(raw.authProvider),
     plan: raw.plan === "pro" ? "pro" : "free",
+    planOverride: typeof raw.planOverride === "string" ? raw.planOverride : null,
+    stripeCustomerId: typeof raw.stripeCustomerId === "string" ? raw.stripeCustomerId : null,
+    stripeSubscriptionId:
+      typeof raw.stripeSubscriptionId === "string" ? raw.stripeSubscriptionId : null,
+    stripePriceId: typeof raw.stripePriceId === "string" ? raw.stripePriceId : null,
+    subscriptionStatus:
+      typeof raw.subscriptionStatus === "string"
+        ? (raw.subscriptionStatus as UserProfile["subscriptionStatus"])
+        : null,
+    cancelAtPeriodEnd: Boolean(raw.cancelAtPeriodEnd),
+    currentPeriodEnd:
+      raw.currentPeriodEnd != null ? timestampToMillis(raw.currentPeriodEnd) : null,
+    paymentFailedAt:
+      raw.paymentFailedAt != null ? timestampToMillis(raw.paymentFailedAt) : null,
     createdAt: timestampToMillis(raw.createdAt),
   };
 }

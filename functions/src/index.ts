@@ -10,6 +10,12 @@ import {
   syncCustomAgent,
   validateAgentId,
 } from "./myfeedinClient";
+import {
+  AI_KEY_SECRETS,
+  isGeminiRateLimitError,
+  resolveGeminiApiKeyForPlan,
+  resolveUserPlanQuotaLimits,
+} from "./offers/offerAiInfra";
 
 dotenv.config();
 
@@ -248,6 +254,7 @@ export const apiExtractCv = onRequest(
     maxInstances: 10,
     timeoutSeconds: 60,
     memory: "256MiB",
+    secrets: AI_KEY_SECRETS,
   },
   async (req, res) => {
     // 1. Mandatory Firebase Auth verification
@@ -260,8 +267,10 @@ export const apiExtractCv = onRequest(
     }
 
     const idToken = authHeader.split("Bearer ")[1].trim();
+    let uid: string;
     try {
-      await admin.auth().verifyIdToken(idToken);
+      const decoded = await admin.auth().verifyIdToken(idToken);
+      uid = decoded.uid;
     } catch (authErr) {
       res.status(401).json({
         error: "Token de autenticación inválido o expirado.",
@@ -280,19 +289,17 @@ export const apiExtractCv = onRequest(
     }
 
     const cleanText = textContent.length > 15000 ? textContent.substring(0, 15000) : textContent;
-    const rawKey = process.env.GEMINI_API_KEY;
-    let apiKey = typeof rawKey === "string" ? rawKey.trim() : "";
-    if (
-      (apiKey.startsWith('"') && apiKey.endsWith('"')) ||
-      (apiKey.startsWith("'") && apiKey.endsWith("'"))
-    ) {
-      apiKey = apiKey.slice(1, -1).trim();
-    }
+    const db = getFirestore(FIRESTORE_DATABASE_ID);
+    const { effectivePlan } = await resolveUserPlanQuotaLimits(db, uid);
+    const { apiKey, keyTier } = resolveGeminiApiKeyForPlan(effectivePlan);
 
-    if (!apiKey || apiKey.toUpperCase() === "MY_GEMINI_API_KEY") {
-      res.status(503).json({
-        code: "GEMINI_API_KEY_MISSING",
-        error: "La clave del análisis inteligente no está configurada. Revísala en Settings > Secrets.",
+    if (!apiKey) {
+      res.status(keyTier === "free" ? 429 : 503).json({
+        code: keyTier === "free" ? "AI_RATE_LIMITED" : "GEMINI_API_KEY_MISSING",
+        error:
+          keyTier === "free"
+            ? "La cuota gratuita de IA está temporalmente saturada. Puedes usar el lector local o actualizar a Pro/Power."
+            : "La clave del análisis inteligente no está configurada. Revísala en Settings > Secrets.",
       });
       return;
     }
@@ -517,17 +524,23 @@ Devuelve estrictamente un JSON válido y conciso conforme al schema.`;
         ? 401
         : upper.includes("PERMISSION_DENIED")
           ? 403
-          : upper.includes("RESOURCE_EXHAUSTED")
+          : isGeminiRateLimitError(geminiErr)
             ? 429
             : upper.includes("NOT_FOUND")
               ? 404
               : 502;
       console.warn(`Error en Gemini AI Cloud Function (HTTP ${status}):`, msg.slice(0, 240));
       res.status(status).json({
-        code: isAuth ? "GEMINI_API_KEY_INVALID" : "GEMINI_UPSTREAM_ERROR",
+        code: isAuth
+          ? "GEMINI_API_KEY_INVALID"
+          : status === 429
+            ? "AI_RATE_LIMITED"
+            : "GEMINI_UPSTREAM_ERROR",
         error: isAuth
           ? "La clave configurada para el análisis inteligente no es válida. Verifícala en Settings > Secrets."
-          : "Error en el servicio de análisis inteligente. Puedes reintentar o usar el lector local.",
+          : status === 429
+            ? "Se alcanzó el límite temporal de peticiones de IA. Espera unos instantes o usa el lector local."
+            : "Error en el servicio de análisis inteligente. Puedes reintentar o usar el lector local.",
       });
     }
   }
@@ -646,6 +659,11 @@ export { sendAuthEmail } from "./email/sendAuthEmail";
 export { parseJobOffer } from "./offers/parseJobOffer";
 export { matchJobOffer } from "./offers/matchJobOffer";
 export { validateCvAgainstOffer } from "./offers/validateCvAgainstOffer";
+export {
+  stripeCheckoutSession,
+  stripeBillingPortal,
+  stripeWebhook,
+} from "./billing/stripeBilling";
 
 
 

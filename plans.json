@@ -1,0 +1,151 @@
+{
+  "$schema": "../engineering-playbooks/blueprints/billing-stripe-firebase/plans.schema.json",
+  "version": "1.1.0",
+  "defaultPlanId": "free",
+  "plans": {
+    "free": {
+      "planId": "free",
+      "displayName": "Free",
+      "isPaid": false,
+      "aiKeyTier": "free",
+      "stripePriceIds": {
+        "monthly": null,
+        "yearly": null
+      },
+      "quotas": {
+        "monthlyUses": 15,
+        "technicalTokenCap": 75000,
+        "rateLimitPerMinute": 10,
+        "resourceLimits": {
+          "maxOffers": 25,
+          "maxExperiences": 50
+        }
+      },
+      "entitlements": {
+        "aiOfferParse": true,
+        "aiOfferMatch": true,
+        "aiCvValidation": true,
+        "unlimitedAiQuota": false,
+        "prioritySupport": false
+      },
+      "degradationPolicy": {
+        "onPastDue": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onCanceled": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onUnpaid": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onIncompleteExpired": {
+          "action": "ignore",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        }
+      }
+    },
+    "pro": {
+      "planId": "pro",
+      "displayName": "Pro",
+      "isPaid": true,
+      "aiKeyTier": "paid",
+      "stripePriceIds": {
+        "monthly": "STRIPE_PRICE_ID_PRO_MONTHLY",
+        "yearly": "STRIPE_PRICE_ID_PRO_YEARLY"
+      },
+      "quotas": {
+        "monthlyUses": 144,
+        "technicalTokenCap": 720000,
+        "rateLimitPerMinute": 60,
+        "resourceLimits": {
+          "maxOffers": null,
+          "maxExperiences": null
+        }
+      },
+      "entitlements": {
+        "aiOfferParse": true,
+        "aiOfferMatch": true,
+        "aiCvValidation": true,
+        "unlimitedAiQuota": true,
+        "prioritySupport": true
+      },
+      "degradationPolicy": {
+        "onPastDue": {
+          "action": "grace_period",
+          "gracePeriodDays": 7,
+          "fallbackPlanId": "free"
+        },
+        "onCanceled": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onUnpaid": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onIncompleteExpired": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        }
+      }
+    },
+    "power": {
+      "planId": "power",
+      "displayName": "Power",
+      "isPaid": true,
+      "aiKeyTier": "paid",
+      "stripePriceIds": {
+        "monthly": "STRIPE_PRICE_ID_POWER_MONTHLY",
+        "yearly": "STRIPE_PRICE_ID_POWER_YEARLY"
+      },
+      "quotas": {
+        "monthlyUses": 468,
+        "technicalTokenCap": 2340000,
+        "rateLimitPerMinute": 120,
+        "resourceLimits": {
+          "maxOffers": null,
+          "maxExperiences": null
+        }
+      },
+      "entitlements": {
+        "aiOfferParse": true,
+        "aiOfferMatch": true,
+        "aiCvValidation": true,
+        "unlimitedAiQuota": true,
+        "prioritySupport": true
+      },
+      "degradationPolicy": {
+        "onPastDue": {
+          "action": "grace_period",
+          "gracePeriodDays": 7,
+          "fallbackPlanId": "free"
+        },
+        "onCanceled": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onUnpaid": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        },
+        "onIncompleteExpired": {
+          "action": "downgrade",
+          "gracePeriodDays": 0,
+          "fallbackPlanId": "free"
+        }
+      }
+    }
+  }
+}

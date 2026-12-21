@@ -32,6 +32,7 @@ import {
   validateCvAgainstOfferWithAi,
 } from "../services/offerAiParser";
 import { useOfferAiQuota } from "../hooks/useOfferAiQuota";
+import { useBilling } from "../../../hooks/useBilling";
 import { AiQuotaModal } from "./AiQuotaModal";
 import { OfferQuotaBadge } from "./OfferQuotaBadge";
 import { buildCanonicalCvDocumentForOffer } from "../services/offerToCvExportBridge";
@@ -232,14 +233,16 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setWorkspaceError(null);
   }, [currentOffer?.id]);
 
+  const billing = useBilling(user);
+
   const entitlements = useMemo(
     () =>
       getOfferEntitlements({
-        plan: user?.plan,
+        plan: billing.effectivePlan === "pro" ? "pro" : "free",
         offers,
         targetOfferId: currentOffer?.id,
       }),
-    [user?.plan, offers, currentOffer?.id]
+    [billing.effectivePlan, offers, currentOffer?.id]
   );
 
   const handleCreateOffer = async (
@@ -1226,11 +1229,13 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         onClose={closeQuotaModal}
         quota={quota}
         context={quotaModalContext}
-        userPlan={user?.plan}
+        userPlan={billing.effectivePlan === "pro" ? "pro" : "free"}
+        billingState={billing}
         userEmail={user?.email}
         language={language}
         onRefresh={() => void handleRefreshQuota()}
         isRefreshing={isRefreshingQuota}
+        onManageSubscription={billing.openBillingPortal}
         onUseFreeLocalMatch={() => {
           if (!currentOffer || !computedForCurrent) return;
           const reqs =

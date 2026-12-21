@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Info, AlertTriangle, Lock, Loader2 } from "lucide-react";
 import { BrandLogo } from "./components/BrandLogo";
 import { Navbar } from "./components/Navbar";
@@ -14,14 +14,18 @@ import { OffersView } from "./components/OffersView";
 import { ConsistencyAuditView } from "./components/ConsistencyAuditView";
 import { ParallelTimelineView } from "./components/ParallelTimelineView";
 import { AppModals } from "./components/AppModals";
+import { ProUpgradeModal } from "./components/ProUpgradeModal";
 import { AppFooter } from "./components/AppFooter";
 import { MyfeedinWidget } from "./components/MyfeedinWidget";
+import { saveProWaitlistEmailFirestore } from "./utils/firestore/repository";
+import { formatFirestoreUiError } from "./utils/firestore/errors";
 import { useI18n } from "./i18n";
 import { APP_VERSION as FALLBACK_APP_VERSION } from "./constants/version";
 import { useToast } from "./hooks/useToast";
 import { ActiveView, useAppRouting } from "./hooks/useAppRouting";
 import { useAppModals } from "./hooks/useAppModals";
 import { useWorkspaceData } from "./hooks/useWorkspaceData";
+import { useBilling } from "./hooks/useBilling";
 import { AuditEntityRef, Product } from "./types";
 import {
   computeAuditSummaryStats,
@@ -55,6 +59,25 @@ export default function App() {
     onLoggedOutNavigate: handleLoggedOutNavigate,
     shouldRedirectLandingToQuarters: routing.shouldRedirectLandingToQuarters,
   });
+
+  const billing = useBilling(workspace.user, workspace.setUser);
+  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [planProEmail, setPlanProEmail] = useState("");
+  const [planProEmailSaved, setPlanProEmailSaved] = useState(false);
+  const [planProEmailError, setPlanProEmailError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (workspace.user?.email && !planProEmail) {
+      setPlanProEmail(workspace.user.email);
+    }
+  }, [workspace.user?.email, planProEmail]);
+
+  useEffect(() => {
+    if (billing.checkoutSuccessBanner) {
+      showToast("¡Suscripción completada! Actualizando tu plan Pro...", "success");
+      billing.dismissCheckoutSuccessBanner();
+    }
+  }, [billing.checkoutSuccessBanner, billing.dismissCheckoutSuccessBanner, showToast]);
 
   const handleGoToQuartersTimeline = () => {
     if (!workspace.user) {
@@ -220,6 +243,8 @@ export default function App() {
           onOpenSettings={() => modals.setIsSettingsOpen(true)}
           onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
           onOpenProfile={() => modals.setIsAuthOpen(true)}
+          onOpenPlans={() => setIsPlanModalOpen(true)}
+          onOpenBillingPortal={billing.openBillingPortal}
           onLogout={workspace.handleLogout}
           isMobileOpen={isMobileSidebarOpen}
           onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -237,6 +262,7 @@ export default function App() {
           onOpenSettings={() => modals.setIsSettingsOpen(true)}
           onOpenShareModal={() => modals.setIsShareModalOpen(true)}
           onOpenAvatarModal={() => modals.setIsAvatarModalOpen(true)}
+          onOpenPlans={() => setIsPlanModalOpen(true)}
           onLogout={workspace.handleLogout}
           user={workspace.user}
           unreadInboxCount={workspace.unreadInboxCount}
@@ -897,6 +923,38 @@ export default function App() {
         cvExportOffer={modals.cvExportOffer}
         onCloseCvExport={modals.closeCvExport}
         onExportToast={showToast}
+      />
+
+      <ProUpgradeModal
+        isOpen={isPlanModalOpen}
+        onClose={() => {
+          setIsPlanModalOpen(false);
+          setPlanProEmailSaved(false);
+          setPlanProEmailError(null);
+        }}
+        proEmail={planProEmail}
+        onProEmailChange={setPlanProEmail}
+        proEmailSaved={planProEmailSaved}
+        proEmailError={planProEmailError}
+        onSaveProEmail={async (email) => {
+          if (!email || !email.includes("@")) return;
+          setPlanProEmailError(null);
+          try {
+            await saveProWaitlistEmailFirestore(email);
+            setPlanProEmailSaved(true);
+          } catch (err) {
+            setPlanProEmailError(
+              formatFirestoreUiError(
+                err,
+                "No se pudo registrar tu correo. Intenta de nuevo."
+              )
+            );
+          }
+        }}
+        onOpenBillingPortal={billing.openBillingPortal}
+        onRequireAuth={() => modals.setIsAuthOpen(true)}
+        billingState={billing}
+        language={language}
       />
 
       {toast && (

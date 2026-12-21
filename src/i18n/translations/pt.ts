@@ -50,6 +50,7 @@ export const pt: TranslationSchema = {
     inbox: "Caixa de Entrada",
     offers: "Vagas & Match",
     features: "Recursos",
+    pricing: "Planos",
     docs: "Documentação",
     publicView: "Visão Pública",
     importCv: "Importar CV",

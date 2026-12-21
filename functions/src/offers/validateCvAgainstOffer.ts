@@ -11,22 +11,22 @@ import {
   OfferParserQuota,
 } from "./offerSchema";
 import {
+  AI_KEY_SECRETS,
   CACHE_TTL_MS,
   computeCompositeHash,
   consumeMonthlyQuota,
   DEFAULT_MODEL,
-  DEFAULT_MONTHLY_PARSE_LIMIT,
-  DEFAULT_MONTHLY_TOKEN_CAP,
   FIRESTORE_DATABASE_ID,
   formatBackendQuotaExceededMessage,
   getCurrentPeriodKey,
+  isGeminiRateLimitError,
   normalizeAndValidateCvValidation,
   normalizeRequirementsInput,
-  parsePositiveInt,
   preCheckMonthlyQuota,
   readCurrentQuotaSummary,
   resolveAllowedOrigins,
-  resolveGeminiApiKey,
+  resolveGeminiApiKeyForPlan,
+  resolveUserPlanQuotaLimits,
   sanitizeCvSnapshotForValidation,
   verifyOfferRequestAuth,
 } from "./offerAiInfra";
@@ -105,6 +105,7 @@ export const validateCvAgainstOffer = onRequest(
     maxInstances: 10,
     timeoutSeconds: 45,
     memory: "256MiB",
+    secrets: AI_KEY_SECRETS,
   },
   async (req, res) => {
     if (req.method !== "POST") {
@@ -169,16 +170,9 @@ export const validateCvAgainstOffer = onRequest(
     });
 
     const modelName = (process.env.OFFER_PARSER_MODEL || DEFAULT_MODEL).trim();
-    const monthlyLimit = parsePositiveInt(
-      process.env.MONTHLY_OFFER_PARSE_LIMIT,
-      DEFAULT_MONTHLY_PARSE_LIMIT
-    );
-    const monthlyTokenCap = parsePositiveInt(
-      process.env.MONTHLY_OFFER_TOKEN_CAP,
-      DEFAULT_MONTHLY_TOKEN_CAP
-    );
-
     const db = getFirestore(FIRESTORE_DATABASE_ID);
+    const { effectivePlan, monthlyParseLimit: monthlyLimit, monthlyTokenCap } =
+      await resolveUserPlanQuotaLimits(db, uid);
     const periodKey = getCurrentPeriodKey();
     const usageRef = db
       .collection("users")
@@ -238,13 +232,14 @@ export const validateCvAgainstOffer = onRequest(
       return;
     }
 
-    let apiKey: string;
-    try {
-      apiKey = resolveGeminiApiKey();
-    } catch (cfgErr) {
-      console.error("[validateCvAgainstOffer] Missing Gemini API key:", cfgErr);
-      res.status(500).json({
-        error: "El servicio de validación de CV con IA no está configurado.",
+    const { apiKey, keyTier } = resolveGeminiApiKeyForPlan(effectivePlan);
+    if (!apiKey) {
+      res.status(keyTier === "free" ? 429 : 503).json({
+        code: keyTier === "free" ? "AI_RATE_LIMITED" : "GEMINI_API_KEY_MISSING",
+        error:
+          keyTier === "free"
+            ? "La cuota gratuita de IA está temporalmente saturada. Espera unos minutos o actualiza a Pro/Power."
+            : "El servicio de validación de CV con IA no está configurado.",
       });
       return;
     }
@@ -302,6 +297,16 @@ export const validateCvAgainstOffer = onRequest(
       });
     } catch (llmErr) {
       console.error("[validateCvAgainstOffer] LLM validation failed:", llmErr);
+      if (isGeminiRateLimitError(llmErr)) {
+        res.status(429).json({
+          code: "AI_RATE_LIMITED",
+          error:
+            keyTier === "free"
+              ? "Se alcanzó el límite temporal del plan gratuito. Espera unos instantes o actualiza a Pro/Power."
+              : "Límite temporal de peticiones de IA alcanzado. Reintenta en unos segundos.",
+        });
+        return;
+      }
       res.status(502).json({
         error:
           "No pudimos validar el CV contra la oferta en este momento. Inténtalo de nuevo.",

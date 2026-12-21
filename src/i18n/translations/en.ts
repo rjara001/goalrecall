@@ -48,6 +48,7 @@ export const en: TranslationSchema = {
     inbox: "Inbox",
     offers: "Offers & Match",
     features: "Features",
+    pricing: "Pricing",
     docs: "Documentation",
     publicView: "Public View",
     importCv: "Import CV",

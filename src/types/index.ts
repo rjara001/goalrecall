@@ -160,6 +160,32 @@ export type SkillCategory =
   | "Metodologías"
   | (string & {});
 
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused";
+
+export interface BillingState {
+  tier: string;
+  effectivePlan: string;
+  subscriptionStatus: SubscriptionStatus | null;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
+  hasActiveCustomer: boolean;
+  isPastDue: boolean;
+}
+
+export interface BillingActions {
+  startCheckout: (priceId: string, tier?: string) => Promise<void>;
+  openBillingPortal: () => Promise<void>;
+  refreshBillingState: () => Promise<void>;
+}
+
 export interface UserProfile {
   id: string;
   username?: string; // Custom public handle (e.g. "rjara001" for goalrecall/u/rjara001)
@@ -175,7 +201,15 @@ export interface UserProfile {
   availabilityStatus?: string;
   skills: { name: string; category: SkillCategory }[];
   authProvider?: "google" | "password" | "github" | "linkedin" | "custom";
-  plan?: "free" | "pro"; // Default "free"
+  plan?: "free" | "pro" | "power"; // Default "free"
+  planOverride?: string | null;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  stripePriceId?: string | null;
+  subscriptionStatus?: SubscriptionStatus | null;
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: number | null;
+  paymentFailedAt?: number | null;
   aiUsage?: AiUsageRecord;
   isDemoUser?: boolean;
   isCustom?: boolean;

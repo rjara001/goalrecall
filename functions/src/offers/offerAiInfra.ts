@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Request, Response } from "firebase-functions/v2/https";
+import { defineSecret } from "firebase-functions/params";
 import * as admin from "firebase-admin";
 import { DocumentReference, FieldValue, Firestore } from "firebase-admin/firestore";
 import {
@@ -22,16 +23,54 @@ import {
   VaultMatchSummary,
 } from "./offerSchema";
 
+import {
+  AiKeyResolution,
+  getDefaultPlanId,
+  getPlanQuotas,
+  resolveAiApiKeyForPlan,
+  resolveEffectivePlan,
+} from "../billing/plans";
+
+export const geminiApiKeyFree = defineSecret("GEMINI_API_KEY_FREE");
+export const geminiApiKeyPaid = defineSecret("GEMINI_API_KEY_PAID");
+export const AI_KEY_SECRETS = [geminiApiKeyFree, geminiApiKeyPaid];
+
 export const FIRESTORE_DATABASE_ID =
   process.env.FIRESTORE_DATABASE_ID ||
   "ai-studio-captainslog-2d448140-c80d-412d-8afd-b58de12e4181";
 
 export const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-export const DEFAULT_MONTHLY_PARSE_LIMIT = 15;
-export const DEFAULT_MONTHLY_TOKEN_CAP = 75_000;
 export const MIN_AI_TAILORED_SUMMARY_CHARS = 20;
 export const MAX_AI_TAILORED_SUMMARY_CHARS = 800;
+
+export interface ResolvedQuotaLimits {
+  effectivePlan: string;
+  monthlyParseLimit: number;
+  monthlyTokenCap: number;
+}
+
+export async function resolveUserPlanQuotaLimits(
+  db: Firestore,
+  uid: string
+): Promise<ResolvedQuotaLimits> {
+  const defaultPlanId = getDefaultPlanId();
+  let effectivePlan = defaultPlanId;
+  try {
+    const userSnap = await db.collection("users").doc(uid).get();
+    if (userSnap.exists) {
+      effectivePlan = resolveEffectivePlan(userSnap.data());
+    }
+  } catch (err) {
+    console.warn("[offerAiInfra] Could not read user plan, falling back to default:", err);
+  }
+  const quotas = getPlanQuotas(effectivePlan);
+  return {
+    effectivePlan,
+    monthlyParseLimit: quotas.monthlyUses ?? Number.MAX_SAFE_INTEGER,
+    monthlyTokenCap: quotas.technicalTokenCap ?? Number.MAX_SAFE_INTEGER,
+  };
+}
 
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://goalrecall.com",
@@ -58,16 +97,39 @@ export function parsePositiveInt(raw: string | undefined, fallback: number): num
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : fallback;
 }
 
+export function resolveGeminiApiKeyForPlan(
+  effectivePlan?: string | null,
+  env: Record<string, string | undefined> = process.env
+): AiKeyResolution {
+  const resolution = resolveAiApiKeyForPlan(effectivePlan, env);
+  console.info("[offerAiInfra] Resolved AI key", {
+    effectivePlan: effectivePlan || getDefaultPlanId(),
+    aiKeyTier: resolution.keyTier,
+    source: resolution.source,
+    keySuffix: resolution.keySuffix || "none",
+  });
+  return resolution;
+}
+
 export function resolveGeminiApiKey(): string {
-  const rawKey = process.env.GEMINI_API_KEY;
-  let apiKey = typeof rawKey === "string" ? rawKey.trim() : "";
-  if (
-    (apiKey.startsWith('"') && apiKey.endsWith('"')) ||
-    (apiKey.startsWith("'") && apiKey.endsWith("'"))
-  ) {
-    apiKey = apiKey.slice(1, -1).trim();
+  return resolveGeminiApiKeyForPlan(getDefaultPlanId()).apiKey;
+}
+
+export function isGeminiRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== "object") {
+    const str = String(err || "").toUpperCase();
+    return str.includes("429") || str.includes("RESOURCE_EXHAUSTED") || str.includes("RATE_LIMIT");
   }
-  return apiKey;
+  const maybeErr = err as { status?: number; code?: number | string; message?: string };
+  if (maybeErr.status === 429 || maybeErr.code === 429) return true;
+  const upper = `${maybeErr.code || ""} ${maybeErr.message || ""}`.toUpperCase();
+  return (
+    upper.includes("RESOURCE_EXHAUSTED") ||
+    upper.includes("RATE_LIMIT") ||
+    upper.includes("RATE LIMIT") ||
+    upper.includes("QUOTA") ||
+    upper.includes("429")
+  );
 }
 
 export function getCurrentPeriodKey(): string {
@@ -78,7 +140,7 @@ export function buildQuotaSummary(
   used: number,
   limit: number,
   tokensUsed = 0,
-  tokenCap = DEFAULT_MONTHLY_TOKEN_CAP
+  tokenCap = getPlanQuotas(getDefaultPlanId()).technicalTokenCap ?? 75_000
 ): OfferParserQuota {
   const safeUsed = Math.max(0, Math.trunc(used));
   const safeLimit = Math.max(1, Math.trunc(limit));
@@ -110,7 +172,7 @@ export function formatBackendQuotaExceededMessage(quota: OfferParserQuota): stri
   const used = quota.used;
   const limit = quota.limit;
   const tokensUsed = quota.tokensUsed ?? 0;
-  const tokenCap = quota.tokenCap ?? DEFAULT_MONTHLY_TOKEN_CAP;
+  const tokenCap = quota.tokenCap ?? (getPlanQuotas(getDefaultPlanId()).technicalTokenCap ?? 75_000);
   if (quota.exceededBy === "both") {
     return `Has alcanzado el límite mensual de procesamientos (${used}/${limit}) y de tokens (${tokensUsed.toLocaleString("es-ES")}/${tokenCap.toLocaleString("es-ES")}).`;
   }
@@ -165,7 +227,7 @@ export async function verifyOfferRequestAuth(
 export async function readCurrentQuotaSummary(
   usageRef: DocumentReference,
   monthlyParseLimit: number,
-  monthlyTokenCap = DEFAULT_MONTHLY_TOKEN_CAP
+  monthlyTokenCap: number
 ): Promise<OfferParserQuota> {
   const usageSnap = await usageRef.get();
   const usageData = usageSnap.data();
@@ -173,19 +235,11 @@ export async function readCurrentQuotaSummary(
     typeof usageData?.offerParsesUsed === "number"
       ? usageData.offerParsesUsed
       : 0;
-  const limit =
-    typeof usageData?.offerParsesLimit === "number"
-      ? usageData.offerParsesLimit
-      : monthlyParseLimit;
   const tokensUsed =
     typeof usageData?.totalTokensUsed === "number"
       ? usageData.totalTokensUsed
       : 0;
-  const tokenCap =
-    typeof usageData?.monthlyTokenCap === "number"
-      ? usageData.monthlyTokenCap
-      : monthlyTokenCap;
-  return buildQuotaSummary(used, limit, tokensUsed, tokenCap);
+  return buildQuotaSummary(used, monthlyParseLimit, tokensUsed, monthlyTokenCap);
 }
 
 export interface QuotaCheckResult {
@@ -202,21 +256,13 @@ export async function preCheckMonthlyQuota(
   const preData = preUsageSnap.data();
   const preUsed =
     typeof preData?.offerParsesUsed === "number" ? preData.offerParsesUsed : 0;
-  const preLimit =
-    typeof preData?.offerParsesLimit === "number"
-      ? preData.offerParsesLimit
-      : monthlyParseLimit;
   const preTokens =
     typeof preData?.totalTokensUsed === "number" ? preData.totalTokensUsed : 0;
-  const preTokenCap =
-    typeof preData?.monthlyTokenCap === "number"
-      ? preData.monthlyTokenCap
-      : monthlyTokenCap;
 
-  const exceeded = preUsed >= preLimit || preTokens >= preTokenCap;
+  const exceeded = preUsed >= monthlyParseLimit || preTokens >= monthlyTokenCap;
   return {
     exceeded,
-    quota: buildQuotaSummary(preUsed, preLimit, preTokens, preTokenCap),
+    quota: buildQuotaSummary(preUsed, monthlyParseLimit, preTokens, monthlyTokenCap),
   };
 }
 
@@ -246,18 +292,10 @@ export async function consumeMonthlyQuota(params: {
     const data = snap.data();
     const currentUsed =
       typeof data?.offerParsesUsed === "number" ? data.offerParsesUsed : 0;
-    const currentLimit =
-      typeof data?.offerParsesLimit === "number"
-        ? data.offerParsesLimit
-        : monthlyParseLimit;
     const currentTokens =
       typeof data?.totalTokensUsed === "number" ? data.totalTokensUsed : 0;
-    const currentTokenCap =
-      typeof data?.monthlyTokenCap === "number"
-        ? data.monthlyTokenCap
-        : monthlyTokenCap;
 
-    if (currentUsed >= currentLimit || currentTokens >= currentTokenCap) {
+    if (currentUsed >= monthlyParseLimit || currentTokens >= monthlyTokenCap) {
       throw new Error("MONTHLY_QUOTA_EXCEEDED");
     }
 
@@ -265,11 +303,11 @@ export async function consumeMonthlyQuota(params: {
       tx.set(usageRef, {
         period,
         offerParsesUsed: 1,
-        offerParsesLimit: currentLimit,
+        offerParsesLimit: monthlyParseLimit,
         promptTokensUsed: promptTokens,
         outputTokensUsed: outputTokens,
         totalTokensUsed: totalTokens,
-        monthlyTokenCap: currentTokenCap,
+        monthlyTokenCap: monthlyTokenCap,
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else {
@@ -278,17 +316,17 @@ export async function consumeMonthlyQuota(params: {
         promptTokensUsed: FieldValue.increment(promptTokens),
         outputTokensUsed: FieldValue.increment(outputTokens),
         totalTokensUsed: FieldValue.increment(totalTokens),
-        offerParsesLimit: currentLimit,
-        monthlyTokenCap: currentTokenCap,
+        offerParsesLimit: monthlyParseLimit,
+        monthlyTokenCap: monthlyTokenCap,
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
 
     return buildQuotaSummary(
       currentUsed + 1,
-      currentLimit,
+      monthlyParseLimit,
       currentTokens + totalTokens,
-      currentTokenCap
+      monthlyTokenCap
     );
   });
 }

@@ -64,6 +64,7 @@ export interface TranslationSchema {
     inbox: string;
     offers: string;
     features: string;
+    pricing: string;
     docs: string;
     publicView: string;
     importCv: string;

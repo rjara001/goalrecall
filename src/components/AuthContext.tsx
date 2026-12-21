@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext } from "react";
 import { UserProfile } from "../types";
+import { startCheckoutSession } from "../services/billingService";
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -29,33 +30,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setUser(null);
   };
 
-  const upgradeToPro = async (priceId: string, tenantId?: string): Promise<string | null> => {
-    try {
-      const data = await fetch("/stripe/checkout-session", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          priceId,
-          tier: "pro",
-          tenantId, // Asegurar que se envía al backend
-          successUrl: `${window.location.origin}/admin?tab=billing&session=success`,
-          cancelUrl: `${window.location.origin}/pricing`,
-        }),
-      });
-      
-      if (!data.ok) throw new Error("Network response was not ok");
-      const result = await data.json();
-      if (result.url) {
-        window.location.href = result.url;
-        return result.url;
-      }
-      return null;
-    } catch (err) {
-      console.error("Upgrade error:", err);
-      throw err;
-    }
+  const upgradeToPro = async (priceId: string): Promise<string | null> => {
+    return startCheckoutSession({
+      priceId,
+      tier: "pro",
+      successUrl: `${window.location.origin}/?session=success`,
+      cancelUrl: `${window.location.origin}/?session=canceled`,
+    });
   };
 
   return <AuthContext.Provider value={{ user, login, logout, upgradeToPro }}>{children}</AuthContext.Provider>;

@@ -36,6 +36,9 @@ import {
   isFindingDismissed,
   runConsistencyAudit,
 } from "../utils/consistencyAudit";
+import { deriveBillingState } from "../services/billingService";
+import { getPlanDefinition, getPlanQuotas } from "../utils/plans";
+import { useOfferAiQuota } from "../features/offers/hooks/useOfferAiQuota";
 import {
   AUDIT_AI_COOLDOWN_MS,
   checkCanUseAuditAi,
@@ -184,7 +187,13 @@ export const ConsistencyAuditView: React.FC<ConsistencyAuditViewProps> = ({
     [allFindings, dismissals]
   );
 
-  const plan = user.plan === "pro" ? "pro" : "free";
+  const billingState = deriveBillingState(user);
+  const activePlanDef = getPlanDefinition(billingState.effectivePlan);
+  const activePlanMonthlyLimit =
+    getPlanQuotas(billingState.effectivePlan).monthlyUses ??
+    MAX_FREE_MONTHLY_AUDIT_AI_USES;
+  const { quota: monthlyAiQuota } = useOfferAiQuota();
+  const plan = billingState.effectivePlan === "free" ? "free" : "pro";
   const quotaState = useMemo(
     () => checkCanUseAuditAi(plan, nowMs, auditAiQuota),
     [plan, nowMs, auditAiQuota]
@@ -395,9 +404,8 @@ export const ConsistencyAuditView: React.FC<ConsistencyAuditViewProps> = ({
                 Revisión conceptual con IA
               </span>
               <span className="font-mono text-[12px] text-text-secondary tabular-nums">
-                {plan === "pro"
-                  ? "Plan Pro"
-                  : `${quotaState.usage.count}/${MAX_FREE_MONTHLY_AUDIT_AI_USES} mes`}
+                {activePlanDef.displayName} · {monthlyAiQuota.used}/
+                {monthlyAiQuota.limit || activePlanMonthlyLimit}
               </span>
             </div>
 

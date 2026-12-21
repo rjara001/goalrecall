@@ -3,13 +3,18 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
+  CreditCard,
   Crown,
   RefreshCw,
   Sparkles,
   X,
 } from "lucide-react";
-import { OfferParserQuota, UserProfile } from "../../../types";
+import { BillingState, OfferParserQuota, UserProfile } from "../../../types";
 import { ProUpgradeModal } from "../../../components/ProUpgradeModal";
+import {
+  openBillingPortalSession,
+  startCheckoutSession,
+} from "../../../services/billingService";
 import { saveProWaitlistEmailFirestore } from "../../../utils/firestore/repository";
 import { formatFirestoreUiError } from "../../../utils/firestore/errors";
 import { AiQuotaModalContext } from "../hooks/useOfferAiQuota";
@@ -25,12 +30,14 @@ export interface AiQuotaModalProps {
   quota: OfferParserQuota;
   context?: AiQuotaModalContext;
   userPlan?: UserProfile["plan"];
+  billingState?: BillingState;
   userEmail?: string | null;
   language?: string;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   onUseFreeLocalMatch?: () => void;
   onBuyExtraAttempts?: () => void;
+  onManageSubscription?: () => Promise<void>;
 }
 
 function getCurrentPeriodAndResetLabel(isEn: boolean): {
@@ -60,14 +67,21 @@ export const AiQuotaModal: React.FC<AiQuotaModalProps> = ({
   quota,
   context = "overview",
   userPlan = "free",
+  billingState,
   userEmail = "",
   language = "es",
   onRefresh,
   isRefreshing = false,
   onUseFreeLocalMatch,
   onBuyExtraAttempts,
+  onManageSubscription,
 }) => {
   const isEn = language === "en";
+  const effectivePlan = billingState?.effectivePlan || userPlan;
+  const isProCustomer =
+    effectivePlan === "pro" ||
+    (Boolean(billingState?.hasActiveCustomer) && billingState?.effectivePlan !== "free");
+  const [isOpeningPortal, setIsOpeningPortal] = useState(false);
   const exhausted = isOfferQuotaExhausted(quota);
   const nearLimit = isOfferQuotaNearLimit(quota);
   const exceededBy = resolveQuotaExceededBy(quota);
@@ -383,7 +397,37 @@ export const AiQuotaModal: React.FC<AiQuotaModalProps> = ({
                     {isEn ? "Buy extra uses" : "Comprar más usos"}
                   </button>
                 )}
-                {userPlan !== "pro" && (
+                {(isProCustomer && billingState?.hasActiveCustomer) && (
+                  <button
+                    type="button"
+                    disabled={isOpeningPortal}
+                    onClick={async () => {
+                      setIsOpeningPortal(true);
+                      try {
+                        if (onManageSubscription) {
+                          await onManageSubscription();
+                        } else {
+                          await openBillingPortalSession();
+                        }
+                      } finally {
+                        setIsOpeningPortal(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-panel hover:bg-accent-subtle border border-border-strong text-text-primary text-[12.5px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <CreditCard className="w-3.5 h-3.5" />
+                    <span>
+                      {isOpeningPortal
+                        ? isEn
+                          ? "Opening..."
+                          : "Abriendo..."
+                        : isEn
+                          ? "Manage subscription"
+                          : "Gestionar suscripción"}
+                    </span>
+                  </button>
+                )}
+                {!isProCustomer && (
                   <button
                     type="button"
                     onClick={() => {
@@ -415,6 +459,12 @@ export const AiQuotaModal: React.FC<AiQuotaModalProps> = ({
         proEmailSaved={proEmailSaved}
         proEmailError={proEmailError}
         onSaveProEmail={handleSaveProEmail}
+        billingState={billingState}
+        language={language}
+        onUpgradeToPro={async () => {
+          await startCheckoutSession({ tier: "pro" });
+        }}
+        onOpenBillingPortal={onManageSubscription}
       />
     </>
   );

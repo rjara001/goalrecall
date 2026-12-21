@@ -6,6 +6,7 @@ import { LANDING_SECTIONS } from "../i18n/landingLocales";
 import { LandingHeroPlayground } from "./landing/LandingHeroPlayground";
 import { LandingCapabilitiesSection } from "./landing/LandingCapabilitiesSection";
 import { LandingFirstMateAndWorkflow } from "./landing/LandingFirstMateAndWorkflow";
+import { LandingPricingSection } from "./landing/LandingPricingSection";
 import { LandingProofAndFooter } from "./landing/LandingProofAndFooter";
 
 interface LandingPageProps {
@@ -88,6 +89,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       />
 
       <LandingFirstMateAndWorkflow onEnterPublicDeck={onEnterPublicDeck} />
+
+      <LandingPricingSection
+        id="pricing"
+        user={user}
+        onOpenAuth={onOpenAuth}
+        onEnterQuarters={onEnterQuarters}
+      />
 
       <LandingProofAndFooter
         onOpenAuth={onOpenAuth}

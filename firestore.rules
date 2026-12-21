@@ -100,7 +100,9 @@ service cloud.firestore {
       && data.keys().hasOnly([
         'id', 'username', 'name', 'email', 'avatar', 'title', 'bio', 'location',
         'github', 'linkedin', 'socialLinks', 'availabilityStatus',
-        'skills', 'authProvider', 'plan', 'createdAt', 'updatedAt'
+        'skills', 'authProvider', 'plan', 'createdAt', 'updatedAt',
+        'planOverride', 'stripeCustomerId', 'stripeSubscriptionId', 'stripePriceId',
+        'subscriptionStatus', 'cancelAtPeriodEnd', 'currentPeriodEnd', 'paymentFailedAt'
       ])
       && data.id == userId
       && isValidId(data.id)
@@ -662,6 +664,37 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function billingFieldsUnchanged() {
+      let protectedKeys = [
+        'tier',
+        'plan',
+        'planOverride',
+        'stripeCustomerId',
+        'stripeSubscriptionId',
+        'stripePriceId',
+        'subscriptionStatus',
+        'cancelAtPeriodEnd',
+        'currentPeriodEnd',
+        'paymentFailedAt'
+      ];
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedKeys);
+    }
+
+    function billingFieldsAbsentOnCreate(data) {
+      let protectedKeys = [
+        'tier',
+        'planOverride',
+        'stripeCustomerId',
+        'stripeSubscriptionId',
+        'stripePriceId',
+        'subscriptionStatus',
+        'cancelAtPeriodEnd',
+        'currentPeriodEnd',
+        'paymentFailedAt'
+      ];
+      return !data.keys().hasAny(protectedKeys);
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -673,12 +706,14 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && incoming().plan == 'free'
+        && billingFieldsAbsentOnCreate(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
       allow update: if isOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
+        && billingFieldsUnchanged()
         && incoming().id == existing().id
         && incoming().authProvider == existing().authProvider
         && incoming().plan == existing().plan
@@ -1099,6 +1134,14 @@ service cloud.firestore {
     // Accessed exclusively by Cloud Functions via firebase-admin.
     // -------------------------------------------------------------------------
     match /parsedOfferCache/{hash} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Stripe Webhook Idempotency Events (/stripeEvents/{eventId})
+    // Accessed exclusively by Cloud Functions via firebase-admin.
+    // -------------------------------------------------------------------------
+    match /stripeEvents/{eventId} {
       allow read, write: if false;
     }
   }

@@ -4,6 +4,13 @@ import { AiUsageRecord, UserProfile, WorkExperience } from "../../../types";
 import { useI18n } from "../../../i18n";
 import { MAX_FREE_MONTHLY_AI_USES } from "../../../utils/storage";
 import { ProUpgradeModal } from "../../../components/ProUpgradeModal";
+import {
+  deriveBillingState,
+  openBillingPortalSession,
+  startCheckoutSession,
+} from "../../../services/billingService";
+import { getPlanDefinition, getPlanQuotas } from "../../../utils/plans";
+import { useOfferAiQuota } from "../../offers/hooks/useOfferAiQuota";
 import { CvSavedResult, useCvUpload } from "../hooks/useCvUpload";
 import { CvDropzone } from "./CvDropzone";
 import { CvProcessingState } from "./CvProcessingState";
@@ -33,6 +40,11 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
   onCvSaved,
 }) => {
   const { t } = useI18n();
+  const billingState = deriveBillingState(currentUser);
+  const activePlanDef = getPlanDefinition(billingState.effectivePlan);
+  const planMonthlyLimit =
+    getPlanQuotas(billingState.effectivePlan).monthlyUses ?? MAX_FREE_MONTHLY_AI_USES;
+  const { quota: monthlyAiQuota } = useOfferAiQuota({ loadOnMount: isOpen });
   const state = useCvUpload({
     isOpen,
     onClose,
@@ -80,17 +92,19 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
                 >
                   <Zap
                     className={`w-3 h-3 ${
-                      state.aiUsage.count >= MAX_FREE_MONTHLY_AI_USES
+                      monthlyAiQuota.used >= (monthlyAiQuota.limit || planMonthlyLimit)
                         ? "text-accent"
                         : "text-text-secondary"
                     }`}
                   />
                   <span>
-                    {state.aiUsage.count} / {MAX_FREE_MONTHLY_AI_USES} AI
+                    {monthlyAiQuota.used} / {monthlyAiQuota.limit || planMonthlyLimit} AI
                   </span>
-                  <span className="text-accent font-semibold underline ml-0.5">
-                    Pro
-                  </span>
+                  {billingState.effectivePlan === "free" && (
+                    <span className="text-accent font-semibold underline ml-0.5">
+                      {activePlanDef.displayName}
+                    </span>
+                  )}
                 </button>
               </div>
               <p className="text-[13px] text-text-secondary">{t.cv.modalSubtitle}</p>
@@ -273,6 +287,13 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
         proEmailSaved={state.proEmailSaved}
         proEmailError={state.proEmailError}
         onSaveProEmail={state.handleSaveProEmail}
+        billingState={billingState}
+        onOpenBillingPortal={async () => {
+          await openBillingPortalSession();
+        }}
+        onUpgradeToPro={async () => {
+          await startCheckoutSession({ tier: "pro" });
+        }}
       />
     </div>
   );
