@@ -181,8 +181,12 @@ export interface BillingState {
 }
 
 export interface BillingActions {
-  startCheckout: (priceId: string, tier?: string) => Promise<void>;
-  openBillingPortal: () => Promise<void>;
+  startCheckout: (
+    priceId: string,
+    tier?: string,
+    billingCycle?: "monthly" | "yearly"
+  ) => Promise<void>;
+  openBillingPortal: (targetPriceId?: string) => Promise<void>;
   refreshBillingState: () => Promise<void>;
 }
 

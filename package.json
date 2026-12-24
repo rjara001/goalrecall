@@ -18,7 +18,8 @@
     "emulators:autoclean": "node scripts/preflight-ports.mjs --auto-clean auth firestore hub logging && firebase emulators:start --only auth,firestore",
     "emulators:all:autoclean": "node scripts/preflight-ports.mjs --auto-clean auth firestore functions ui hub logging && firebase emulators:start --only auth,firestore,functions,ui",
     "check:ports": "node scripts/check-ports.mjs",
-    "kill-emulators": "pkill -f 'cloud-firestore-emulator' && pkill -f 'firebase emulators:start' && sleep 2 && echo 'Emulator processes killed'"
+    "emulators:kill": "node ../scripts/kill-project-ports.mjs goalrecall",
+    "kill-emulators": "node ../scripts/kill-project-ports.mjs goalrecall"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -50,7 +51,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "eslint": "^10.15.0",
     "firebase-tools": "^15.35.0",
     "tailwindcss": "^4.3.3",

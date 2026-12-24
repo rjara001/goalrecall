@@ -76,6 +76,10 @@
         "function": "stripeBillingPortal"
       },
       {
+        "source": "/api/stripe/sync-subscription",
+        "function": "stripeSyncSubscription"
+      },
+      {
         "source": "/api/stripe/webhook",
         "function": "stripeWebhook"
       },

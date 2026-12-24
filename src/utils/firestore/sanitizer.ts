@@ -324,7 +324,8 @@ export function docToUserProfile(raw: Record<string, unknown>, uid: string): Use
       ? (raw.skills as { name: string; category: string }[])
       : [],
     authProvider: resolveSanitizedAuthProvider(raw.authProvider),
-    plan: raw.plan === "pro" ? "pro" : "free",
+    plan:
+      raw.plan === "pro" || raw.plan === "power" ? raw.plan : "free",
     planOverride: typeof raw.planOverride === "string" ? raw.planOverride : null,
     stripeCustomerId: typeof raw.stripeCustomerId === "string" ? raw.stripeCustomerId : null,
     stripeSubscriptionId:

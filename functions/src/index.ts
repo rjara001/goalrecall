@@ -662,6 +662,7 @@ export { validateCvAgainstOffer } from "./offers/validateCvAgainstOffer";
 export {
   stripeCheckoutSession,
   stripeBillingPortal,
+  stripeSyncSubscription,
   stripeWebhook,
 } from "./billing/stripeBilling";
 

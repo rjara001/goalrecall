@@ -49,6 +49,10 @@ jobs:
           VITE_MYFEEDIN_PROJECT_ID: ${{ secrets.VITE_MYFEEDIN_PROJECT_ID }}
           VITE_MYFEEDIN_SHOWCASE_PROJECT_ID: ${{ secrets.VITE_MYFEEDIN_SHOWCASE_PROJECT_ID }}
           VITE_MYFEEDIN_SCRIPT_URL: ${{ secrets.VITE_MYFEEDIN_SCRIPT_URL }}
+          VITE_STRIPE_PRICE_ID_PRO_MONTHLY: ${{ secrets.VITE_STRIPE_PRICE_ID_PRO_MONTHLY }}
+          VITE_STRIPE_PRICE_ID_PRO_YEARLY: ${{ secrets.VITE_STRIPE_PRICE_ID_PRO_YEARLY }}
+          VITE_STRIPE_PRICE_ID_POWER_MONTHLY: ${{ secrets.VITE_STRIPE_PRICE_ID_POWER_MONTHLY }}
+          VITE_STRIPE_PRICE_ID_POWER_YEARLY: ${{ secrets.VITE_STRIPE_PRICE_ID_POWER_YEARLY }}
         run: bun run build
 
       - name: Install Functions Dependencies & Build Functions
@@ -77,6 +81,12 @@ jobs:
           MYFEEDIN_BASE_URL=${{ secrets.MYFEEDIN_BASE_URL }}
           MYFEEDIN_PROJECT_ID=${{ secrets.MYFEEDIN_PROJECT_ID }}
           MYFEEDIN_API_KEY=${{ secrets.MYFEEDIN_API_KEY }}
+          STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET=${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PRICE_ID_PRO_MONTHLY=${{ secrets.VITE_STRIPE_PRICE_ID_PRO_MONTHLY }}
+          STRIPE_PRICE_ID_PRO_YEARLY=${{ secrets.VITE_STRIPE_PRICE_ID_PRO_YEARLY }}
+          STRIPE_PRICE_ID_POWER_MONTHLY=${{ secrets.VITE_STRIPE_PRICE_ID_POWER_MONTHLY }}
+          STRIPE_PRICE_ID_POWER_YEARLY=${{ secrets.VITE_STRIPE_PRICE_ID_POWER_YEARLY }}
           EOF
 
       - name: Deploy Firestore Rules to Firebase

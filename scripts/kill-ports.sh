@@ -17,7 +17,7 @@ for key in ['ui','auth','firestore','functions','storage','hub','logging']:
 " 2>/dev/null))
 fi
 
-for port in "${ports[@]:-4000 4200 5201 8080 9000 9100 4400}"; do
+for port in "${ports[@]:-4100 4150 4160 5101 8180 9198 9199}"; do
     echo -n "Puerto $port: "
     pids=$(lsof -i TCP:$port -sTCP:LISTEN -t 2>/dev/null)
     

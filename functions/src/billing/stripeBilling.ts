@@ -96,6 +96,39 @@ async function resolveUserDocRefByCustomerOrMeta(
   return null;
 }
 
+async function syncSubscriptionToUserDoc(
+  userRef: admin.firestore.DocumentReference,
+  sub: Stripe.Subscription,
+  customerId: string | undefined
+): Promise<void> {
+  const status = sub.status as SubscriptionStatus;
+  const stripePriceId = sub.items?.data?.[0]?.price?.id || null;
+  const resolvedTier = stripePriceId
+    ? resolveTierFromPriceId(stripePriceId) || sub.metadata?.tier || "pro"
+    : sub.metadata?.tier || "pro";
+  const periodEndTs = unixSecondsToTimestamp(extractSubscriptionPeriodEnd(sub));
+  const isScheduledCancel = Boolean(sub.cancel_at_period_end || sub.cancel_at);
+
+  const updatePayload: Record<string, unknown> = {
+    stripeCustomerId: customerId || null,
+    stripeSubscriptionId: sub.id,
+    ...(stripePriceId ? { stripePriceId } : {}),
+    subscriptionStatus: status,
+    cancelAtPeriodEnd: status === "canceled" ? false : isScheduledCancel,
+    ...(periodEndTs ? { currentPeriodEnd: periodEndTs } : {}),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  if (status === "active" || status === "trialing") {
+    updatePayload.plan = resolvedTier;
+    updatePayload.paymentFailedAt = null;
+  } else if (status === "canceled") {
+    updatePayload.plan = getDefaultPlanId();
+  }
+
+  await userRef.set(updatePayload, { merge: true });
+}
+
 export interface ProcessStripeEventDeps {
   db: Firestore;
   stripe?: Stripe;
@@ -213,31 +246,7 @@ export async function processStripeEvent(
         );
         if (userRef) {
           targetUserId = userRef.id;
-          const status = sub.status as SubscriptionStatus;
-          const stripePriceId = sub.items?.data?.[0]?.price?.id || null;
-          const resolvedTier = stripePriceId
-            ? resolveTierFromPriceId(stripePriceId) || sub.metadata?.tier || "pro"
-            : sub.metadata?.tier || "pro";
-          const periodEndTs = unixSecondsToTimestamp(
-            extractSubscriptionPeriodEnd(sub)
-          );
-
-          const updatePayload: Record<string, unknown> = {
-            stripeCustomerId: customerId || null,
-            stripeSubscriptionId: sub.id,
-            ...(stripePriceId ? { stripePriceId } : {}),
-            subscriptionStatus: status,
-            cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
-            ...(periodEndTs ? { currentPeriodEnd: periodEndTs } : {}),
-            updatedAt: FieldValue.serverTimestamp(),
-          };
-
-          if (status === "active" || status === "trialing") {
-            updatePayload.plan = resolvedTier;
-            updatePayload.paymentFailedAt = null;
-          }
-
-          await userRef.set(updatePayload, { merge: true });
+          await syncSubscriptionToUserDoc(userRef, sub, customerId);
         }
         break;
       }
@@ -305,8 +314,29 @@ export async function processStripeEvent(
         );
         if (userRef) {
           targetUserId = userRef.id;
+          let stripePriceId: string | null = null;
+          let resolvedTier: string | null = null;
+          const lines = invoice.lines?.data || [];
+          for (const line of lines) {
+            const candidatePriceId =
+              (line as unknown as { price?: { id?: string } })?.price?.id ||
+              (line as unknown as { pricing?: { price_details?: { price?: string } } })
+                ?.pricing?.price_details?.price ||
+              null;
+            if (candidatePriceId) {
+              const tier = resolveTierFromPriceId(candidatePriceId);
+              if (tier) {
+                stripePriceId = candidatePriceId;
+                resolvedTier = tier;
+                break;
+              }
+            }
+          }
+
           await userRef.set(
             {
+              ...(resolvedTier ? { plan: resolvedTier } : {}),
+              ...(stripePriceId ? { stripePriceId } : {}),
               subscriptionStatus: "active",
               paymentFailedAt: null,
               updatedAt: FieldValue.serverTimestamp(),
@@ -414,11 +444,35 @@ export const stripeCheckoutSession = onRequest(
       const authUser = await admin.auth().getUser(uid);
       const customerEmail = authUser.email || (typeof userData.email === "string" ? userData.email : undefined);
 
+      let resolvedCustomerId = existingCustomerId;
+      if (!resolvedCustomerId && customerEmail) {
+        const existingCustomers = await stripe.customers.list({
+          email: customerEmail,
+          limit: 1,
+        });
+        if (existingCustomers.data[0]) {
+          resolvedCustomerId = existingCustomers.data[0].id;
+        } else {
+          const createdCustomer = await stripe.customers.create({
+            email: customerEmail,
+            metadata: { userId: uid },
+          });
+          resolvedCustomerId = createdCustomer.id;
+        }
+        await db.collection("users").doc(uid).set(
+          {
+            stripeCustomerId: resolvedCustomerId,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
         line_items: [{ price: requestedPriceId, quantity: 1 }],
-        ...(existingCustomerId
-          ? { customer: existingCustomerId }
+        ...(resolvedCustomerId
+          ? { customer: resolvedCustomerId }
           : customerEmail
             ? { customer_email: customerEmail }
             : {}),
@@ -470,15 +524,32 @@ export const stripeBillingPortal = onRequest(
     if (!uid) return;
 
     try {
-      const { returnUrl } = (req.body || {}) as { returnUrl?: string };
+      const { returnUrl, targetPriceId } = (req.body || {}) as {
+        returnUrl?: string;
+        targetPriceId?: string;
+      };
       if (!isAllowedRedirectUrl(returnUrl)) {
         res.status(400).json({ error: "returnUrl no permitida." });
         return;
       }
 
+      const requestedTargetPriceId =
+        typeof targetPriceId === "string" ? targetPriceId.trim() : "";
+      if (requestedTargetPriceId) {
+        const allowedPrices = getAllowedStripePriceIds();
+        if (
+          !allowedPrices.includes(requestedTargetPriceId) ||
+          !resolveTierFromPriceId(requestedTargetPriceId)
+        ) {
+          res.status(400).json({ error: "targetPriceId inválido o no configurado." });
+          return;
+        }
+      }
+
       const db = getFirestore(FIRESTORE_DATABASE_ID);
       const userSnap = await db.collection("users").doc(uid).get();
-      const customerId = userSnap.data()?.stripeCustomerId;
+      const userData = userSnap.data() || {};
+      const customerId = userData.stripeCustomerId;
 
       if (typeof customerId !== "string" || !customerId.trim()) {
         res.status(400).json({ error: "No active Stripe customer" });
@@ -486,15 +557,226 @@ export const stripeBillingPortal = onRequest(
       }
 
       const stripe = resolveStripeClient();
+      let flowData: Stripe.BillingPortal.SessionCreateParams.FlowData | undefined;
+
+      if (requestedTargetPriceId) {
+        const subIdFromDoc =
+          typeof userData.stripeSubscriptionId === "string"
+            ? userData.stripeSubscriptionId.trim()
+            : "";
+        let activeSub: Stripe.Subscription | null = null;
+
+        if (subIdFromDoc) {
+          try {
+            const retrieved = await stripe.subscriptions.retrieve(subIdFromDoc);
+            if (retrieved.status === "active" || retrieved.status === "trialing") {
+              activeSub = retrieved;
+            }
+          } catch {
+            // Fall back to listing active subscriptions for customer
+          }
+        }
+
+        if (!activeSub) {
+          const list = await stripe.subscriptions.list({
+            customer: customerId.trim(),
+            status: "active",
+            limit: 1,
+          });
+          activeSub = list.data[0] ?? null;
+        }
+
+        const itemId = activeSub?.items?.data?.[0]?.id;
+        if (activeSub && itemId) {
+          flowData = {
+            type: "subscription_update_confirm",
+            subscription_update_confirm: {
+              subscription: activeSub.id,
+              items: [
+                {
+                  id: itemId,
+                  price: requestedTargetPriceId,
+                  quantity: 1,
+                },
+              ],
+            },
+            after_completion: {
+              type: "redirect",
+              redirect: {
+                return_url: returnUrl,
+              },
+            },
+          };
+        }
+      }
+
       const portalSession = await stripe.billingPortal.sessions.create({
         customer: customerId.trim(),
         return_url: returnUrl,
+        ...(flowData ? { flow_data: flowData } : {}),
       });
 
       res.status(200).json({ url: portalSession.url });
     } catch (err) {
       console.error("[stripeBillingPortal] Error:", err);
-      res.status(500).json({ error: "No se pudo abrir el portal de suscripción." });
+      const rawMessage = err instanceof Error ? err.message : "";
+      const isMissingPortalConfig =
+        rawMessage.toLowerCase().includes("configuration") &&
+        rawMessage.toLowerCase().includes("portal");
+      res.status(isMissingPortalConfig ? 503 : 500).json({
+        error: isMissingPortalConfig
+          ? "El portal de facturación de Stripe no está activado en este entorno (actívalo en Stripe Dashboard > Billing > Customer Portal)."
+          : "No se pudo abrir el portal de suscripción.",
+      });
+    }
+  }
+);
+
+export const stripeSyncSubscription = onRequest(
+  {
+    cors: resolveAllowedOrigins(),
+    invoker: "public",
+    maxInstances: 10,
+    timeoutSeconds: 30,
+    memory: "256MiB",
+  },
+  async (req: Request, res: Response) => {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "Method not allowed" });
+      return;
+    }
+
+    const uid = await verifyOfferRequestAuth(req, res);
+    if (!uid) return;
+
+    try {
+      const { sessionId } = (req.body || {}) as { sessionId?: string };
+      const requestedSessionId =
+        typeof sessionId === "string" ? sessionId.trim() : "";
+
+      const db = getFirestore(FIRESTORE_DATABASE_ID);
+      const userRef = db.collection("users").doc(uid);
+      const userSnap = await userRef.get();
+      const userData = userSnap.data() || {};
+      const stripe = resolveStripeClient();
+
+      let customerId =
+        typeof userData.stripeCustomerId === "string"
+          ? userData.stripeCustomerId.trim()
+          : "";
+
+      if (requestedSessionId) {
+        try {
+          const checkoutSession = await stripe.checkout.sessions.retrieve(
+            requestedSessionId
+          );
+          const sessionOwner =
+            checkoutSession.metadata?.userId ||
+            checkoutSession.client_reference_id;
+          if (sessionOwner === uid) {
+            const sessionCustomer =
+              typeof checkoutSession.customer === "string"
+                ? checkoutSession.customer
+                : checkoutSession.customer?.id;
+            if (sessionCustomer) {
+              customerId = sessionCustomer;
+            }
+            const sessionSubId =
+              typeof checkoutSession.subscription === "string"
+                ? checkoutSession.subscription
+                : checkoutSession.subscription?.id;
+            if (sessionSubId) {
+              const sub = await stripe.subscriptions.retrieve(sessionSubId);
+              await syncSubscriptionToUserDoc(
+                userRef,
+                sub,
+                customerId || undefined
+              );
+              res.status(200).json({
+                synced: true,
+                subscriptionStatus: sub.status,
+                cancelAtPeriodEnd: Boolean(
+                  sub.cancel_at_period_end || sub.cancel_at
+                ),
+              });
+              return;
+            }
+          }
+        } catch (sessionErr) {
+          console.warn(
+            "[stripeSyncSubscription] Could not retrieve checkout session:",
+            sessionErr
+          );
+        }
+      }
+
+      if (!customerId) {
+        const authUser = await admin.auth().getUser(uid);
+        const email =
+          authUser.email ||
+          (typeof userData.email === "string" ? userData.email : undefined);
+        if (email) {
+          const customers = await stripe.customers.list({ email, limit: 5 });
+          for (const cust of customers.data) {
+            const subs = await stripe.subscriptions.list({
+              customer: cust.id,
+              status: "all",
+              limit: 3,
+            });
+            if (subs.data.length > 0) {
+              customerId = cust.id;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!customerId) {
+        res.status(200).json({ synced: false, reason: "no_customer" });
+        return;
+      }
+
+      const list = await stripe.subscriptions.list({
+        customer: customerId,
+        status: "all",
+        limit: 5,
+      });
+
+      const sub =
+        list.data.find(
+          (item) => item.status === "active" || item.status === "trialing"
+        ) ||
+        list.data.find((item) => item.status === "past_due") ||
+        list.data[0] ||
+        null;
+
+      if (sub) {
+        await syncSubscriptionToUserDoc(userRef, sub, customerId);
+        res.status(200).json({
+          synced: true,
+          subscriptionStatus: sub.status,
+          cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end || sub.cancel_at),
+        });
+        return;
+      }
+
+      await userRef.set(
+        {
+          plan: getDefaultPlanId(),
+          subscriptionStatus: "canceled",
+          cancelAtPeriodEnd: false,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      res.status(200).json({
+        synced: true,
+        subscriptionStatus: "canceled",
+        cancelAtPeriodEnd: false,
+      });
+    } catch (err) {
+      console.error("[stripeSyncSubscription] Error:", err);
+      res.status(500).json({ error: "No se pudo sincronizar la suscripción." });
     }
   }
 );

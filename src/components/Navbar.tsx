@@ -275,10 +275,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? "bg-accent-subtle border-border-strong text-accent font-semibold hover:bg-accent/15"
                     : "bg-elevated border-border text-text-secondary font-medium hover:border-border-strong hover:text-text-primary"
                 }`}
-                title={activePlanDef.displayName}
+                title={
+                  isPaidPlan && billingState.cancelAtPeriodEnd
+                    ? `${activePlanDef.displayName} · Cancels at period end`
+                    : activePlanDef.displayName
+                }
               >
                 {isPaidPlan && <Crown className="w-3 h-3" />}
-                {activePlanDef.displayName}
+                <span>{activePlanDef.displayName}</span>
+                {isPaidPlan && billingState.cancelAtPeriodEnd && (
+                  <span className="text-[10px] font-normal text-text-secondary">
+                    · Cancels
+                  </span>
+                )}
               </button>
 
               {/* Primary Action Button: + Nuevo Logro */}

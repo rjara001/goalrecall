@@ -4,8 +4,12 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(scriptDir, "..");
 const registryPath = path.join(os.homedir(), ".ports-registry.json");
+const firebaseConfigPath = path.join(projectRoot, "firebase.json");
 const projectName = "goalrecall";
 const host = "127.0.0.1";
 const autoClean = process.argv.includes("--auto-clean");
@@ -15,13 +19,48 @@ function fail(message) {
   console.error(`[FAIL] ${message}`);
 }
 
-function loadRegistry() {
-  if (!fs.existsSync(registryPath)) {
-    fail(`No existe ${registryPath}`);
+function loadPortsFromFirebaseConfig() {
+  if (!fs.existsSync(firebaseConfigPath)) {
+    fail(`No existe ${registryPath} ni ${firebaseConfigPath}`);
     process.exit(1);
   }
   try {
-    return JSON.parse(fs.readFileSync(registryPath, "utf8"));
+    const firebase = JSON.parse(fs.readFileSync(firebaseConfigPath, "utf8"));
+    const emulators = firebase.emulators ?? {};
+    const ports = {};
+    for (const [service, cfg] of Object.entries(emulators)) {
+      if (cfg && typeof cfg.port === "number") {
+        ports[service] = cfg.port;
+      }
+    }
+    return ports;
+  } catch (error) {
+    fail(`No se pudo leer ${firebaseConfigPath}: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+function loadRegistry() {
+  if (!fs.existsSync(registryPath)) {
+    console.log(`[INFO] No existe ${registryPath}; usando puertos de firebase.json`);
+    return {
+      source: firebaseConfigPath,
+      registry: null,
+      firebasePorts: loadPortsFromFirebaseConfig(),
+    };
+  }
+  try {
+    const registry = JSON.parse(fs.readFileSync(registryPath, "utf8"));
+    const project = registry.projects?.[projectName];
+    if (!project?.firebase) {
+      fail(`${projectName} no está definido en ~/.ports-registry.json`);
+      process.exit(1);
+    }
+    return {
+      source: registryPath,
+      registry,
+      firebasePorts: project.firebase,
+    };
   } catch (error) {
     fail(`No se pudo leer ${registryPath}: ${error.message}`);
     process.exit(1);
@@ -127,25 +166,20 @@ function describeListeners(pids) {
   });
 }
 
-const registry = loadRegistry();
-const project = registry.projects?.[projectName];
-if (!project?.firebase) {
-  fail(`${projectName} no está definido en ~/.ports-registry.json`);
-  process.exit(1);
-}
+const { source, registry, firebasePorts } = loadRegistry();
 
 const targets = services.length > 0 ? services : ["auth", "firestore", "functions", "ui", "hub", "logging"];
 
-console.log(`Preflight de puertos para ${projectName} (${registryPath})`);
+console.log(`Preflight de puertos para ${projectName} (${source})`);
 console.log(autoClean ? "Modo: --auto-clean (termina procesos stale)" : "Modo: solo diagnóstico");
 console.log("");
 
 const conflicts = [];
 
 for (const service of targets) {
-  const port = project.firebase[service];
+  const port = firebasePorts[service];
   if (!port) {
-    fail(`El registro no define firebase.${service} para ${projectName}`);
+    fail(`La configuración no define firebase.${service} para ${projectName}`);
     conflicts.push(service);
     continue;
   }
@@ -160,7 +194,7 @@ for (const service of targets) {
     listeners = [{ pid: null, command: "", project: null }];
   }
 
-  if (autoClean) {
+  if (autoClean && registry) {
     for (const listener of listeners) {
       if (listener.pid && isStaleForPort(listener.command, port, registry)) {
         console.log(

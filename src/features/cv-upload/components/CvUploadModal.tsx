@@ -288,8 +288,17 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
         proEmailError={state.proEmailError}
         onSaveProEmail={state.handleSaveProEmail}
         billingState={billingState}
-        onOpenBillingPortal={async () => {
-          await openBillingPortalSession();
+        onOpenBillingPortal={async (targetPriceId) => {
+          const origin =
+            typeof window !== "undefined" ? window.location.origin : undefined;
+          await openBillingPortalSession(
+            targetPriceId
+              ? {
+                  targetPriceId,
+                  ...(origin ? { returnUrl: `${origin}/?session=success` } : {}),
+                }
+              : undefined
+          );
         }}
         onUpgradeToPro={async () => {
           await startCheckoutSession({ tier: "pro" });

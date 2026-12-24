@@ -50,6 +50,7 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
   const [loadingPlan, setLoadingPlan] = useState<PaidPlanId | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [billingErrorPlan, setBillingErrorPlan] = useState<PaidPlanId | null>(null);
 
   const freePlan = getPlanDefinition("free");
   const proPlan = getPlanDefinition("pro");
@@ -131,6 +132,7 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
 
   const handleFreeAction = () => {
     setBillingError(null);
+    setBillingErrorPlan(null);
     if (!user) {
       onOpenAuth();
       return;
@@ -140,6 +142,7 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
 
   const handlePaidPlanAction = async (planId: PaidPlanId) => {
     setBillingError(null);
+    setBillingErrorPlan(null);
     const selectedPriceId = getSelectedPriceId(planId);
 
     if (!user) {
@@ -155,9 +158,11 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
         const msg = err instanceof Error ? err.message : "";
         if (msg === "UNAUTHENTICATED") {
           setBillingError(p.unauthenticatedSaved);
+          setBillingErrorPlan(planId);
           onOpenAuth();
         } else {
           setBillingError(msg || p.checkoutErrorFallback);
+          setBillingErrorPlan(planId);
         }
       } finally {
         setLoadingPlan(null);
@@ -183,8 +188,10 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
         onOpenAuth();
       } else if (msg === "STRIPE_PRICE_ID_NOT_CONFIGURED") {
         setBillingError(p.stripeNotConfigured);
+        setBillingErrorPlan(planId);
       } else {
         setBillingError(msg || p.checkoutErrorFallback);
+        setBillingErrorPlan(planId);
       }
     } finally {
       setLoadingPlan(null);
@@ -369,22 +376,33 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
             </ul>
           </div>
 
-          <button
-            type="button"
-            disabled={loadingPlan !== null}
-            onClick={() => handlePaidPlanAction("pro")}
-            className="w-full py-2.5 px-4 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-60 text-accent-text font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-          >
-            {loadingPlan === "pro" ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : canOpenPortal ? (
-              <CreditCard className="w-4 h-4" />
-            ) : (
-              <Crown className="w-4 h-4" />
+          <div className="space-y-2.5">
+            {billingError && billingErrorPlan === "pro" && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-[8px] bg-elevated border border-border-strong text-[12px] text-text-primary flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                <span>{billingError}</span>
+              </div>
             )}
-            <span>{getPaidCtaLabel("pro")}</span>
-            {loadingPlan !== "pro" && <ArrowRight className="w-3.5 h-3.5" />}
-          </button>
+            <button
+              type="button"
+              disabled={loadingPlan !== null}
+              onClick={() => handlePaidPlanAction("pro")}
+              className="w-full py-2.5 px-4 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-60 text-accent-text font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              {loadingPlan === "pro" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : canOpenPortal ? (
+                <CreditCard className="w-4 h-4" />
+              ) : (
+                <Crown className="w-4 h-4" />
+              )}
+              <span>{getPaidCtaLabel("pro")}</span>
+              {loadingPlan !== "pro" && <ArrowRight className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
 
         {/* Power Plan Card */}
@@ -447,22 +465,33 @@ export const LandingPricingSection: React.FC<LandingPricingSectionProps> = ({
             </ul>
           </div>
 
-          <button
-            type="button"
-            disabled={loadingPlan !== null}
-            onClick={() => handlePaidPlanAction("power")}
-            className="w-full py-2.5 px-4 rounded-[6px] bg-elevated hover:bg-accent-subtle disabled:opacity-60 border border-border-strong text-text-primary font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {loadingPlan === "power" ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : canOpenPortal ? (
-              <CreditCard className="w-4 h-4" />
-            ) : (
-              <Zap className="w-4 h-4 text-accent" />
+          <div className="space-y-2.5">
+            {billingError && billingErrorPlan === "power" && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-[8px] bg-elevated border border-border-strong text-[12px] text-text-primary flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                <span>{billingError}</span>
+              </div>
             )}
-            <span>{getPaidCtaLabel("power")}</span>
-            {loadingPlan !== "power" && <ArrowRight className="w-3.5 h-3.5" />}
-          </button>
+            <button
+              type="button"
+              disabled={loadingPlan !== null}
+              onClick={() => handlePaidPlanAction("power")}
+              className="w-full py-2.5 px-4 rounded-[6px] bg-elevated hover:bg-accent-subtle disabled:opacity-60 border border-border-strong text-text-primary font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {loadingPlan === "power" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : canOpenPortal ? (
+                <CreditCard className="w-4 h-4" />
+              ) : (
+                <Zap className="w-4 h-4 text-accent" />
+              )}
+              <span>{getPaidCtaLabel("power")}</span>
+              {loadingPlan !== "power" && <ArrowRight className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
       </div>
 

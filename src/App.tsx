@@ -79,6 +79,13 @@ export default function App() {
     }
   }, [billing.checkoutSuccessBanner, billing.dismissCheckoutSuccessBanner, showToast]);
 
+  useEffect(() => {
+    if (billing.billingError) {
+      showToast(billing.billingError, "error");
+      billing.clearBillingError();
+    }
+  }, [billing.billingError, billing.clearBillingError, showToast]);
+
   const handleGoToQuartersTimeline = () => {
     if (!workspace.user) {
       modals.setIsAuthOpen(true);
@@ -951,9 +958,13 @@ export default function App() {
             );
           }
         }}
+        onUpgradeToPro={async () => {
+          await billing.startCheckout("", "pro", "monthly");
+        }}
         onOpenBillingPortal={billing.openBillingPortal}
         onRequireAuth={() => modals.setIsAuthOpen(true)}
         billingState={billing}
+        user={workspace.user}
         language={language}
       />
 

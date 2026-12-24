@@ -119,7 +119,9 @@ export async function startCheckoutSession(params: {
     body: JSON.stringify({
       priceId,
       tier,
-      successUrl: params.successUrl || `${origin}/?session=success`,
+      successUrl:
+        params.successUrl ||
+        `${origin}/?session=success&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: params.cancelUrl || `${origin}/?session=canceled`,
     }),
   });
@@ -137,11 +139,18 @@ export async function startCheckoutSession(params: {
   return null;
 }
 
-export async function openBillingPortalSession(returnUrl?: string): Promise<string | null> {
+export async function openBillingPortalSession(
+  params?: string | { returnUrl?: string; targetPriceId?: string }
+): Promise<string | null> {
   const currentUser = auth?.currentUser;
   if (!currentUser) {
     throw new Error("UNAUTHENTICATED");
   }
+
+  const returnUrl =
+    typeof params === "string" ? params : params?.returnUrl;
+  const targetPriceId =
+    typeof params === "string" ? undefined : params?.targetPriceId?.trim();
 
   const idToken = await currentUser.getIdToken();
   const origin =
@@ -158,7 +167,8 @@ export async function openBillingPortalSession(returnUrl?: string): Promise<stri
       Authorization: `Bearer ${idToken}`,
     },
     body: JSON.stringify({
-      returnUrl: returnUrl || `${origin}/`,
+      returnUrl: returnUrl || `${origin}/?portal=return`,
+      ...(targetPriceId ? { targetPriceId } : {}),
     }),
   });
 
@@ -173,4 +183,30 @@ export async function openBillingPortalSession(returnUrl?: string): Promise<stri
     return data.url;
   }
   return null;
+}
+
+export async function syncBillingSubscription(
+  sessionId?: string
+): Promise<boolean> {
+  const currentUser = auth?.currentUser;
+  if (!currentUser) return false;
+
+  const idToken = await currentUser.getIdToken();
+  const endpoint = resolveBillingEndpoint(
+    "stripeSyncSubscription",
+    "/api/stripe/sync-subscription"
+  );
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify(sessionId ? { sessionId } : {}),
+  });
+
+  if (!response.ok) return false;
+  const data = (await response.json().catch(() => null)) as { synced?: boolean } | null;
+  return Boolean(data?.synced);
 }

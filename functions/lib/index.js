@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.stripeWebhook = exports.stripeBillingPortal = exports.stripeCheckoutSession = exports.validateCvAgainstOffer = exports.matchJobOffer = exports.parseJobOffer = exports.sendAuthEmail = exports.apiMyfeedin = exports.apiExtractCv = void 0;
+exports.stripeWebhook = exports.stripeSyncSubscription = exports.stripeBillingPortal = exports.stripeCheckoutSession = exports.validateCvAgainstOffer = exports.matchJobOffer = exports.parseJobOffer = exports.sendAuthEmail = exports.apiMyfeedin = exports.apiExtractCv = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
 const firestore_1 = require("firebase-admin/firestore");
@@ -566,5 +566,6 @@ Object.defineProperty(exports, "validateCvAgainstOffer", { enumerable: true, get
 var stripeBilling_1 = require("./billing/stripeBilling");
 Object.defineProperty(exports, "stripeCheckoutSession", { enumerable: true, get: function () { return stripeBilling_1.stripeCheckoutSession; } });
 Object.defineProperty(exports, "stripeBillingPortal", { enumerable: true, get: function () { return stripeBilling_1.stripeBillingPortal; } });
+Object.defineProperty(exports, "stripeSyncSubscription", { enumerable: true, get: function () { return stripeBilling_1.stripeSyncSubscription; } });
 Object.defineProperty(exports, "stripeWebhook", { enumerable: true, get: function () { return stripeBilling_1.stripeWebhook; } });
 //# sourceMappingURL=index.js.map

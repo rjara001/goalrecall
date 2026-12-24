@@ -18,6 +18,14 @@ export interface ProUpgradeLocale {
   redirecting: string;
   manageSubscription: string;
   upgradeCta: (planName: string, formattedPrice: string) => string;
+  switchPlanCta: (planName: string, formattedPrice: string) => string;
+  currentPlanBadge: (planName: string) => string;
+  statusActive: string;
+  statusPastDue: string;
+  statusRenewsOn: (date: string) => string;
+  statusCancelsOn: (date: string) => string;
+  statusCancelsAtPeriodEnd: string;
+  paidFooterNote: string;
   waitlistTitle: string;
   waitlistDesc: string;
   waitlistSaved: string;
@@ -50,6 +58,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "Redirigiendo...",
     manageSubscription: "Gestionar suscripción",
     upgradeCta: (planName, price) => `Actualizar a ${planName} (${price})`,
+    switchPlanCta: (planName, price) => `Cambiar a ${planName} (${price})`,
+    currentPlanBadge: (planName) => `Plan actual: ${planName}`,
+    statusActive: "Suscripción activa",
+    statusPastDue: "Pago pendiente · Actualiza tu método de pago",
+    statusRenewsOn: (date) => `Renueva el ${date}`,
+    statusCancelsOn: (date) => `Se cancela el ${date}`,
+    statusCancelsAtPeriodEnd: "Se cancelará al final del periodo",
+    paidFooterNote: "Gestiona o cancela tu suscripción cuando quieras desde el portal.",
     waitlistTitle: "Únete a la lista de espera con acceso preferencial:",
     waitlistDesc: "El pago en línea aún no está activo en este entorno. Déjanos tu correo para avisarte.",
     waitlistSaved: "¡Listo! Registramos tu correo.",
@@ -80,6 +96,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "Redirecting...",
     manageSubscription: "Manage subscription",
     upgradeCta: (planName, price) => `Upgrade to ${planName} (${price})`,
+    switchPlanCta: (planName, price) => `Switch to ${planName} (${price})`,
+    currentPlanBadge: (planName) => `Current plan: ${planName}`,
+    statusActive: "Active subscription",
+    statusPastDue: "Payment past due · Update your payment method",
+    statusRenewsOn: (date) => `Renews on ${date}`,
+    statusCancelsOn: (date) => `Cancels on ${date}`,
+    statusCancelsAtPeriodEnd: "Cancels at period end",
+    paidFooterNote: "Manage or cancel your subscription anytime in the billing portal.",
     waitlistTitle: "Join the early-access waitlist:",
     waitlistDesc: "Online checkout is not active in this environment yet. Leave your email to get notified.",
     waitlistSaved: "Done! Your email has been saved.",
@@ -110,6 +134,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "Redirecionando...",
     manageSubscription: "Gerenciar assinatura",
     upgradeCta: (planName, price) => `Atualizar para ${planName} (${price})`,
+    switchPlanCta: (planName, price) => `Mudar para ${planName} (${price})`,
+    currentPlanBadge: (planName) => `Plano atual: ${planName}`,
+    statusActive: "Assinatura ativa",
+    statusPastDue: "Pagamento pendente · Atualize seu método de pagamento",
+    statusRenewsOn: (date) => `Renova em ${date}`,
+    statusCancelsOn: (date) => `Cancela em ${date}`,
+    statusCancelsAtPeriodEnd: "Cancela ao fim do período",
+    paidFooterNote: "Gerencie ou cancele sua assinatura a qualquer momento no portal.",
     waitlistTitle: "Entre na lista de espera:",
     waitlistDesc: "O pagamento online ainda não está ativo neste ambiente. Deixe seu e-mail.",
     waitlistSaved: "Pronto! Seu e-mail foi registrado.",
@@ -140,6 +172,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "Redirection...",
     manageSubscription: "Gérer l'abonnement",
     upgradeCta: (planName, price) => `Passer à ${planName} (${price})`,
+    switchPlanCta: (planName, price) => `Changer vers ${planName} (${price})`,
+    currentPlanBadge: (planName) => `Offre actuelle : ${planName}`,
+    statusActive: "Abonnement actif",
+    statusPastDue: "Paiement en retard · Mettez à jour votre moyen de paiement",
+    statusRenewsOn: (date) => `Renouvellement le ${date}`,
+    statusCancelsOn: (date) => `Se termine le ${date}`,
+    statusCancelsAtPeriodEnd: "S'annule en fin de période",
+    paidFooterNote: "Gérez ou annulez votre abonnement à tout moment depuis le portail.",
     waitlistTitle: "Rejoignez la liste d'attente :",
     waitlistDesc: "Le paiement en ligne n'est pas encore actif ici. Laissez votre e-mail.",
     waitlistSaved: "C'est fait ! Votre e-mail est enregistré.",
@@ -170,6 +210,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "Weiterleitung...",
     manageSubscription: "Abo verwalten",
     upgradeCta: (planName, price) => `Auf ${planName} upgraden (${price})`,
+    switchPlanCta: (planName, price) => `Zu ${planName} wechseln (${price})`,
+    currentPlanBadge: (planName) => `Aktueller Tarif: ${planName}`,
+    statusActive: "Aktives Abonnement",
+    statusPastDue: "Zahlung überfällig · Zahlungsmethode aktualisieren",
+    statusRenewsOn: (date) => `Verlängert am ${date}`,
+    statusCancelsOn: (date) => `Endet am ${date}`,
+    statusCancelsAtPeriodEnd: "Endet zum Periodenende",
+    paidFooterNote: "Verwalte oder kündige dein Abo jederzeit im Kundenportal.",
     waitlistTitle: "Auf die Warteliste eintragen:",
     waitlistDesc: "Online-Zahlung ist in dieser Umgebung noch nicht aktiv. Hinterlasse deine E-Mail.",
     waitlistSaved: "Erledigt! Deine E-Mail wurde gespeichert.",
@@ -200,6 +248,14 @@ export const PRO_UPGRADE_LOCALES: Record<SupportedLanguage, ProUpgradeLocale> = 
     redirecting: "リダイレクト中...",
     manageSubscription: "サブスクリプション管理",
     upgradeCta: (planName, price) => `${planName} にアップグレード (${price})`,
+    switchPlanCta: (planName, price) => `${planName} に変更 (${price})`,
+    currentPlanBadge: (planName) => `現在のプラン: ${planName}`,
+    statusActive: "有効なサブスクリプション",
+    statusPastDue: "お支払いが保留中 · お支払い方法を更新してください",
+    statusRenewsOn: (date) => `次回更新日: ${date}`,
+    statusCancelsOn: (date) => `解約予定日: ${date}`,
+    statusCancelsAtPeriodEnd: "期間終了時に解約されます",
+    paidFooterNote: "請求ポータルからいつでもプランの変更や解約ができます。",
     waitlistTitle: "ウェイトリストに登録:",
     waitlistDesc: "この環境ではオンライン決済がまだ有効化されていません。メールアドレスをご登録ください。",
     waitlistSaved: "登録が完了しました。",

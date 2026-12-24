@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, CheckCircle2, CreditCard, Crown, Sparkles, X } from "lucide-react";
-import type { BillingState } from "../types";
+import type { BillingState, UserProfile } from "../types";
 import { useI18n, type SupportedLanguage } from "../i18n";
 import { PRO_UPGRADE_LOCALES } from "../i18n/proUpgradeLocales";
 import {
@@ -11,6 +11,7 @@ import {
 } from "../utils/plans";
 import {
   type BillingCycle,
+  deriveBillingState,
   openBillingPortalSession,
   type PaidPlanId,
   resolveFrontendStripePriceId,
@@ -26,13 +27,14 @@ interface ProUpgradeModalProps {
   proEmailError?: string | null;
   onSaveProEmail: (email: string) => Promise<void> | void;
   onUpgradeToPro?: () => Promise<void>;
-  onOpenBillingPortal?: () => Promise<void>;
+  onOpenBillingPortal?: (targetPriceId?: string) => Promise<void>;
   onRequireAuth?: () => void;
   initialPlan?: PaidPlanId;
   initialBillingCycle?: BillingCycle;
   initialError?: string | null;
   isExternalUpgrading?: boolean;
   billingState?: BillingState;
+  user?: UserProfile | null;
   language?: string;
 }
 
@@ -52,11 +54,17 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   initialError,
   isExternalUpgrading = false,
   billingState,
+  user,
   language,
 }) => {
   const { language: ctxLanguage } = useI18n();
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [isSavingEmail, setIsSavingEmail] = useState(false);
+  const resolvedBillingState = useMemo(
+    () => billingState ?? deriveBillingState(user),
+    [billingState, user]
+  );
+  const effectivePlan = resolvedBillingState.effectivePlan;
   const [selectedPlan, setSelectedPlan] = useState<PaidPlanId>(initialPlan || "pro");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     initialBillingCycle || "monthly"
@@ -65,9 +73,17 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    if (initialPlan) setSelectedPlan(initialPlan);
+    if (initialPlan) {
+      setSelectedPlan(initialPlan);
+    } else if (effectivePlan === "power") {
+      setSelectedPlan("power");
+    } else if (effectivePlan === "pro") {
+      setSelectedPlan("power");
+    } else {
+      setSelectedPlan("pro");
+    }
     if (initialBillingCycle) setBillingCycle(initialBillingCycle);
-  }, [isOpen, initialPlan, initialBillingCycle]);
+  }, [isOpen, initialPlan, initialBillingCycle, effectivePlan]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -111,9 +127,35 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       resolveFrontendStripePriceId("yearly", "power")
   );
 
+  const isPaidPlan = effectivePlan === "pro" || effectivePlan === "power";
   const isAlreadyPaid =
-    Boolean(billingState?.hasActiveCustomer) &&
-    (billingState?.effectivePlan === "pro" || billingState?.effectivePlan === "power");
+    Boolean(resolvedBillingState.hasActiveCustomer) && isPaidPlan;
+  const isSwitchingPlan = isAlreadyPaid && selectedPlan !== effectivePlan;
+  const activePlanDef = getPlanDefinition(effectivePlan);
+
+  const formattedPeriodEnd = (() => {
+    if (!resolvedBillingState.currentPeriodEnd) return null;
+    const date = new Date(resolvedBillingState.currentPeriodEnd);
+    if (Number.isNaN(date.getTime())) return null;
+    try {
+      return new Intl.DateTimeFormat(resolvedLang, { dateStyle: "medium" }).format(date);
+    } catch {
+      return date.toLocaleDateString();
+    }
+  })();
+
+  const subscriptionStatusText = (() => {
+    if (!isPaidPlan) return null;
+    if (resolvedBillingState.isPastDue) return copy.statusPastDue;
+    if (resolvedBillingState.cancelAtPeriodEnd) {
+      return formattedPeriodEnd
+        ? copy.statusCancelsOn(formattedPeriodEnd)
+        : copy.statusCancelsAtPeriodEnd;
+    }
+    return formattedPeriodEnd
+      ? copy.statusRenewsOn(formattedPeriodEnd)
+      : copy.statusActive;
+  })();
 
   const features = [
     {
@@ -139,10 +181,17 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     setIsUpgrading(true);
     try {
       if (isAlreadyPaid) {
+        const targetPriceId = isSwitchingPlan ? selectedPriceId || undefined : undefined;
+        const origin =
+          typeof window !== "undefined" ? window.location.origin : "https://goalrecall.com";
         if (onOpenBillingPortal) {
-          await onOpenBillingPortal();
+          await onOpenBillingPortal(targetPriceId);
         } else {
-          await openBillingPortalSession();
+          await openBillingPortalSession(
+            targetPriceId
+              ? { targetPriceId, returnUrl: `${origin}/?session=success` }
+              : undefined
+          );
         }
         return;
       }
@@ -187,14 +236,28 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       >
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent">
+            <div className="w-8 h-8 rounded-[9px] bg-accent-subtle border border-border-strong flex items-center justify-center text-accent shrink-0">
               <Crown className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
-                {copy.title}
-              </h3>
-              <p className="text-[12px] text-text-secondary">{copy.subtitle}</p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-heading text-[18px] leading-[1.2] font-semibold text-text-primary">
+                  {copy.title}
+                </h3>
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] border font-mono text-[11px] font-semibold ${
+                    isPaidPlan
+                      ? "bg-accent-subtle border-border-strong text-accent"
+                      : "bg-panel border-border text-text-secondary"
+                  }`}
+                >
+                  {isPaidPlan && <Crown className="w-2.5 h-2.5" />}
+                  {copy.currentPlanBadge(activePlanDef.displayName)}
+                </span>
+              </div>
+              <p className="text-[12px] text-text-secondary mt-0.5">
+                {subscriptionStatusText || copy.subtitle}
+              </p>
             </div>
           </div>
           <button
@@ -225,67 +288,69 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             </ul>
           </div>
 
-          {!isAlreadyPaid && (
-            <div className="grid grid-cols-2 gap-2 text-[12px]">
-              {(["pro", "power"] as const).map((planId) => {
-                const planDef = getPlanDefinition(planId);
-                const planPricing = getPlanDisplayPricing(planId);
-                const planQuotas = getPlanQuotas(planId);
-                const amount =
-                  billingCycle === "yearly"
-                    ? planPricing.yearlyAmount
-                    : planPricing.monthlyAmount;
-                const isSelected = selectedPlan === planId;
-                return (
-                  <button
-                    key={planId}
-                    type="button"
-                    onClick={() => setSelectedPlan(planId)}
-                    className={`p-3 rounded-[8px] border text-left transition-colors cursor-pointer ${
-                      isSelected
-                        ? "border-accent bg-accent-subtle"
-                        : "border-border bg-panel hover:border-border-strong"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-semibold text-text-primary">
-                      <span>{planDef.displayName}</span>
-                      <span>{formatPlanAmount(amount, planPricing.currency)}</span>
-                    </div>
-                    <div className="text-[11px] text-text-secondary mt-0.5">
-                      {copy.planUsesPerMonth(planQuotas.monthlyUses ?? 0)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
+            {(["pro", "power"] as const).map((planId) => {
+              const planDef = getPlanDefinition(planId);
+              const planPricing = getPlanDisplayPricing(planId);
+              const planQuotas = getPlanQuotas(planId);
+              const amount =
+                billingCycle === "yearly"
+                  ? planPricing.yearlyAmount
+                  : planPricing.monthlyAmount;
+              const isSelected = selectedPlan === planId;
+              const isCurrentPlan = isPaidPlan && effectivePlan === planId;
+              return (
+                <button
+                  key={planId}
+                  type="button"
+                  onClick={() => setSelectedPlan(planId)}
+                  className={`p-3 rounded-[8px] border text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? "border-accent bg-accent-subtle"
+                      : "border-border bg-panel hover:border-border-strong"
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-semibold text-text-primary">
+                    <span className="inline-flex items-center gap-1">
+                      {planDef.displayName}
+                      {isCurrentPlan && (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
+                      )}
+                    </span>
+                    <span>{formatPlanAmount(amount, planPricing.currency)}</span>
+                  </div>
+                  <div className="text-[11px] text-text-secondary mt-0.5">
+                    {copy.planUsesPerMonth(planQuotas.monthlyUses ?? 0)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
-          {!isAlreadyPaid && (
-            <div className="flex items-center gap-2 p-1 rounded-[8px] bg-panel border border-border text-[12px]">
-              <button
-                type="button"
-                onClick={() => setBillingCycle("monthly")}
-                className={`flex-1 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
-                  billingCycle === "monthly"
-                    ? "bg-accent text-accent-text"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {copy.monthly}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCycle("yearly")}
-                className={`flex-1 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
-                  billingCycle === "yearly"
-                    ? "bg-accent text-accent-text"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {copy.yearly}
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-2 p-1 rounded-[8px] bg-panel border border-border text-[12px]">
+            <button
+              type="button"
+              onClick={() => setBillingCycle("monthly")}
+              className={`flex-1 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                billingCycle === "monthly"
+                  ? "bg-accent text-accent-text"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {copy.monthly}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingCycle("yearly")}
+              className={`flex-1 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
+                billingCycle === "yearly"
+                  ? "bg-accent text-accent-text"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {copy.yearly}
+            </button>
+          </div>
 
           {checkoutError && (
             <div
@@ -297,22 +362,55 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           )}
 
           {(selectedPriceId || onUpgradeToPro || isAlreadyPaid) && (
-            <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={isUpgrading || isExternalUpgrading}
-              className="w-full py-2.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-            >
-              {isAlreadyPaid ? <CreditCard className="w-4 h-4" /> : <Crown className="w-4 h-4" />}
-              {isUpgrading || isExternalUpgrading
-                ? copy.redirecting
-                : isAlreadyPaid
-                  ? copy.manageSubscription
-                  : copy.upgradeCta(
-                      selectedPlanDef.displayName,
-                      formatPlanAmount(displayedAmount, selectedPricing.currency)
-                    )}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleCheckout}
+                disabled={isUpgrading || isExternalUpgrading}
+                className="w-full py-2.5 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-text font-semibold text-[13px] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
+                {isAlreadyPaid && !isSwitchingPlan ? (
+                  <CreditCard className="w-4 h-4" />
+                ) : (
+                  <Crown className="w-4 h-4" />
+                )}
+                {isUpgrading || isExternalUpgrading
+                  ? copy.redirecting
+                  : isAlreadyPaid && !isSwitchingPlan
+                    ? copy.manageSubscription
+                    : isAlreadyPaid && effectivePlan === "power"
+                      ? copy.switchPlanCta(
+                          selectedPlanDef.displayName,
+                          formatPlanAmount(displayedAmount, selectedPricing.currency)
+                        )
+                      : copy.upgradeCta(
+                          selectedPlanDef.displayName,
+                          formatPlanAmount(displayedAmount, selectedPricing.currency)
+                        )}
+              </button>
+              {isSwitchingPlan && (
+                <button
+                  type="button"
+                  disabled={isUpgrading || isExternalUpgrading}
+                  onClick={() => {
+                    setCheckoutError(null);
+                    setIsUpgrading(true);
+                    const run = onOpenBillingPortal
+                      ? onOpenBillingPortal()
+                      : openBillingPortalSession();
+                    void run
+                      .catch((err) => {
+                        const msg = err instanceof Error ? err.message : "";
+                        setCheckoutError(msg || copy.errGeneric);
+                      })
+                      .finally(() => setIsUpgrading(false));
+                  }}
+                  className="w-full py-2 rounded-[6px] border border-border bg-panel hover:border-border-strong text-text-secondary hover:text-text-primary font-medium text-[12px] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {copy.manageSubscription}
+                </button>
+              )}
+            </div>
           )}
 
           {!isStripeActive && !isAlreadyPaid && (
@@ -366,8 +464,10 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-border">
-          <span className="text-[12px] text-text-secondary">{copy.footerNote}</span>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
+          <span className="text-[12px] text-text-secondary">
+            {isPaidPlan ? copy.paidFooterNote : copy.footerNote}
+          </span>
           <button
             type="button"
             onClick={onClose}
