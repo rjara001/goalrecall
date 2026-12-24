@@ -90,9 +90,5 @@ jobs:
           npx -y firebase-tools deploy --only functions --project goalrecall-bb4d0 --non-interactive
 
       - name: Deploy Hosting to Firebase Production
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOALRECALL_BB4D0 }}
-          projectId: goalrecall-bb4d0
-          channelId: live
+        run: |
+          npx -y firebase-tools deploy --only hosting --project goalrecall-bb4d0 --non-interactive
