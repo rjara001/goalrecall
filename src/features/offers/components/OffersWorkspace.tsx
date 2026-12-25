@@ -848,6 +848,14 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                   onRefresh={() => void handleRefreshQuota()}
                   isRefreshing={isRefreshingQuota}
                 />
+                <button
+                  type="button"
+                  onClick={() => setIsNewModalOpen(true)}
+                  className="c-btn inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isEn ? "New offer" : "Nueva oferta"}</span>
+                </button>
                 {currentOffer && (
                   <>
                     <label className="sr-only" htmlFor="offer-status-select">
