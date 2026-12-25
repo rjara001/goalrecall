@@ -238,7 +238,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
   const entitlements = useMemo(
     () =>
       getOfferEntitlements({
-        plan: billing.effectivePlan === "pro" ? "pro" : "free",
+        plan: billing.effectivePlan === "free" ? "free" : "pro",
         offers,
         targetOfferId: currentOffer?.id,
       }),
@@ -1229,7 +1229,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
         onClose={closeQuotaModal}
         quota={quota}
         context={quotaModalContext}
-        userPlan={billing.effectivePlan === "pro" ? "pro" : "free"}
+        userPlan={billing.effectivePlan === "free" ? "free" : "pro"}
         billingState={billing}
         userEmail={user?.email}
         language={language}

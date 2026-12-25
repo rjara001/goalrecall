@@ -110,4 +110,33 @@ describe("plans catalog and AI API key routing", () => {
       keySuffix: "5678",
     });
   });
+
+  it("prioritizes valid planOverride over stored plan and subscriptionStatus", () => {
+    assert.equal(
+      resolveEffectivePlan({
+        plan: "free",
+        planOverride: "power",
+      }),
+      "power"
+    );
+
+    assert.equal(
+      resolveEffectivePlan({
+        plan: "pro",
+        planOverride: "power",
+        subscriptionStatus: "canceled",
+      }),
+      "power"
+    );
+
+    // Unknown planOverride falls back to normal plan resolution
+    assert.equal(
+      resolveEffectivePlan({
+        plan: "pro",
+        planOverride: "non-existent",
+        subscriptionStatus: "active",
+      }),
+      "pro"
+    );
+  });
 });
