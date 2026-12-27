@@ -30,8 +30,8 @@ export const OfferLensHeader: React.FC<OfferLensHeaderProps> = ({
       id="offer-flow-step-1"
       className="rounded-[12px] border border-border bg-surface p-4 space-y-3"
     >
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="space-y-1 min-w-0">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+        <div className="space-y-1 flex-1 min-w-0">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-accent/15 text-accent text-[11px]">
               1

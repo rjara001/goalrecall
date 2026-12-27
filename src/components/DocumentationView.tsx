@@ -180,7 +180,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary py-6 sm:py-10 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-[1520px] mx-auto space-y-6">
         {/* Top Utility Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
@@ -391,9 +391,9 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
         </section>
 
         {/* Main Workspace: Sidebar Index + Chapter Body */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
           {/* Grouped Workflow Sidebar */}
-          <aside className="lg:col-span-1">
+          <aside className="min-w-0">
             <div className="lg:sticky lg:top-20 p-3 bg-panel border border-border rounded-[9px] shadow-sm space-y-4">
               <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-text-secondary px-2 pt-1 font-medium">
                 {dl.navTitle}
@@ -452,7 +452,7 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
           </aside>
 
           {/* Active Chapter Detail */}
-          <div className="lg:col-span-3 space-y-6">
+          <div className="min-w-0 space-y-6">
             <article className="p-6 sm:p-8 bg-panel border border-border rounded-[9px] shadow-sm space-y-7">
               {/* Chapter Header */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-border">

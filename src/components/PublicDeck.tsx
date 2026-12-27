@@ -204,7 +204,7 @@ export const PublicDeck: React.FC<PublicDeckProps> = ({
   };
 
   return (
-    <div className="space-y-10 max-w-7xl mx-auto pb-16">
+    <div className="space-y-10 w-full pb-16">
       
       {/* Visitor Preview Guidance Banner */}
       {isVisitorPreview && (

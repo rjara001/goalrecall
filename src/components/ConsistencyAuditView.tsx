@@ -380,7 +380,7 @@ export const ConsistencyAuditView: React.FC<ConsistencyAuditViewProps> = ({
       {/* Header + AI Semantic Review Controls */}
       <section className="bg-panel border border-border rounded-[12px] p-5 lg:p-6 space-y-5 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
+          <div className="space-y-1.5 max-w-4xl">
             <div className="flex items-center gap-2 text-accent">
               <ShieldAlert className="w-5 h-5 shrink-0" />
               <span className="font-mono text-[12px] uppercase tracking-[0.08em] font-medium">

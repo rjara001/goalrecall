@@ -778,7 +778,7 @@ export const OfferCvIntersectionFolio: React.FC<
         </div>
 
         {/* Lateral Margin: Read-only Intersection Signals (NEVER injected into CV) */}
-        <aside className="lg:col-span-4 rounded-[12px] border border-border bg-surface p-4 space-y-4">
+        <aside className="lg:col-span-4 lg:sticky lg:top-20 rounded-[12px] border border-border bg-surface p-4 space-y-4">
           <div className="space-y-1">
             <h4 className="text-[13px] font-semibold text-text-primary">
               {isEn ? "Offer signals" : "Señales de la oferta"}

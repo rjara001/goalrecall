@@ -239,7 +239,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
 
       {/* INTERACTIVE PLAYGROUND (MICRO-SIMULATORS) */}
       <section className="py-12 px-4 sm:px-8 border-b border-border bg-canvas">
-        <div className="max-w-6xl mx-auto space-y-6">
+        <div className="max-w-[1520px] mx-auto space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-text-secondary font-mono text-[12px] font-medium uppercase tracking-[0.08em] mb-1">
@@ -730,7 +730,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
       </section>
 
       {/* FILTER TABS */}
-      <section className="py-10 px-4 sm:px-8 max-w-7xl mx-auto w-full">
+      <section className="py-10 px-4 sm:px-8 max-w-[1520px] mx-auto w-full">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border pb-5">
           <div>
             <h2 className="font-heading text-[22px] font-semibold text-text-primary flex items-center gap-2 tracking-[-0.01em] leading-[1.2]">
@@ -761,7 +761,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
         </div>
 
         {/* FEATURES GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 pt-8">
           {filteredFeatures.map((feat) => {
             const IconComponent = feat.icon;
             return (
@@ -817,7 +817,7 @@ export const FeaturesView: React.FC<FeaturesViewProps> = ({
 
       {/* COMPARISON MATRIX */}
       <section className="py-16 px-4 sm:px-8 border-t border-border bg-panel">
-        <div className="max-w-6xl mx-auto space-y-8">
+        <div className="max-w-[1520px] mx-auto space-y-8">
           <div className="text-center space-y-2">
             <span className="font-mono text-[12px] font-medium text-text-secondary uppercase tracking-[0.08em]">
               {fl.comparison.kicker}

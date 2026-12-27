@@ -6,6 +6,7 @@ import { useI18n } from "../i18n";
 export interface AppFooterProps {
   appVersion: string;
   user: UserProfile | null;
+  fullWidth?: boolean;
   onNavigateView: (view: ActiveView) => void;
   onOpenAuth: () => void;
   onOpenSettings: () => void;
@@ -15,6 +16,7 @@ export interface AppFooterProps {
 export const AppFooter: React.FC<AppFooterProps> = ({
   appVersion,
   user,
+  fullWidth = false,
   onNavigateView,
   onOpenAuth,
   onOpenSettings,
@@ -23,8 +25,12 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   const { t } = useI18n();
 
   return (
-    <footer className="border-t border-border bg-panel py-8 px-4 text-center text-[13px] text-text-secondary">
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+    <footer className="border-t border-border bg-panel py-8 px-4 sm:px-6 lg:px-8 text-center text-[13px] text-text-secondary">
+      <div
+        className={`${
+          fullWidth ? "w-full" : "max-w-[1440px] mx-auto"
+        } flex flex-col sm:flex-row items-center justify-between gap-4`}
+      >
         <div className="text-left">
           <div className="flex items-center gap-2">
             <p className="font-mono text-[12px] text-text-primary font-medium">

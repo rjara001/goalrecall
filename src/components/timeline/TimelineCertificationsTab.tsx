@@ -172,7 +172,7 @@ export const TimelineCertificationsTab: React.FC<TimelineCertificationsTabProps>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
           {filteredCertifications.map((cert) => {
             const validity = getCertificationValidityStatus(cert.expirationDate);
             const meta = VALIDITY_META[validity];

@@ -845,7 +845,7 @@ export const CvExportModal: React.FC<CvExportModalProps> = ({
       aria-modal="true"
       aria-labelledby="cv-export-modal-title"
     >
-      <div className="w-full max-w-7xl h-[94vh] bg-canvas border border-border rounded-[12px] shadow-lg flex flex-col overflow-hidden">
+      <div className="w-full max-w-[96vw] 2xl:max-w-[1680px] h-[94vh] bg-canvas border border-border rounded-[12px] shadow-lg flex flex-col overflow-hidden">
         {/* Top Studio Bar */}
         <header className="px-4 sm:px-6 py-3.5 border-b border-border bg-panel flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">

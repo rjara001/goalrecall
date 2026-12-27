@@ -786,7 +786,7 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
   const headerTitle = currentOffer ? getOfferDisplayTitle(currentOffer) : null;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 space-y-6">
+    <div className="w-full space-y-5">
       {/* Sub-view Switcher: Ofertas | Banco Q&A */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 rounded-[9px] bg-panel border border-border shadow-sm w-fit">

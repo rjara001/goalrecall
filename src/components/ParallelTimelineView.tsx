@@ -64,7 +64,8 @@ export interface ParallelTimelineViewProps {
 function getParallelGridClass(trackCount: number): string {
   if (trackCount <= 1) return "grid-cols-1";
   if (trackCount === 2) return "grid-cols-1 lg:grid-cols-2 lg:divide-x";
-  return "grid-cols-1 lg:grid-cols-3 lg:divide-x";
+  if (trackCount === 3) return "grid-cols-1 lg:grid-cols-3 lg:divide-x";
+  return "grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 lg:divide-x";
 }
 
 export const ParallelTimelineView: React.FC<ParallelTimelineViewProps> = ({

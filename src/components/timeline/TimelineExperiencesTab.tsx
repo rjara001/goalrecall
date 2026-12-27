@@ -609,7 +609,7 @@ export const TimelineExperiencesTab: React.FC<TimelineExperiencesTabProps> = ({
                 )}
 
                 {exp.summary && !exp.summary.includes("extraída de CV") && bulletItems.length === 0 && (
-                  <p className="text-sm text-text-secondary leading-[1.5] max-w-3xl border-l-2 border-border-strong pl-3 italic">
+                  <p className="text-sm text-text-secondary leading-[1.5] max-w-5xl border-l-2 border-border-strong pl-3 italic">
                     {exp.summary}
                   </p>
                 )}

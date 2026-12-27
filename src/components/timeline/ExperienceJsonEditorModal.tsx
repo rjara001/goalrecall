@@ -259,7 +259,7 @@ export const ExperienceJsonEditorModal: React.FC<ExperienceJsonEditorModalProps>
       aria-modal="true"
       aria-labelledby="exp-json-editor-title"
     >
-      <div className="w-full max-w-4xl bg-elevated border border-border rounded-[12px] shadow-lg flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="w-full max-w-5xl xl:max-w-6xl bg-elevated border border-border rounded-[12px] shadow-lg flex flex-col max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">

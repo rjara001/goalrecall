@@ -186,7 +186,7 @@ export const RevisionDiffModal: React.FC<RevisionDiffModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl max-h-[92vh] bg-canvas border border-border rounded-[12px] shadow-lg flex flex-col overflow-hidden"
+        className="w-full max-w-6xl xl:max-w-[1360px] max-h-[92vh] bg-canvas border border-border rounded-[12px] shadow-lg flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -66,7 +66,7 @@ export const CvUploadModal: React.FC<CvUploadModalProps> = ({
   return (
     <div className="fixed inset-0 z-[60] isolate flex items-center justify-center p-3 sm:p-4 bg-[#2B1810]/60 backdrop-blur-sm">
       <div
-        className="w-full max-w-5xl bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[94vh]"
+        className="w-full max-w-6xl xl:max-w-[1360px] bg-canvas border border-border rounded-[12px] shadow-lg overflow-hidden flex flex-col max-h-[94vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-panel">

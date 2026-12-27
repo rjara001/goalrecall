@@ -444,7 +444,7 @@ export const OfferIngestModal: React.FC<OfferIngestModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-elevated border border-border rounded-[12px] max-w-2xl w-full shadow-lg max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-elevated border border-border rounded-[12px] max-w-3xl w-full shadow-lg max-h-[90vh] overflow-hidden flex flex-col">
         <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-4 border-b border-border bg-panel">
           <div className="space-y-1">
             <h3 className="font-heading text-[20px] sm:text-[22px] font-semibold tracking-[-0.01em] leading-[1.2] text-text-primary">

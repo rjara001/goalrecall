@@ -68,7 +68,7 @@ export const TimelineProductsTab: React.FC<TimelineProductsTabProps> = ({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
           {products.map((prod) => {
             const relatedLogs = logs.filter((l) => prod.relatedAchievementIds?.includes(l.id));
             return (

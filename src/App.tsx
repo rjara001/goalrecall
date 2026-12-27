@@ -291,7 +291,9 @@ export default function App() {
         className={`flex-1 w-full mx-auto ${
           routing.activeView === "features" || routing.activeView === "docs"
             ? "px-0 py-0 max-w-none"
-            : "max-w-7xl px-4 lg:px-8 py-6"
+            : useWorkspaceShell
+              ? "max-w-none px-4 sm:px-6 lg:px-8 py-5"
+              : "max-w-[1440px] px-4 sm:px-6 lg:px-8 py-6"
         }`}
       >
         {routing.activeView === "landing" && (
@@ -988,6 +990,7 @@ export default function App() {
       <AppFooter
         appVersion={currentAppVersion}
         user={workspace.user}
+        fullWidth={useWorkspaceShell}
         onNavigateView={routing.handleNavigateView}
         onOpenAuth={() => modals.setIsAuthOpen(true)}
         onOpenSettings={() => modals.setIsSettingsOpen(true)}
