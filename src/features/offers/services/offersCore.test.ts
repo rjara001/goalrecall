@@ -13,7 +13,11 @@ import {
 } from "../../../utils/firestore/sanitizer";
 import { createManualRequirement, parseOfferInput } from "./offerParser";
 import { buildRequirementsFromParsedOffer } from "./offerAiParser";
-import { evaluateOfferAlignment, VaultContext } from "./honestAlignmentEngine";
+import {
+  evaluateOfferAlignment,
+  evaluateSelectionAlignment,
+  VaultContext,
+} from "./honestAlignmentEngine";
 import { getOfferEntitlements, MAX_FREE_FOCUSED_OFFERS } from "./offerEntitlements";
 import { buildCanonicalCvDocumentForOffer } from "./offerToCvExportBridge";
 import {
@@ -717,5 +721,83 @@ describe("offerAiParser -> VaultMatchSummary & aiUsage telemetry", () => {
       groupSkillsByCategory: false,
     });
     expect(ungrouped.skillGroups).toBeUndefined();
+  });
+
+  it("evaluates match counts coherently against the filtered selection feeding CvExportDocument", () => {
+    const vault: VaultContext = {
+      user: {
+        id: "u1",
+        name: "Tulsi Virani",
+        email: "tulsi@example.com",
+        title: "JavaScript Developer",
+        avatar: "",
+        bio: "",
+        location: "",
+        skills: [
+          { name: "Node.js", category: "Languages" },
+          { name: "GraphQL", category: "Frameworks" },
+        ],
+      },
+      experiences: [
+        {
+          id: "exp-1",
+          company: "Chambers & Partners",
+          role: "JavaScript Developer",
+          startDate: "2022-01",
+          isCurrent: true,
+          technologies: ["Node.js", "GraphQL"],
+          bullets: ["Built GraphQL Federation services in Node.js"],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        {
+          id: "exp-2",
+          company: "Legacy Co",
+          role: "Java Developer",
+          startDate: "2018-01",
+          endDate: "2021-12",
+          isCurrent: false,
+          technologies: ["Java"],
+          bullets: ["Maintained Java 8 monoliths"],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+      logs: [],
+      certifications: [],
+      storedCv: null,
+    };
+
+    const requirements = [
+      {
+        id: "r1",
+        label: "Node.js",
+        normalizedKey: "node.js",
+        priority: "must_have" as const,
+        category: "stack" as const,
+        source: "auto" as const,
+      },
+      {
+        id: "r2",
+        label: "Java",
+        normalizedKey: "java",
+        priority: "nice_to_have" as const,
+        category: "stack" as const,
+        source: "auto" as const,
+      },
+    ];
+
+    const fullAlignment = evaluateSelectionAlignment(requirements, vault, null);
+    expect(fullAlignment.counts).toEqual({ matched: 2, partial: 0, gap: 0, total: 2 });
+
+    const filteredAlignment = evaluateSelectionAlignment(requirements, vault, {
+      selectedExperienceIds: ["exp-1"],
+      selectedLogIds: [],
+      highlightedSkillNames: ["Node.js"],
+      updatedAt: 1,
+    });
+    expect(filteredAlignment.counts).toEqual({ matched: 1, partial: 0, gap: 1, total: 2 });
+    expect(filteredAlignment.matched.map((m) => m.requirementLabel)).toEqual(["Node.js"]);
+    expect(filteredAlignment.gap.map((g) => g.requirementLabel)).toEqual(["Java"]);
   });
 });

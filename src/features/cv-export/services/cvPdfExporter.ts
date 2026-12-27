@@ -144,7 +144,9 @@ export function buildCvPdfDocument(doc: CvExportDocument): jsPDF {
   };
 
   // 1. Header
-  const displayName = sanitizePdfText(doc.contact.name || "Candidato");
+  const displayName = sanitizePdfText(
+    doc.contact.name || (doc.language === "en" ? "Candidate" : "Candidato")
+  );
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(isExecutive ? 20 : 18);
   pdf.setTextColor(...darkRgb);

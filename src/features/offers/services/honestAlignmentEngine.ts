@@ -21,6 +21,7 @@ import {
   findLegacyUnlinkedBullets,
   isLogIncludedInCv,
 } from "../../../utils/bulletToLogMapper";
+import { normalizeSkillTokens } from "../../../utils/skillNormalizer";
 import { collectAllCertifications } from "../../cv-export/services/cvExportBuilder";
 import { normalizeRequirementKey } from "./offerParser";
 
@@ -265,11 +266,11 @@ interface IndexedVault {
 function buildVaultIndex(vault: VaultContext): IndexedVault {
   const skillsByLower = new Map<string, { name: string; norm: string; source: "skill" | "cv" }>();
   const addSkill = (raw: string | undefined, source: "skill" | "cv") => {
-    const clean = (raw || "").trim();
-    if (!clean) return;
-    const lower = clean.toLowerCase();
-    if (!skillsByLower.has(lower)) {
-      skillsByLower.set(lower, { name: clean, norm: normalizeRequirementKey(clean), source });
+    for (const clean of normalizeSkillTokens(raw)) {
+      const lower = clean.toLowerCase();
+      if (!skillsByLower.has(lower)) {
+        skillsByLower.set(lower, { name: clean, norm: normalizeRequirementKey(clean), source });
+      }
     }
   };
 
@@ -319,7 +320,7 @@ function buildVaultIndex(vault: VaultContext): IndexedVault {
 
   const indexedCerts = collectAllCertifications(vault.certifications, vault.storedCv).map(
     (c) => ({
-      id: c.id,
+      id: c.rawId || c.id,
       name: c.name,
       normText: normalizeRequirementKey(`${c.name} ${c.issuer}`),
     })
@@ -600,4 +601,132 @@ export function evaluateOfferAlignment(
   };
 
   return { alignment, suggestedSelection };
+}
+
+/**
+ * Filters a VaultContext down to the exact curated subset of experiences, logs,
+ * skills, and certifications selected for an offer (mirroring CvExportDocument).
+ */
+export function filterVaultContextForSelection(
+  vault: VaultContext,
+  selection?: OfferTailoredSelection | null
+): VaultContext {
+  if (!selection) return vault;
+
+  const activeExps = vault.experiences.filter((e) => !e.deletedAt);
+  const selectedExpSet =
+    selection.selectedExperienceIds !== undefined
+      ? new Set(selection.selectedExperienceIds)
+      : null;
+
+  const filteredExperiences = selectedExpSet
+    ? activeExps.filter((e) => selectedExpSet.has(e.id))
+    : activeExps;
+
+  const selectedExpIdSet = new Set(filteredExperiences.map((e) => e.id));
+
+  const rawSelectedLogIds =
+    selection.selectedLogIds !== undefined
+      ? selection.selectedLogIds
+      : selection.selectedAchievementIds;
+  const selectedLogSet =
+    rawSelectedLogIds !== undefined ? new Set(rawSelectedLogIds) : null;
+
+  const filteredLogs = vault.logs.filter((l) => {
+    if (l.deletedAt) return false;
+    if (selectedLogSet && !selectedLogSet.has(l.id)) return false;
+    if (selectedExpSet) {
+      return filteredExperiences.some((exp) => doesLogBelongToExperience(l, exp));
+    }
+    return true;
+  });
+
+  const highlightedSkillSet =
+    selection.highlightedSkillNames !== undefined
+      ? new Set(
+          selection.highlightedSkillNames
+            .flatMap((s) => normalizeSkillTokens(s))
+            .map((s) => s.toLowerCase())
+        )
+      : null;
+
+  const filterSkills = (list: string[] | undefined): string[] => {
+    if (!Array.isArray(list)) return [];
+    if (!highlightedSkillSet) return list;
+    return list.filter((raw) =>
+      normalizeSkillTokens(raw).some((t) => highlightedSkillSet.has(t.toLowerCase()))
+    );
+  };
+
+  const filteredUser: UserProfile | null = vault.user
+    ? {
+        ...vault.user,
+        skills: highlightedSkillSet
+          ? (vault.user.skills || []).filter((s) =>
+              normalizeSkillTokens(s.name).some((t) =>
+                highlightedSkillSet.has(t.toLowerCase())
+              )
+            )
+          : vault.user.skills,
+      }
+    : null;
+
+  const selectedCertSet =
+    selection.selectedCertificationIds !== undefined
+      ? new Set(selection.selectedCertificationIds)
+      : null;
+
+  const filteredCerts = selectedCertSet
+    ? vault.certifications.filter(
+        (c) => selectedCertSet.has(`cert:${c.id}`) || selectedCertSet.has(c.id)
+      )
+    : vault.certifications;
+
+  const filteredStoredCv: ExtractedCvData | null = vault.storedCv
+    ? {
+        ...vault.storedCv,
+        skills: {
+          technical: filterSkills(vault.storedCv.skills?.technical),
+          frameworks: filterSkills(vault.storedCv.skills?.frameworks),
+          toolsCloud: filterSkills(vault.storedCv.skills?.toolsCloud),
+          softSkills: filterSkills(vault.storedCv.skills?.softSkills),
+        },
+        certifications: selectedCertSet
+          ? (vault.storedCv.certifications || []).filter((c, idx) =>
+              selectedCertSet.has(`cvcert:${c.id || idx}`)
+            )
+          : vault.storedCv.certifications,
+      }
+    : null;
+
+  const scopedExperiences = filteredExperiences.map((exp) =>
+    highlightedSkillSet && Array.isArray(exp.technologies)
+      ? {
+          ...exp,
+          technologies: exp.technologies.filter(
+            (t) =>
+              normalizeSkillTokens(t).some((tok) =>
+                highlightedSkillSet.has(tok.toLowerCase())
+              ) || selectedExpIdSet.has(exp.id)
+          ),
+        }
+      : exp
+  );
+
+  return {
+    user: filteredUser,
+    experiences: scopedExperiences,
+    logs: filteredLogs,
+    certifications: filteredCerts,
+    storedCv: filteredStoredCv,
+  };
+}
+
+export function evaluateSelectionAlignment(
+  requirements: OfferRequirementItem[],
+  vault: VaultContext,
+  selection?: OfferTailoredSelection | null
+): OfferHonestAlignment {
+  const scopedVault = filterVaultContextForSelection(vault, selection);
+  return evaluateOfferAlignment(requirements, scopedVault).alignment;
 }

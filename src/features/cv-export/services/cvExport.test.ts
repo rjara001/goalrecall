@@ -264,7 +264,7 @@ describe("CV Export Module", () => {
     expect(doc.labels.experiences).toBe("Work Experience");
     expect(doc.experiences).toHaveLength(2);
     expect(doc.experiences[0].period).toBe("2023-01 — Present");
-    expect(doc.experiences[1].period).toBe("Sep 2021 — Dec 2022");
+    expect(doc.experiences[1].period).toBe("2021-09 — 2022-12");
     expect(doc.experiences[0].bullets).toContain(
       "Rediseñé arquitectura de microfrontends reduciendo LCP en 42%"
     );
@@ -665,6 +665,134 @@ describe("CV Export Module", () => {
     expect(exportedDoc.summary).toBe(aiSuggested);
     expect(sampleUser.bio).toBe(originalUserBio);
     expect(sampleStoredCv.summary).toBe(originalCvSummary);
+  });
+
+  it("cleans dirty skills, deduplicates bullets, recovers full text over truncated log titles, unifies dates, and localizes skill categories", () => {
+    const dirtyUser: UserProfile = {
+      ...sampleUser,
+      skills: [
+        { name: " Backend: Node.js (7+ yrs)", category: "Languages" },
+        { name: "(Claude Code", category: "Tools" },
+        { name: "(12+ yrs)", category: "General" },
+        { name: "Java 8+ (Maven", category: "Languages" },
+        { name: "Tech Stack : ...", category: "General" },
+        { name: "node.js", category: "Languages" },
+      ],
+    };
+    const dirtyStoredCv: ExtractedCvData = {
+      ...sampleStoredCv,
+      skills: {
+        technical: ["TypeScript"],
+        frameworks: ["React"],
+        toolsCloud: ["Docker"],
+        softSkills: ["Scrum"],
+      },
+    };
+    const expChambers: WorkExperience = {
+      id: "exp-chambers",
+      company: "Chambers & Partners",
+      role: "JavaScript Developer",
+      startDate: "Enero 2022",
+      endDate: "Mar 2024",
+      isCurrent: false,
+      bullets: [
+        "Built high-traffic GraphQL APIs for legal rankings platform.",
+        "Built high-traffic GraphQL APIs for legal rankings platform.",
+        "Truncated bullet fragment that should not be exported...",
+      ],
+      technologies: [" Backend: Node.js (7+ yrs)", "Tech Stack : ..."],
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const chambersLogs: LogEntry[] = [
+      {
+        id: "log-chambers-1",
+        experienceId: "exp-chambers",
+        date: "2023-05-01",
+        client: "Chambers & Partners",
+        project: "Platform",
+        category: "Feature ✨",
+        title: "Architected micro-frontend migration across five editorial portals reducing bundle size...",
+        originalBullet:
+          "Architected micro-frontend migration across five editorial portals reducing bundle size by 42% in production.",
+        impact:
+          "Architected micro-frontend migration across five editorial portals reducing bundle size by 42% in production.",
+        tags: [],
+        isPublic: false,
+        includeInCv: true,
+        createdAt: 10,
+        updatedAt: 10,
+      },
+      {
+        id: "log-chambers-dup",
+        experienceId: "exp-chambers",
+        date: "2023-06-01",
+        client: "Chambers & Partners",
+        project: "Platform",
+        category: "Feature ✨",
+        title:
+          "Architected micro-frontend migration across five editorial portals reducing bundle size by 42% in production.",
+        impact: "",
+        tags: [],
+        isPublic: false,
+        includeInCv: true,
+        createdAt: 11,
+        updatedAt: 11,
+      },
+      {
+        id: "log-chambers-only-trunc",
+        experienceId: "exp-chambers",
+        date: "2023-07-01",
+        client: "Chambers & Partners",
+        project: "Platform",
+        category: "Feature ✨",
+        title: "Cut-off fragment with no full text...",
+        impact: "",
+        tags: [],
+        isPublic: false,
+        includeInCv: true,
+        createdAt: 12,
+        updatedAt: 12,
+      },
+    ];
+
+    const draftEn = buildInitialCvExportDraft({
+      user: dirtyUser,
+      experiences: [expChambers],
+      logs: chambersLogs,
+      certifications: [],
+      storedCv: dirtyStoredCv,
+      defaultLanguage: "en",
+    });
+    const docEn = buildCvExportDocument({
+      draft: draftEn,
+      user: dirtyUser,
+      experiences: [expChambers],
+      logs: chambersLogs,
+      certifications: [],
+      storedCv: dirtyStoredCv,
+    });
+
+    expect(docEn.flatSkills).not.toContain("(12+ yrs)");
+    expect(docEn.flatSkills).not.toContain("Tech Stack : ...");
+    expect(docEn.flatSkills).toContain("Node.js");
+    expect(docEn.flatSkills).toContain("Claude Code");
+    expect(docEn.flatSkills).toContain("Java 8+");
+    expect(docEn.flatSkills).toContain("Maven");
+    expect(docEn.flatSkills.filter((s) => s.toLowerCase() === "node.js")).toHaveLength(1);
+
+    // Skill categories must not mix Spanish "Metodologías" into an English CV
+    expect(docEn.skillGroups.some((g) => g.category === "Metodologías")).toBe(false);
+    expect(docEn.skillGroups.some((g) => g.category === "Methodologies")).toBe(true);
+
+    // Unified dates (no Spanish "Enero" in English export)
+    expect(docEn.experiences[0].period).toBe("2022-01 — 2024-03");
+
+    // Full bullet recovered over truncated title, duplicates collapsed, and truncated fragments omitted
+    expect(docEn.experiences[0].bullets).toEqual([
+      "Architected micro-frontend migration across five editorial portals reducing bundle size by 42% in production.",
+      "Built high-traffic GraphQL APIs for legal rankings platform.",
+    ]);
   });
 });
 

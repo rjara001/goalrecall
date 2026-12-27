@@ -9,7 +9,9 @@ import {
   UserProfile,
   WorkExperience,
 } from "../../../types";
+import { normalizeBulletText } from "../../../utils/bulletToLogMapper";
 import { normalizeExperiencePeriod } from "../../../utils/experienceDateUtils";
+import { sanitizeSkillList } from "../../../utils/skillNormalizer";
 
 export function mapRawAchievementsToBullets(
   rawAchievements: ExtractedAchievementItem[] = []
@@ -145,15 +147,15 @@ export function buildWorkspaceImportFromCv({
         linkedin: extractedCv.contact.linkedin || currentUser.linkedin,
         github: extractedCv.contact.github || currentUser.github,
         skills: [
-          ...extractedCv.skills.technical.map((s) => ({
+          ...sanitizeSkillList(extractedCv.skills.technical).map((s) => ({
             name: s,
             category: "Languages" as const,
           })),
-          ...extractedCv.skills.frameworks.map((s) => ({
+          ...sanitizeSkillList(extractedCv.skills.frameworks).map((s) => ({
             name: s,
             category: "Frameworks" as const,
           })),
-          ...extractedCv.skills.toolsCloud.map((s) => ({
+          ...sanitizeSkillList(extractedCv.skills.toolsCloud).map((s) => ({
             name: s,
             category: "Cloud/DevOps" as const,
           })),
@@ -180,12 +182,22 @@ export function buildWorkspaceImportFromCv({
           companyKey.includes(e.company.toLowerCase())
       );
 
-      const finalBullets =
+      const rawBullets =
         Array.isArray(exp.bullets) && exp.bullets.length > 0
           ? [...exp.bullets]
           : exp.description
             ? [exp.description]
             : [];
+      const seenExpBullets = new Set<string>();
+      const finalBullets: string[] = [];
+      for (const b of rawBullets) {
+        const clean = typeof b === "string" ? b.trim() : "";
+        if (!clean || /(?:\.\.\.|…)$/.test(clean)) continue;
+        const norm = normalizeBulletText(clean);
+        if (!norm || seenExpBullets.has(norm)) continue;
+        seenExpBullets.add(norm);
+        finalBullets.push(clean);
+      }
 
       if (existing) {
         expIdMap.set(companyKey, existing.id);
@@ -193,9 +205,10 @@ export function buildWorkspaceImportFromCv({
           existing.bullets = finalBullets;
         }
         if (Array.isArray(exp.technologies) && exp.technologies.length > 0) {
-          existing.technologies = Array.from(
-            new Set([...(existing.technologies || []), ...exp.technologies])
-          );
+          existing.technologies = sanitizeSkillList([
+            ...(existing.technologies || []),
+            ...exp.technologies,
+          ]);
         }
         if (
           exp.description &&
@@ -231,7 +244,7 @@ export function buildWorkspaceImportFromCv({
           summary:
             exp.description || (finalBullets.length > 0 ? finalBullets[0] : ""),
           bullets: finalBullets,
-          technologies: exp.technologies || [],
+          technologies: sanitizeSkillList(exp.technologies || []),
           isPersonalProjects: false,
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -245,32 +258,38 @@ export function buildWorkspaceImportFromCv({
   const toImport = selectedBullets.filter((b) => b.selected);
   const defaultExpId = updatedExperiences[0]?.id || "exp-personal";
   const today = new Date().toISOString().substring(0, 10);
+  const seenLogKeys = new Set<string>();
 
-  const newLogs: Omit<LogEntry, "id" | "createdAt" | "updatedAt">[] = toImport.map(
-    (b) => {
-      const matchedExpId =
-        expIdMap.get(b.client.trim().toLowerCase()) || defaultExpId;
-      return {
-        experienceId: matchedExpId,
-        originalBullet: b.originalText || b.impact || b.title,
-        date: today,
-        client: b.client.trim() || "Empresa",
-        project: b.project.trim() || "Ingeniería",
-        category: b.category,
-        title: b.title.trim(),
-        whatWasSought: b.whatWasSought,
-        whyImportant: b.whyImportant,
-        howApplied: b.howApplied,
-        description:
-          b.description ||
-          `Extraído de CV verídico (${sourceFileName || "Documento"}).`,
-        impact: b.impact.trim(),
-        tags: b.tags.length > 0 ? b.tags : ["#CVVerídico", "#Producción"],
-        isPublic: false,
-        includeInCv: true,
-      };
-    }
-  );
+  const newLogs: Omit<LogEntry, "id" | "createdAt" | "updatedAt">[] = [];
+  for (const b of toImport) {
+    const matchedExpId =
+      expIdMap.get(b.client.trim().toLowerCase()) || defaultExpId;
+    const rawFullText = (b.originalText || b.impact || b.title || "").trim();
+    if (!rawFullText || /(?:\.\.\.|…)$/.test(rawFullText)) continue;
+    const dedupeKey = `${matchedExpId}:${normalizeBulletText(rawFullText)}`;
+    if (seenLogKeys.has(dedupeKey)) continue;
+    seenLogKeys.add(dedupeKey);
+
+    newLogs.push({
+      experienceId: matchedExpId,
+      originalBullet: rawFullText,
+      date: today,
+      client: b.client.trim() || "Empresa",
+      project: b.project.trim() || "Ingeniería",
+      category: b.category,
+      title: b.title.trim(),
+      whatWasSought: b.whatWasSought,
+      whyImportant: b.whyImportant,
+      howApplied: b.howApplied,
+      description:
+        b.description ||
+        `Extraído de CV verídico (${sourceFileName || "Documento"}).`,
+      impact: b.impact.trim(),
+      tags: b.tags.length > 0 ? b.tags : ["#CVVerídico", "#Producción"],
+      isPublic: false,
+      includeInCv: true,
+    });
+  }
 
   return {
     updatedUser,

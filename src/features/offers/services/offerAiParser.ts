@@ -19,6 +19,8 @@ import {
   VaultMatchSummary,
 } from "../../../types/offer";
 import type { CvExportDocument } from "../../cv-export/types";
+import { normalizeBulletText } from "../../../utils/bulletToLogMapper";
+import { sanitizeSkillList } from "../../../utils/skillNormalizer";
 import { collectAllCertifications } from "../../cv-export/services/cvExportBuilder";
 import { VaultContext } from "./honestAlignmentEngine";
 import { normalizeRequirementKey } from "./offerParser";
@@ -455,7 +457,7 @@ export function buildVaultMatchSummary(
     })
     .slice(0, 50)
     .map((c) => ({
-      id: c.id,
+      id: c.rawId || c.id,
       name: (c.name || "").trim().slice(0, 180),
       issuer: (c.issuer || "").trim().slice(0, 140),
       ...(c.date ? { date: c.date.trim().slice(0, 32) } : {}),
@@ -569,32 +571,59 @@ export interface CvValidationSnapshotPayload {
 export function buildCvValidationSnapshotFromDocument(
   doc: CvExportDocument
 ): CvValidationSnapshotPayload {
+  const dedupeBullets = (bullets: string[]): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const b of bullets) {
+      const clean = (b || "").trim();
+      if (!clean || /(?:\.\.\.|…)$/.test(clean)) continue;
+      const key = normalizeBulletKey(clean);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+    }
+    return out;
+  };
+
+  function normalizeBulletKey(text: string): string {
+    return normalizeBulletText(text);
+  }
+
+  const sanitizedFlatSkills = sanitizeSkillList(doc.flatSkills);
+  const sanitizedSkillGroups =
+    doc.groupSkillsByCategory && doc.skillGroups.length > 0
+      ? doc.skillGroups
+          .map((g) => ({
+            category: g.category,
+            items: sanitizeSkillList(g.items),
+          }))
+          .filter((g) => g.items.length > 0)
+      : undefined;
+
   return {
     language: doc.language,
     headline: doc.contact.headline || undefined,
     summary: doc.summary || undefined,
     location: doc.contact.location || undefined,
-    experiences: doc.experiences.map((exp) => ({
-      company: exp.company,
-      role: exp.role,
-      period: exp.period,
-      location: exp.location || undefined,
-      parallelRoleLabel: exp.parallelRoleLabel || undefined,
-      summary: exp.summary || undefined,
-      bullets: exp.bullets,
-      technologies:
-        doc.showTechnologiesPerRole && exp.technologies.length > 0
-          ? exp.technologies
-          : undefined,
-    })),
-    skills: doc.flatSkills,
-    ...(doc.groupSkillsByCategory && doc.skillGroups.length > 0
-      ? {
-          skillGroups: doc.skillGroups.map((g) => ({
-            category: g.category,
-            items: g.items,
-          })),
-        }
+    experiences: doc.experiences.map((exp) => {
+      const cleanTechs = sanitizeSkillList(exp.technologies || []);
+      return {
+        company: exp.company,
+        role: exp.role,
+        period: exp.period,
+        location: exp.location || undefined,
+        parallelRoleLabel: exp.parallelRoleLabel || undefined,
+        summary: exp.summary || undefined,
+        bullets: dedupeBullets(exp.bullets),
+        technologies:
+          doc.showTechnologiesPerRole && cleanTechs.length > 0
+            ? cleanTechs
+            : undefined,
+      };
+    }),
+    skills: sanitizedFlatSkills,
+    ...(sanitizedSkillGroups && sanitizedSkillGroups.length > 0
+      ? { skillGroups: sanitizedSkillGroups }
       : {}),
     certifications: doc.certifications.map((c) =>
       [c.name, c.issuer, c.date].filter(Boolean).join(" — ")

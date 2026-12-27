@@ -74,6 +74,7 @@ export interface CvExportSkillGroup {
 
 export interface CvExportCertItem {
   id: string;
+  rawId?: string;
   name: string;
   issuer: string;
   date: string;

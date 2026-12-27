@@ -804,6 +804,129 @@ const VALID_CV_FORMAT_CATEGORIES = new Set<CvFormatObservationCategory>([
   "ats_conciseness",
 ]);
 
+const CV_SKILL_PREFIX_REGEX =
+  /^(?:tech\s*stack|stack|lenguajes(?:\s+de\s+programaci[oó]n)?|languages?|frameworks?(?:\s*(?:&|y|\/)\s*librer[ií]as)?|libraries|librer[ií]as|herramientas|tools?(?:\s*(?:&|\/)\s*cloud)?|cloud(?:\s*(?:&|\/)\s*devops)?|devops|metodolog[ií]as|methodologies|skills?|habilidades(?:\s+t[eé]cnicas)?|backend|frontend|full[\s-]?stack|database|databases|bases?\s+de\s+datos|testing|qa|ai|ml|infra(?:estructura)?)\s*:\s*/i;
+const CV_DURATION_ANNOTATION_REGEX =
+  /\(\s*\d+\+?\s*(?:yrs?|years?|a[nñ]os?|mos?|months?|meses?)\s*\)/gi;
+const CV_PURE_DURATION_REGEX =
+  /^\(?\s*\d+\+?\s*(?:yrs?|years?|a[nñ]os?|mos?|months?|meses?)\s*\)?$/i;
+const CV_INVALID_SKILL_LABEL_REGEX =
+  /^(?:tech\s*stack|stack|skills?|habilidades|lenguajes|herramientas|tools?|n\/a|none|ninguno|other|otros|etc\.?)$/i;
+const CV_SINGLE_CHAR_SKILLS = new Set(["C", "R", "c", "r"]);
+
+function stripSkillDecorationsForValidation(raw: string): string {
+  return raw
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0E}\u{FE0F}]/gu, " ")
+    .replace(/^[•●○▪■◆\-*–—›]+\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isInvalidSkillTokenForValidation(token: string): boolean {
+  if (!token) return true;
+  if (token.length === 1 && !CV_SINGLE_CHAR_SKILLS.has(token)) return true;
+  if (token.length > 55) return true;
+  if (/(?:\.\.\.|…)$/.test(token)) return true;
+  if (/^[\s.,;:!?()[\]{}\-–—/\\+*_#@]+$/.test(token)) return true;
+  if (/^\d+$/.test(token)) return true;
+  if (CV_PURE_DURATION_REGEX.test(token)) return true;
+  if (CV_INVALID_SKILL_LABEL_REGEX.test(token)) return true;
+  return false;
+}
+
+function normalizeSkillTokensForValidation(raw: string): string[] {
+  let text = stripSkillDecorationsForValidation(raw);
+  if (!text) return [];
+  for (let i = 0; i < 3; i++) {
+    const next = text.replace(CV_SKILL_PREFIX_REGEX, "").trim();
+    if (next === text) break;
+    text = next;
+  }
+  text = text.replace(CV_DURATION_ANNOTATION_REGEX, "").replace(/\s+/g, " ").trim();
+  if (!text || isInvalidSkillTokenForValidation(text)) return [];
+
+  const openCount = (text.match(/\(/g) || []).length;
+  const closeCount = (text.match(/\)/g) || []).length;
+  let parts: string[];
+  if (openCount === closeCount) {
+    const cleaned = text.replace(/\(\s*\)/g, "").replace(/\s+/g, " ").trim();
+    parts = cleaned ? [cleaned] : [];
+  } else if (text.startsWith("(") && closeCount === 0) {
+    parts = [text.slice(1).trim()].filter(Boolean);
+  } else if (text.endsWith(")") && openCount === 0) {
+    parts = [text.slice(0, -1).trim()].filter(Boolean);
+  } else if (openCount > closeCount) {
+    const idx = text.lastIndexOf("(");
+    if (idx > 0) {
+      parts = [
+        text.slice(0, idx).trim(),
+        text.slice(idx + 1).replace(/\)+$/, "").trim(),
+      ].filter(Boolean);
+    } else {
+      parts = [text.replace(/[()]/g, " ").replace(/\s+/g, " ").trim()].filter(Boolean);
+    }
+  } else {
+    parts = [text.replace(/[()]/g, " ").replace(/\s+/g, " ").trim()].filter(Boolean);
+  }
+
+  const out: string[] = [];
+  for (const part of parts) {
+    let clean = stripSkillDecorationsForValidation(part)
+      .replace(/^[:;,.\s]+|[:;,.\s]+$/g, "")
+      .trim();
+    clean = clean.replace(CV_SKILL_PREFIX_REGEX, "").trim();
+    clean = clean.replace(CV_DURATION_ANNOTATION_REGEX, "").replace(/\s+/g, " ").trim();
+    if (!isInvalidSkillTokenForValidation(clean)) {
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function sanitizeSkillListForValidation(val: unknown, maxItems: number): string[] {
+  if (!Array.isArray(val)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of val) {
+    const raw = normalizeSafeStr(item, 160);
+    if (!raw) continue;
+    for (const token of normalizeSkillTokensForValidation(raw)) {
+      const key = token.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(token);
+        if (out.length >= maxItems) return out;
+      }
+    }
+  }
+  return out;
+}
+
+function normalizeBulletKeyForValidation(text: string): string {
+  return text
+    .replace(/^[•●○▪■◆\-*–—›\d.)>]+\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function sanitizeBulletsForValidation(val: unknown, maxItems: number): string[] {
+  if (!Array.isArray(val)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of val) {
+    const clean = normalizeSafeStr(item, 4000);
+    if (!clean) continue;
+    if (/(?:\.\.\.|…)$/.test(clean.trim())) continue;
+    const key = normalizeBulletKeyForValidation(clean);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 export function sanitizeCvSnapshotForValidation(
   raw: unknown
 ): CvValidationSnapshotInput | null {
@@ -824,18 +947,8 @@ export function sanitizeCvSnapshotForValidation(
     const role = normalizeSafeStr(e.role, 240);
     const period = normalizeSafeStr(e.period, 120);
     if (!company && !role) continue;
-    const bullets = Array.isArray(e.bullets)
-      ? e.bullets
-          .map((b) => normalizeSafeStr(b, 4000))
-          .filter(Boolean)
-          .slice(0, 30)
-      : [];
-    const technologies = Array.isArray(e.technologies)
-      ? e.technologies
-          .map((t) => normalizeSafeStr(t, 160))
-          .filter(Boolean)
-          .slice(0, 50)
-      : undefined;
+    const bullets = sanitizeBulletsForValidation(e.bullets, 30);
+    const technologies = sanitizeSkillListForValidation(e.technologies, 50);
 
     experiences.push({
       company: company || "Sin empresa",
@@ -845,7 +958,7 @@ export function sanitizeCvSnapshotForValidation(
       parallelRoleLabel: normalizeSafeStr(e.parallelRoleLabel, 160) || undefined,
       summary: normalizeSafeStr(e.summary, 4000) || undefined,
       bullets,
-      technologies: technologies && technologies.length > 0 ? technologies : undefined,
+      technologies: technologies.length > 0 ? technologies : undefined,
     });
   }
 
@@ -857,13 +970,13 @@ export function sanitizeCvSnapshotForValidation(
           .slice(0, maxItems)
       : [];
 
-  const skills = cleanList(obj.skills, 250, 160);
+  const skills = sanitizeSkillListForValidation(obj.skills, 250);
   const skillGroups = Array.isArray(obj.skillGroups)
     ? obj.skillGroups
         .filter((g): g is Record<string, unknown> => Boolean(g && typeof g === "object"))
         .map((g) => ({
           category: normalizeSafeStr(g.category, 120),
-          items: cleanList(g.items, 150, 160),
+          items: sanitizeSkillListForValidation(g.items, 150),
         }))
         .filter((g) => g.category && g.items.length > 0)
         .slice(0, 20)

@@ -125,9 +125,103 @@ export function normalizeExperiencePeriod(exp: {
   };
 }
 
+const MONTH_NUMBER_MAP: Record<string, string> = {
+  enero: "01",
+  ene: "01",
+  january: "01",
+  jan: "01",
+  febrero: "02",
+  feb: "02",
+  february: "02",
+  marzo: "03",
+  mar: "03",
+  march: "03",
+  abril: "04",
+  abr: "04",
+  april: "04",
+  apr: "04",
+  mayo: "05",
+  may: "05",
+  junio: "06",
+  jun: "06",
+  june: "06",
+  julio: "07",
+  jul: "07",
+  july: "07",
+  agosto: "08",
+  ago: "08",
+  august: "08",
+  aug: "08",
+  septiembre: "09",
+  setiembre: "09",
+  sep: "09",
+  sept: "09",
+  september: "09",
+  octubre: "10",
+  oct: "10",
+  october: "10",
+  noviembre: "11",
+  nov: "11",
+  november: "11",
+  diciembre: "12",
+  dic: "12",
+  december: "12",
+  dec: "12",
+};
+
+export function formatUnifiedDateToken(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return "";
+
+  // Already YYYY-MM or YYYY-MM-DD -> YYYY-MM
+  const isoMatch = clean.match(/^((?:19|20)\d{2})-(\d{1,2})(?:-\d{1,2})?$/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}`;
+  }
+
+  // MM/YYYY or MM-YYYY
+  const slashMatch = clean.match(/^(\d{1,2})[/-]((?:19|20)\d{2})$/);
+  if (slashMatch) {
+    const m = Number(slashMatch[1]);
+    if (m >= 1 && m <= 12) {
+      return `${slashMatch[2]}-${String(m).padStart(2, "0")}`;
+    }
+  }
+
+  // Bare YYYY
+  if (/^(?:19|20)\d{2}$/.test(clean)) {
+    return clean;
+  }
+
+  // Month name + Year (e.g. "Enero 2022", "Mar. 2021", "Septiembre de 2020")
+  const monthYearMatch = clean.match(
+    /^([a-záéíóúñ]+)\.?\s+(?:de\s+|of\s+)?((?:19|20)\d{2})$/i
+  );
+  if (monthYearMatch) {
+    const monthNum = MONTH_NUMBER_MAP[monthYearMatch[1].toLowerCase()];
+    if (monthNum) {
+      return `${monthYearMatch[2]}-${monthNum}`;
+    }
+  }
+
+  // Year + Month name (e.g. "2022 Enero")
+  const yearMonthMatch = clean.match(
+    /^((?:19|20)\d{2})\s+([a-záéíóúñ]+)\.?$/i
+  );
+  if (yearMonthMatch) {
+    const monthNum = MONTH_NUMBER_MAP[yearMonthMatch[2].toLowerCase()];
+    if (monthNum) {
+      return `${yearMonthMatch[1]}-${monthNum}`;
+    }
+  }
+
+  return clean;
+}
+
 export interface FormatExperiencePeriodOptions {
   language?: string;
   emptyLabel?: string;
+  unifiedFormat?: boolean;
 }
 
 export function formatExperiencePeriod(
@@ -138,7 +232,14 @@ export function formatExperiencePeriod(
   },
   options: FormatExperiencePeriodOptions = {}
 ): string {
-  const { startDate, endDate, isCurrent } = normalizeExperiencePeriod(exp);
+  const { startDate: rawStart, endDate: rawEnd, isCurrent } =
+    normalizeExperiencePeriod(exp);
+  const startDate = options.unifiedFormat
+    ? formatUnifiedDateToken(rawStart)
+    : rawStart;
+  const endDate = options.unifiedFormat
+    ? formatUnifiedDateToken(rawEnd)
+    : rawEnd;
   const isEn = options.language === "en";
   const presentLabel = isEn ? "Present" : "Actualidad";
   const emptyLabel =

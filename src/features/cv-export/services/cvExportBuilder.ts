@@ -13,6 +13,9 @@ import {
   getExperienceChildLogs,
   isJunkBulletString,
   isLogIncludedInCv,
+  isTruncatedBulletFragment,
+  normalizeBulletText,
+  resolveFullLogBulletText,
 } from "../../../utils/bulletToLogMapper";
 import { formatExperiencePeriod } from "../../../utils/experienceDateUtils";
 import {
@@ -20,6 +23,10 @@ import {
   isPersonalProjectsOrganization,
   normalizeOrganizationKey,
 } from "../../../utils/overlapDetector";
+import {
+  normalizeSkillTokens,
+  sanitizeSkillList,
+} from "../../../utils/skillNormalizer";
 import {
   CvExportCertItem,
   CvExportContact,
@@ -70,6 +77,44 @@ export interface AvailableSkillOption {
   category: string;
 }
 
+const SKILL_CATEGORY_LABELS: Record<
+  CvExportLanguage,
+  Record<string, string>
+> = {
+  es: {
+    languages: "Lenguajes",
+    lenguajes: "Lenguajes",
+    frameworks: "Frameworks",
+    "cloud/devops": "Cloud / DevOps",
+    "cloud / devops": "Cloud / DevOps",
+    metodologías: "Metodologías",
+    methodologies: "Metodologías",
+    stack: "Stack",
+    general: "General",
+  },
+  en: {
+    languages: "Languages",
+    lenguajes: "Languages",
+    frameworks: "Frameworks",
+    "cloud/devops": "Cloud / DevOps",
+    "cloud / devops": "Cloud / DevOps",
+    metodologías: "Methodologies",
+    methodologies: "Methodologies",
+    stack: "Stack",
+    general: "General",
+  },
+};
+
+function localizeSkillCategory(
+  rawCategory: string,
+  language: CvExportLanguage
+): string {
+  const clean = (rawCategory || "").trim();
+  if (!clean) return "General";
+  const mapped = SKILL_CATEGORY_LABELS[language][clean.toLowerCase()];
+  return mapped || clean;
+}
+
 export function collectAllAvailableSkills(
   user: UserProfile | null,
   experiences: WorkExperience[],
@@ -79,11 +124,11 @@ export function collectAllAvailableSkills(
   const byLower = new Map<string, AvailableSkillOption>();
 
   const addSkill = (rawName: string | undefined, category: string) => {
-    const clean = (rawName || "").trim();
-    if (!clean) return;
-    const key = clean.toLowerCase();
-    if (!byLower.has(key)) {
-      byLower.set(key, { name: clean, category });
+    for (const clean of normalizeSkillTokens(rawName)) {
+      const key = clean.toLowerCase();
+      if (!byLower.has(key)) {
+        byLower.set(key, { name: clean, category });
+      }
     }
   };
 
@@ -120,6 +165,7 @@ export function collectAllCertifications(
     seenNames.add(key);
     result.push({
       id: `cert:${c.id}`,
+      rawId: c.id,
       name: cleanName,
       issuer: (c.issuer || "").trim(),
       date: (c.issueDate || "").trim(),
@@ -135,6 +181,7 @@ export function collectAllCertifications(
     seenNames.add(key);
     result.push({
       id: `cvcert:${c.id || idx}`,
+      rawId: c.id || `cvcert-${idx}`,
       name: cleanName,
       issuer: (c.issuer || "").trim(),
       date: (c.year || "").trim(),
@@ -155,12 +202,16 @@ export function getExperienceSelectableBullets(
     .sort(compareLogEntriesByOrder);
 
   const result: CvExportSelectableBullet[] = [];
+  const seenNormalized = new Set<string>();
 
   childLogs.forEach((log) => {
     const inCv = isLogIncludedInCv(log);
     if (!includePrivateLogs && !inCv) return;
-    const text = (log.title || log.logro || log.impact || "").trim();
-    if (!text) return;
+    const text = resolveFullLogBulletText(log);
+    if (!text || isTruncatedBulletFragment(text)) return;
+    const norm = normalizeBulletText(text);
+    if (!norm || seenNormalized.has(norm)) return;
+    seenNormalized.add(norm);
     result.push({
       id: `log:${log.id}`,
       text,
@@ -173,7 +224,10 @@ export function getExperienceSelectableBullets(
   const legacyBullets = findLegacyUnlinkedBullets(exp, childLogs);
   legacyBullets.forEach((rawBullet, idx) => {
     const text = cleanLegacyBulletText(rawBullet);
-    if (!text || isJunkBulletString(text)) return;
+    if (!text || isJunkBulletString(text) || isTruncatedBulletFragment(text)) return;
+    const norm = normalizeBulletText(text);
+    if (!norm || seenNormalized.has(norm)) return;
+    seenNormalized.add(norm);
     result.push({
       id: `legacy:${exp.id}:${idx}`,
       text,
@@ -190,7 +244,9 @@ export function getExperienceSelectableBullets(
     !isJunkBulletString(exp.summary)
   ) {
     const summaryText = cleanLegacyBulletText(exp.summary);
-    if (summaryText) {
+    const norm = normalizeBulletText(summaryText);
+    if (summaryText && !isTruncatedBulletFragment(summaryText) && norm && !seenNormalized.has(norm)) {
+      seenNormalized.add(norm);
       result.push({
         id: `legacy:${exp.id}:summary`,
         text: summaryText,
@@ -364,8 +420,8 @@ export function buildInitialCvExportDraft({
     (offer?.honestAlignment?.gap || []).map((g) => g.requirementLabel.trim().toLowerCase())
   );
 
-  const verifiedOfferSkills = selectionSkillNames
-    .map((s) => vaultSkillByLower.get(s.trim().toLowerCase()))
+  const verifiedOfferSkills = sanitizeSkillList(selectionSkillNames)
+    .map((s) => vaultSkillByLower.get(s.toLowerCase()))
     .filter((name): name is string => Boolean(name && !gapSkillLowers.has(name.toLowerCase())));
 
   const includedSkills =
@@ -449,14 +505,37 @@ export function buildCvExportDocument({
     const selectable = getExperienceSelectableBullets(exp, activeLogs, true);
     const selectableById = new Map(selectable.map((item) => [item.id, item]));
     const selectedOrder = draft.includedBulletIdsByExp[exp.id] || [];
-    const bullets = selectedOrder
+    const rawBullets = selectedOrder
       .map((id) => selectableById.get(id)?.text)
       .filter((text): text is string => Boolean(text));
+
+    const seenBulletNorms = new Set<string>();
+    const bullets: string[] = [];
+    for (const b of rawBullets) {
+      const clean = b.trim();
+      if (!clean || isTruncatedBulletFragment(clean)) continue;
+      const norm = normalizeBulletText(clean);
+      if (!norm || seenBulletNorms.has(norm)) continue;
+      seenBulletNorms.add(norm);
+      bullets.push(clean);
+    }
 
     const isParallel =
       !isPersonalProjectsOrganization(exp.company, exp.isPersonalProjects) &&
       (parallelExpSet.has(exp.id) ||
         parallelOrgSet.has(normalizeOrganizationKey(exp.company)));
+
+    const rawSummary =
+      exp.summary && !exp.summary.includes("extraída de CV")
+        ? exp.summary.trim()
+        : "";
+    const summaryNorm = rawSummary ? normalizeBulletText(rawSummary) : "";
+    const cleanSummary =
+      rawSummary &&
+      !isTruncatedBulletFragment(rawSummary) &&
+      !seenBulletNorms.has(summaryNorm)
+        ? rawSummary
+        : "";
 
     return {
       id: exp.id,
@@ -465,16 +544,14 @@ export function buildCvExportDocument({
       period: formatExperiencePeriod(exp, {
         language: draft.language,
         emptyLabel: "",
+        unifiedFormat: true,
       }),
       location: (exp.location || "").trim(),
       parallelRoleLabel: isParallel ? parallelRoleTag : undefined,
-      summary:
-        exp.summary && !exp.summary.includes("extraída de CV")
-          ? exp.summary.trim()
-          : "",
+      summary: cleanSummary,
       bullets,
       technologies: Array.isArray(exp.technologies)
-        ? exp.technologies.map((t) => t.trim()).filter(Boolean)
+        ? sanitizeSkillList(exp.technologies)
         : [],
     };
   });
@@ -483,13 +560,12 @@ export function buildCvExportDocument({
   const categoryByLower = new Map<string, string>();
   skillCatalog.forEach((s) => categoryByLower.set(s.name.toLowerCase(), s.category));
 
-  const flatSkills = Array.from(
-    new Set(draft.includedSkills.map((s) => s.trim()).filter(Boolean))
-  );
+  const flatSkills = sanitizeSkillList(draft.includedSkills);
 
   const groupMap = new Map<string, string[]>();
   flatSkills.forEach((skill) => {
-    const category = categoryByLower.get(skill.toLowerCase()) || "General";
+    const rawCategory = categoryByLower.get(skill.toLowerCase()) || "General";
+    const category = localizeSkillCategory(rawCategory, draft.language);
     const list = groupMap.get(category) || [];
     list.push(skill);
     groupMap.set(category, list);

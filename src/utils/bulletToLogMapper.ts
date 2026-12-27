@@ -22,9 +22,38 @@ export const normalizeBulletText = (text?: string | null): string =>
 export const cleanLegacyBulletText = (raw?: string | null): string =>
   (typeof raw === "string" ? raw : "").replace(/^[•●○▪■◆\-*–—›\d\.\)\>]+\s*/, "").trim();
 
+export const isTruncatedBulletFragment = (raw?: string | null): boolean => {
+  const clean = cleanLegacyBulletText(raw);
+  if (!clean) return false;
+  return /(?:\.\.\.|…)$/.test(clean);
+};
+
+export const resolveFullLogBulletText = (log: LogEntry): string => {
+  const candidates = [log.title, log.logro, log.originalBullet, log.impact]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter(Boolean);
+  if (candidates.length === 0) return "";
+
+  const first = candidates[0];
+  if (!isTruncatedBulletFragment(first)) {
+    return first;
+  }
+
+  // If title was truncated with "...", prefer the longest non-truncated full text
+  const nonTruncated = candidates.filter((c) => !isTruncatedBulletFragment(c));
+  if (nonTruncated.length > 0) {
+    return nonTruncated.sort((a, b) => b.length - a.length)[0];
+  }
+  return "";
+};
+
 export const isJunkBulletString = (raw?: string | null): boolean => {
   const clean = cleanLegacyBulletText(raw);
-  return clean.length <= 10 || /^\d+\s*(?:of|\/)\s*\d+/i.test(clean);
+  return (
+    clean.length <= 10 ||
+    /^\d+\s*(?:of|\/)\s*\d+/i.test(clean) ||
+    isTruncatedBulletFragment(clean)
+  );
 };
 
 export const isLogIncludedInCv = (log: LogEntry): boolean => log.includeInCv !== false;
@@ -139,10 +168,11 @@ export const getExperienceBulletItems = (
   const seenKeys = new Set<string>();
 
   expLogs.filter(isLogIncludedInCv).forEach((log) => {
-    const rawText = log.title || log.logro || log.impact || "";
-    const text = typeof rawText === "string" ? rawText.trim() : "";
+    const text = resolveFullLogBulletText(log);
     if (!text) return;
-    seenKeys.add(normalizeBulletText(text));
+    const norm = normalizeBulletText(text);
+    if (!norm || seenKeys.has(norm)) return;
+    seenKeys.add(norm);
     items.push({
       key: `log-${log.id}`,
       text,
@@ -420,7 +450,9 @@ export const buildLogFromExtractedBullet = ({
   if (firstPeriod > 20 && firstPeriod < 120) {
     title = cleanBullet.substring(0, firstPeriod);
   } else if (title.length > 110) {
-    title = title.substring(0, 107) + "...";
+    const slice = title.substring(0, 110);
+    const lastSpace = slice.lastIndexOf(" ");
+    title = (lastSpace > 40 ? slice.substring(0, lastSpace) : slice).trim();
   }
 
   const tags =

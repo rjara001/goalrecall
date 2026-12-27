@@ -11,6 +11,7 @@ import {
   LocalExtractionResult,
 } from "../types";
 import { normalizeExperiencePeriod } from "./experienceDateUtils";
+import { sanitizeSkillList, splitSkillListOutsideParens } from "./skillNormalizer";
 
 export type { ExtractedAchievementItem, LocalExtractionResult };
 
@@ -235,7 +236,7 @@ export function extractCvDataLocally(rawText: string, fileName?: string): LocalE
     if (currentSection === "experience" && /^(?:Tecnolog[ií]as|Tech Stack|Stack|Tools):/i.test(line)) {
       if (currentExp) {
         const techStr = line.replace(/^(?:Tecnolog[ií]as|Tech Stack|Stack|Tools):\s*/i, "");
-        const techs = techStr.split(/[,|•·;]/).map((t) => t.trim()).filter((t) => t.length > 0);
+        const techs = sanitizeSkillList(splitSkillListOutsideParens(techStr));
         currentExp.technologies.push(...techs);
         techs.forEach((t) => {
           if (!technicalSkills.includes(t)) technicalSkills.push(t);
@@ -282,11 +283,11 @@ export function extractCvDataLocally(rawText: string, fileName?: string): LocalE
         summary += " " + line;
       }
     } else if (currentSection === "skills") {
-      const cleanTokens = line
-        .replace(/^(?:lenguajes|frameworks|librerías|herramientas|cloud & devops|metodologías|técnicas|skills):/i, "")
-        .split(/[,|•·;]/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 1 && t.length < 35);
+      const cleanTokens = sanitizeSkillList(
+        splitSkillListOutsideParens(
+          line.replace(/^(?:lenguajes|frameworks|librerías|herramientas|cloud & devops|metodologías|técnicas|skills):/i, "")
+        )
+      ).filter((t) => t.length > 0 && t.length < 35);
 
       cleanTokens.forEach((tok) => {
         const tokLower = tok.toLowerCase();
@@ -306,7 +307,7 @@ export function extractCvDataLocally(rawText: string, fileName?: string): LocalE
       if (/^(?:Tecnolog[ií]as|Tech Stack|Stack|Tools):/i.test(line)) {
         if (currentExp) {
           const techStr = line.replace(/^(?:Tecnolog[ií]as|Tech Stack|Stack|Tools):\s*/i, "");
-          const techs = techStr.split(/[,|•·;]/).map((t) => t.trim()).filter((t) => t.length > 0);
+          const techs = sanitizeSkillList(splitSkillListOutsideParens(techStr));
           currentExp.technologies.push(...techs);
           techs.forEach((t) => {
             if (!technicalSkills.includes(t)) technicalSkills.push(t);
@@ -486,7 +487,7 @@ export function extractCvDataLocally(rawText: string, fileName?: string): LocalE
       }
 
       if (cleanLine.includes(",")) {
-        const tokens = cleanLine.split(/[,|•·;]/).map((t) => t.trim()).filter(Boolean);
+        const tokens = sanitizeSkillList(splitSkillListOutsideParens(cleanLine));
         const isTechList = tokens.length >= 3 && tokens.every((p) => p.length < 30 && !/\b(?:developed|led|managed|delivered|oversaw|built|fostered|implemented|cre[oó]|desarroll[oó]|lider[oó])\b/i.test(p));
         if (isTechList) {
           if (currentExp) {

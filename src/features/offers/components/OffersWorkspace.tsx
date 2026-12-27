@@ -3,6 +3,7 @@ import { AlertCircle, ExternalLink, Loader2, Plus, Sparkles } from "lucide-react
 import {
   ExtractedCvData,
   LogEntry,
+  OfferDraft,
   TechnicalCertification,
   UserProfile,
   WorkExperience,
@@ -21,7 +22,11 @@ import {
   UpdateQaEntryInput,
 } from "../../../types/qaBank";
 import { useI18n } from "../../../i18n";
-import { evaluateOfferAlignment, VaultContext } from "../services/honestAlignmentEngine";
+import {
+  evaluateOfferAlignment,
+  evaluateSelectionAlignment,
+  VaultContext,
+} from "../services/honestAlignmentEngine";
 import {
   buildOfferAiUsage,
   buildVaultMatchSummary,
@@ -35,7 +40,15 @@ import { useOfferAiQuota } from "../hooks/useOfferAiQuota";
 import { useBilling } from "../../../hooks/useBilling";
 import { AiQuotaModal } from "./AiQuotaModal";
 import { OfferQuotaBadge } from "./OfferQuotaBadge";
-import { buildCanonicalCvDocumentForOffer } from "../services/offerToCvExportBridge";
+import {
+  buildCanonicalCvDocumentForOffer,
+  buildCanonicalOfferCvSnapshot,
+} from "../services/offerToCvExportBridge";
+import { preserveOverridesOnReevaluation } from "../services/signalIntersectionEngine";
+import { OfferFlowStepper, OfferFlowStepNumber } from "./OfferFlowStepper";
+import { OfferLensHeader } from "./OfferLensHeader";
+import { OfferCvIntersectionFolio } from "./OfferCvIntersectionFolio";
+import { OfferExportBar } from "./OfferExportBar";
 import { getOfferEntitlements } from "../services/offerEntitlements";
 import {
   createManualRequirement,
@@ -137,6 +150,8 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<OfferSortOrder>("newest");
   const [activeTab, setActiveTab] = useState<DetailTab>("honest_review");
+  const [activeFlowStep, setActiveFlowStep] = useState<OfferFlowStepNumber>(1);
+  const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   const [manualReqLabel, setManualReqLabel] = useState("");
@@ -232,6 +247,47 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
     setIsSelectionDirty(false);
     setWorkspaceError(null);
   }, [currentOffer?.id]);
+
+  const activeSelection = draftSelection || computedForCurrent?.defaultSelection || null;
+
+  const liveAlignment = useMemo(() => {
+    if (!computedForCurrent) return null;
+    if (!activeSelection) return computedForCurrent.alignment;
+    return evaluateSelectionAlignment(
+      computedForCurrent.requirements,
+      vault,
+      activeSelection
+    );
+  }, [computedForCurrent, vault, activeSelection]);
+
+  useEffect(() => {
+    if (!currentOffer) {
+      setOfferDraft(null);
+      return;
+    }
+    setOfferDraft((prev) =>
+      preserveOverridesOnReevaluation(prev, currentOffer, vault)
+    );
+    setActiveFlowStep(1);
+  }, [currentOffer?.id]);
+
+  const canonicalSnapshot = useMemo(() => {
+    if (!currentOffer || !offerDraft) return null;
+    return buildCanonicalOfferCvSnapshot({
+      offer: currentOffer,
+      requirements: computedForCurrent?.requirements,
+      vault,
+      draft: offerDraft,
+    });
+  }, [currentOffer, offerDraft, computedForCurrent?.requirements, vault]);
+
+  const handleSelectFlowStep = (step: OfferFlowStepNumber) => {
+    setActiveFlowStep(step);
+    const el = document.getElementById(`offer-flow-step-${step}`);
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const billing = useBilling(user);
 
@@ -800,20 +856,12 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
                       : "Ofertas & Match"}
                 </h1>
                 <div className="c-sub flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  {currentOffer && computedForCurrent ? (
+                  {currentOffer && canonicalSnapshot ? (
                     <>
                       <span>
                         {isEn
-                          ? `${computedForCurrent.alignment.counts.total} requirements detected · ${computedForCurrent.alignment.counts.matched} covered by your history · ${computedForCurrent.alignment.counts.gap} missing · ${computedForCurrent.alignment.counts.partial} close`
-                          : `${computedForCurrent.alignment.counts.total} requisitos detectados · ${computedForCurrent.alignment.counts.matched} cubiertos por tu historial · ${computedForCurrent.alignment.counts.gap} ${
-                              computedForCurrent.alignment.counts.gap === 1
-                                ? "te falta"
-                                : "te faltan"
-                            } · ${computedForCurrent.alignment.counts.partial} ${
-                              computedForCurrent.alignment.counts.partial === 1
-                                ? "cercano"
-                                : "cercanos"
-                            }`}
+                          ? `${canonicalSnapshot.intersection.counts.total} signals · ${canonicalSnapshot.intersection.counts.covered} direct · ${canonicalSnapshot.intersection.counts.adjacent} transferable · ${canonicalSnapshot.intersection.counts.gaps} gaps`
+                          : `${canonicalSnapshot.intersection.counts.total} señales · ${canonicalSnapshot.intersection.counts.covered} directas · ${canonicalSnapshot.intersection.counts.adjacent} transferibles · ${canonicalSnapshot.intersection.counts.gaps} brechas`}
                       </span>
                       {currentOffer.url && (
                         <>
@@ -841,13 +889,6 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap shrink-0">
-                <OfferQuotaBadge
-                  quota={quota}
-                  language={language}
-                  onOpenDetails={() => openQuotaModal("overview")}
-                  onRefresh={() => void handleRefreshQuota()}
-                  isRefreshing={isRefreshingQuota}
-                />
                 <button
                   type="button"
                   onClick={() => setIsNewModalOpen(true)}
@@ -957,167 +998,95 @@ export const OffersWorkspace: React.FC<OffersWorkspaceProps> = ({
             {/* Cuerpo (.c-body): 1fr | 340px */}
             <div className="c-body">
               <div className="c-main">
-                {currentOffer && computedForCurrent && headerTitle ? (
-                  <>
-                    {/* Pestañas de detalle (.c-tabs) */}
-                    <div className="c-tabs" role="tablist">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "honest_review"}
-                        onClick={() => setActiveTab("honest_review")}
-                        className={`c-tab ${activeTab === "honest_review" ? "active" : ""}`}
-                      >
-                        {isEn ? "Requirements analysis" : "Análisis de requisitos"}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "cv_selection"}
-                        onClick={() => setActiveTab("cv_selection")}
-                        className={`c-tab ${activeTab === "cv_selection" ? "active" : ""}`}
-                      >
-                        {isEn ? "Tailor CV" : "Adaptar CV"}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "details"}
-                        onClick={() => setActiveTab("details")}
-                        className={`c-tab ${activeTab === "details" ? "active" : ""}`}
-                      >
-                        {isEn ? "Details & Notes" : "Ficha y notas"}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === "qa"}
-                        onClick={() => setActiveTab("qa")}
-                        className={`c-tab ${activeTab === "qa" ? "active" : ""}`}
-                      >
-                        {isEn ? "Questions (Q&A)" : "Preguntas (Q&A)"}
-                      </button>
-                    </div>
+                {currentOffer && computedForCurrent && headerTitle && offerDraft && canonicalSnapshot ? (
+                  <div className="space-y-4">
+                    {/* Brújula continua (1) -> (2) -> (3) -> (4) — NO son pestañas */}
+                    <OfferFlowStepper
+                      activeStep={activeFlowStep}
+                      onSelectStep={handleSelectFlowStep}
+                      hasOffer={Boolean(currentOffer)}
+                      hasOverrides={
+                        Boolean(offerDraft.overrides.summary) ||
+                        Object.keys(offerDraft.overrides.experienceRoles || {}).length > 0 ||
+                        Object.keys(offerDraft.overrides.bullets || {}).length > 0
+                      }
+                      isEn={isEn}
+                    />
 
-                    {activeTab === "honest_review" && (
-                      <>
-                        <OfferHonestReviewPanel
+                    {/* (1) Oferta */}
+                    <OfferLensHeader
+                      offer={currentOffer}
+                      intersection={canonicalSnapshot.intersection}
+                      onEditOffer={() => handleSelectFlowStep(4)}
+                      onNewOffer={() => setIsNewModalOpen(true)}
+                      isEn={isEn}
+                    />
+
+                    {/* (2) Intersección sobre CV completo + (3) Re-redactar inline */}
+                    <OfferCvIntersectionFolio
+                      snapshot={canonicalSnapshot}
+                      draft={offerDraft}
+                      experiences={experiences}
+                      logs={logs}
+                      onChangeDraft={(updater) =>
+                        setOfferDraft((prev) => (prev ? updater(prev) : prev))
+                      }
+                      onFocusStep={(step) => setActiveFlowStep(step)}
+                      isEn={isEn}
+                    />
+
+                    {/* (4) Salida directa desde el mismo snapshot canónico */}
+                    <OfferExportBar
+                      snapshot={canonicalSnapshot}
+                      draft={offerDraft}
+                      onChangeDraft={(updater) =>
+                        setOfferDraft((prev) => (prev ? updater(prev) : prev))
+                      }
+                      isEn={isEn}
+                    />
+
+                    {/* Ficha de seguimiento y Q&A como sección secundaria colapsable */}
+                    <details className="rounded-[10px] border border-border bg-surface p-3">
+                      <summary className="cursor-pointer text-[12px] font-medium text-text-secondary hover:text-text-primary select-none">
+                        {isEn
+                          ? "Application notes, metadata & Q&A bank"
+                          : "Notas de postulación, ficha y preguntas (Q&A)"}
+                      </summary>
+                      <div className="mt-4 space-y-6">
+                        <OfferMetadataEditor
                           offer={currentOffer}
-                          alignment={computedForCurrent.alignment}
-                          requirements={computedForCurrent.requirements}
-                          onRecalculate={handleRecalculateAlignment}
-                          onUpdateRequirements={handleUpdateRequirements}
-                          onSaveTailoredSummary={handleSaveTailoredSummary}
-                          onApplyTailoredSummaryToCv={handleApplyTailoredSummaryToCv}
-                          appliedTargetSummary={
-                            (draftSelection || computedForCurrent.defaultSelection)
-                              .targetSummary
+                          onSaveMetadata={handleSaveMetadata}
+                          onArchiveOffer={(o) =>
+                            handleSaveMetadata({ ...o, status: "archived" })
                           }
+                          onDeleteOffer={handleDelete}
                           isBusy={isBusy}
                           language={language}
                         />
-                        {currentOffer.aiUsage && (
-                          <div
-                            className="px-5 py-2.5 border-t border-border text-[11px] flex flex-wrap items-center justify-between gap-2"
-                            style={{
-                              fontFamily: "var(--font-mono)",
-                              color: "var(--text-muted)",
-                            }}
-                          >
-                            <span>
-                              {currentOffer.aiUsage.cached
-                                ? isEn
-                                  ? "0 tokens (from cache)"
-                                  : "0 tokens (desde caché)"
-                                : isEn
-                                  ? `${currentOffer.aiUsage.lastTotalTokens} tokens (prompt: ${currentOffer.aiUsage.lastPromptTokens} · output: ${currentOffer.aiUsage.lastOutputTokens}) · offer total: ${currentOffer.aiUsage.cumulativeTokens} tokens`
-                                  : `${currentOffer.aiUsage.lastTotalTokens} tokens (prompt: ${currentOffer.aiUsage.lastPromptTokens} · output: ${currentOffer.aiUsage.lastOutputTokens}) · acumulado oferta: ${currentOffer.aiUsage.cumulativeTokens} tokens`}
-                            </span>
-                            <span>{currentOffer.aiUsage.model}</span>
-                          </div>
-                        )}
-                      </>
-                    )}
-
-                    {activeTab === "cv_selection" && draftSelection && (
-                      <OfferTailoredSelectionPanel
-                        offer={currentOffer}
-                        selection={draftSelection}
-                        onChangeSelection={(next) => {
-                          setDraftSelection(next);
-                          setIsSelectionDirty(true);
-                        }}
-                        onSaveSelection={handleSaveSelection}
-                        onOpenCanonicalExport={handleOpenCanonicalExport}
-                        user={user}
-                        experiences={experiences}
-                        logs={logs}
-                        certifications={certifications}
-                        storedCv={storedCv}
-                        entitlements={entitlements}
-                        isDirty={isSelectionDirty}
-                        isSaving={isBusy}
-                        language={language}
-                        cvValidation={currentOffer.cvValidation}
-                        isCvValidationStale={isCvValidationStale}
-                        isValidatingCv={isValidatingCv}
-                        cvValidationError={cvValidationError}
-                        canValidateCv={hasEnoughOfferContextForValidation}
-                        cvValidationDisabledReason={
-                          !hasEnoughOfferContextForValidation
-                            ? isEn
-                              ? "Add offer description or requirements before auditing."
-                              : "Añade descripción o requisitos en la oferta antes de validar."
-                            : undefined
-                        }
-                        onValidateCv={handleValidateCvAgainstOffer}
-                        cvValidationScopeNote={
-                          isSelectionDirty
-                            ? isEn
-                              ? "You have unsaved draft changes; any saved audit reflects the previous selection until you save or re-audit."
-                              : "Hay cambios locales sin guardar en el borrador; la validación guardada corresponde a la selección anterior."
-                            : undefined
-                        }
-                      />
-                    )}
-
-                    {activeTab === "details" && (
-                      <OfferMetadataEditor
-                        offer={currentOffer}
-                        onSaveMetadata={handleSaveMetadata}
-                        onArchiveOffer={(o) =>
-                          handleSaveMetadata({ ...o, status: "archived" })
-                        }
-                        onDeleteOffer={handleDelete}
-                        isBusy={isBusy}
-                        language={language}
-                      />
-                    )}
-
-                    {activeTab === "qa" && (
-                      <OfferQaTabPanel
-                        offer={currentOffer}
-                        qaEntries={qaEntries}
-                        onCreateQaEntry={
-                          onCreateQaEntry ||
-                          (async () => {
-                            throw new Error("Q&A Bank handler no disponible.");
-                          })
-                        }
-                        onUpdateQaEntry={
-                          onUpdateQaEntry ||
-                          (async () => {
-                            throw new Error("Q&A Bank handler no disponible.");
-                          })
-                        }
-                        onIncrementQaUsage={
-                          onIncrementQaUsage || (async () => undefined)
-                        }
-                        onOpenGlobalBank={() => setActiveSection("qa_bank")}
-                        language={language}
-                      />
-                    )}
-                  </>
+                        <OfferQaTabPanel
+                          offer={currentOffer}
+                          qaEntries={qaEntries}
+                          onCreateQaEntry={
+                            onCreateQaEntry ||
+                            (async () => {
+                              throw new Error("Q&A Bank handler no disponible.");
+                            })
+                          }
+                          onUpdateQaEntry={
+                            onUpdateQaEntry ||
+                            (async () => {
+                              throw new Error("Q&A Bank handler no disponible.");
+                            })
+                          }
+                          onIncrementQaUsage={
+                            onIncrementQaUsage || (async () => undefined)
+                          }
+                          onOpenGlobalBank={() => setActiveSection("qa_bank")}
+                          language={language}
+                        />
+                      </div>
+                    </details>
+                  </div>
                 ) : (
                   <div className="c-side-card text-center py-10 space-y-4">
                     <h2 className="font-heading text-[22px] font-semibold tracking-[-0.01em] leading-[1.2] text-text-primary">

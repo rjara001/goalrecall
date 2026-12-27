@@ -80,6 +80,38 @@ describe("sanitizeCvSnapshotForValidation", () => {
       { category: "Backend & AI", items: ["Python", "TypeScript", "MCP"] },
     ]);
   });
+
+  it("sanitizes dirty skills and deduplicates/filters truncated bullets in backend parity", () => {
+    const result = sanitizeCvSnapshotForValidation({
+      language: "en",
+      experiences: [
+        {
+          company: "Chambers & Partners",
+          role: "JavaScript Developer",
+          period: "2022-01 — 2024-03",
+          bullets: [
+            "Built GraphQL services in Node.js.",
+            "Built GraphQL services in Node.js.",
+            "Cut off bullet fragment...",
+          ],
+          technologies: [" Backend: Node.js (7+ yrs)", "Tech Stack : ..."],
+        },
+      ],
+      skills: [
+        " Backend: Node.js (7+ yrs)",
+        "(Claude Code",
+        "(12+ yrs)",
+        "Java 8+ (Maven",
+        "Tech Stack : ...",
+        "node.js",
+      ],
+    });
+
+    assert.ok(result);
+    assert.deepEqual(result.skills, ["Node.js", "Claude Code", "Java 8+", "Maven"]);
+    assert.deepEqual(result.experiences[0].bullets, ["Built GraphQL services in Node.js."]);
+    assert.deepEqual(result.experiences[0].technologies, ["Node.js"]);
+  });
 });
 
 describe("validateCvAgainstOffer prompt & TODAY_DATE", () => {

@@ -21,11 +21,11 @@ import {
 interface ProUpgradeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  proEmail: string;
-  onProEmailChange: (email: string) => void;
-  proEmailSaved: boolean;
+  proEmail?: string;
+  onProEmailChange?: (email: string) => void;
+  proEmailSaved?: boolean;
   proEmailError?: string | null;
-  onSaveProEmail: (email: string) => Promise<void> | void;
+  onSaveProEmail?: (email: string) => Promise<void> | void;
   onUpgradeToPro?: () => Promise<void>;
   onOpenBillingPortal?: (targetPriceId?: string) => Promise<void>;
   onRequireAuth?: () => void;
@@ -41,11 +41,6 @@ interface ProUpgradeModalProps {
 export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   isOpen,
   onClose,
-  proEmail,
-  onProEmailChange,
-  proEmailSaved,
-  proEmailError,
-  onSaveProEmail,
   onUpgradeToPro,
   onOpenBillingPortal,
   onRequireAuth,
@@ -59,7 +54,6 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 }) => {
   const { language: ctxLanguage } = useI18n();
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [isSavingEmail, setIsSavingEmail] = useState(false);
   const resolvedBillingState = useMemo(
     () => billingState ?? deriveBillingState(user),
     [billingState, user]
@@ -118,14 +112,6 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     billingCycle === "yearly" && yearlyPriceId
       ? yearlyPriceId
       : monthlyPriceId || yearlyPriceId;
-
-  const isStripeActive = Boolean(
-    selectedPriceId ||
-      resolveFrontendStripePriceId("monthly", "pro") ||
-      resolveFrontendStripePriceId("yearly", "pro") ||
-      resolveFrontendStripePriceId("monthly", "power") ||
-      resolveFrontendStripePriceId("yearly", "power")
-  );
 
   const isPaidPlan = effectivePlan === "pro" || effectivePlan === "power";
   const isAlreadyPaid =
@@ -409,56 +395,6 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 >
                   {copy.manageSubscription}
                 </button>
-              )}
-            </div>
-          )}
-
-          {!isStripeActive && !isAlreadyPaid && (
-            <div className="p-4 rounded-[9px] bg-panel border border-border-strong space-y-3">
-              <div className="text-[13px] text-text-primary">
-                <p className="font-semibold mb-0.5">{copy.waitlistTitle}</p>
-                <p className="text-[12px] text-text-secondary">{copy.waitlistDesc}</p>
-              </div>
-              {proEmailError && (
-                <div className="p-2.5 rounded-[6px] bg-elevated border border-border-strong text-text-primary text-[12px]">
-                  {proEmailError}
-                </div>
-              )}
-              {proEmailSaved ? (
-                <div className="p-3 rounded-[6px] bg-elevated border border-border text-text-primary text-[13px] flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-accent flex-shrink-0" />
-                  <span>{copy.waitlistSaved}</span>
-                </div>
-              ) : (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setIsSavingEmail(true);
-                    try {
-                      await onSaveProEmail(proEmail);
-                    } finally {
-                      setIsSavingEmail(false);
-                    }
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="email"
-                    required
-                    value={proEmail}
-                    onChange={(e) => onProEmailChange(e.target.value)}
-                    placeholder={copy.waitlistPlaceholder}
-                    className="flex-1 bg-elevated border border-border rounded-[6px] px-3 py-2 text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-strong"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSavingEmail}
-                    className="px-4 py-2 rounded-[6px] bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-text font-semibold text-[13px] transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <Crown className="w-3.5 h-3.5" />
-                    {isSavingEmail ? copy.waitlistSaving : copy.waitlistSubmit}
-                  </button>
-                </form>
               )}
             </div>
           )}

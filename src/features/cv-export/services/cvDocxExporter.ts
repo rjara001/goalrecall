@@ -62,7 +62,9 @@ export function buildCvDocxDocument(doc: CvExportDocument): Document {
       spacing: { after: 60 },
       children: [
         new TextRun({
-          text: doc.contact.name || "Candidato",
+          text:
+            doc.contact.name ||
+            (doc.language === "en" ? "Candidate" : "Candidato"),
           bold: true,
           size: isExecutive ? 40 : 36, // 20pt / 18pt
           color: "0F172A",

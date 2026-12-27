@@ -3,7 +3,8 @@ import { CvExportDocument } from "../types";
 export function generateCvMarkdown(doc: CvExportDocument): string {
   const lines: string[] = [];
 
-  const titleName = doc.contact.name || "Candidato";
+  const titleName =
+    doc.contact.name || (doc.language === "en" ? "Candidate" : "Candidato");
   lines.push(`# ${titleName}`);
   if (doc.contact.headline) {
     lines.push(`**${doc.contact.headline}**`);
