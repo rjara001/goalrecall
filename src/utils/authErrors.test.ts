@@ -31,6 +31,13 @@ describe("authErrors utility", () => {
     expect(describeAuthError({ code: "auth/unauthorized-domain" }).key).toBe("firebase_unauthorized_domain");
     expect(describeAuthError({ code: "auth/network-request-failed" }).key).toBe("auth_network_error");
     expect(describeAuthError({ code: "auth/invalid-api-key" }).key).toBe("firebase_not_configured_correctly");
+    expect(describeAuthError({ code: "auth/invalid-credential" }).key).toBe("wrong_password");
+    expect(
+      describeAuthError({
+        code: "auth/invalid-credential",
+        message: "Error getting access token from oidc.linkedin.com",
+      }).key
+    ).toBe("oauth_invalid_credential");
   });
 });
 

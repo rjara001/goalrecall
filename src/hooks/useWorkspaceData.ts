@@ -23,11 +23,13 @@ import {
   reconcileImportedExperienceJson,
 } from "../utils/experienceJson";
 import {
+  completeLinkedInRedirectSignIn,
   getProviderLabel,
   isAuthenticatedUserEligible,
   isEmailVerificationRequired,
   resolveAuthProvider,
 } from "../services/authService";
+import { describeAuthError, isUserCancellation } from "../utils/authErrors";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 import {
   alignLogDatesBatchFirestore,
@@ -356,6 +358,24 @@ export const useWorkspaceData = ({
       })
       .catch((err) => {
         console.error("[Auth] Firebase getRedirectResult error:", err);
+      });
+
+    completeLinkedInRedirectSignIn()
+      .then((linkedInUser) => {
+        if (isMounted && linkedInUser) {
+          void hydrateFromFirebaseUser(linkedInUser, {
+            navigate: true,
+            showToastMessage: true,
+          }).catch(() => undefined);
+        }
+      })
+      .catch((err) => {
+        console.error("[Auth] LinkedIn OAuth callback error:", err);
+        const errObj = err as { code?: string; message?: string };
+        if (isMounted && !isUserCancellation(errObj?.code || errObj?.message)) {
+          const info = describeAuthError(err);
+          showToastRef.current(info.fallbackMessage, "error");
+        }
       });
 
     const unsubscribe = onAuthStateChanged(firebaseAuth, async (fbUser) => {

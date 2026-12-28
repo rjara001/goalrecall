@@ -63,6 +63,23 @@ export function describeAuthError(error: any): { key: string; fallbackMessage: s
     };
   }
 
+  const isOAuthInvalidCredential =
+    code.includes("auth/invalid-credential") &&
+    (message.includes("error getting access token") ||
+      message.includes("oauth") ||
+      message.includes("federated") ||
+      message.includes("oidc") ||
+      message.includes("linkedin") ||
+      message.includes("provider"));
+
+  if (isOAuthInvalidCredential) {
+    return {
+      key: "oauth_invalid_credential",
+      fallbackMessage:
+        "No se pudo validar la sesión con el proveedor externo. Inténtalo de nuevo o usa otro método de acceso.",
+    };
+  }
+
   if (
     code.includes("auth/wrong-password") ||
     code.includes("auth/invalid-credential") ||

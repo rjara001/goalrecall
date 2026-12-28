@@ -3,9 +3,9 @@ import {
   auth,
   googleProvider,
   githubProvider,
-  linkedinProvider,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCustomToken,
   signOut,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -18,6 +18,10 @@ import { shouldUseRedirectFallback } from "../utils/authErrors";
 export type SocialProviderKey = "google" | "github" | "linkedin";
 export type ResolvedAuthProvider = "google" | "password" | "github" | "linkedin";
 
+const LINKEDIN_OAUTH_STATE_KEY = "goalrecall_linkedin_oauth_state";
+const LINKEDIN_AUTH_ACTIVE_KEY = "goalrecall_linkedin_auth_active";
+const LINKEDIN_CALLBACK_PATH = "/auth/linkedin/callback";
+
 export function resolveAuthProvider(
   fbUser: Pick<FirebaseAuthUser, "providerData"> | null | undefined
 ): ResolvedAuthProvider {
@@ -26,6 +30,12 @@ export function resolveAuthProvider(
   if (providerIds.includes("github.com")) return "github";
   if (providerIds.includes("oidc.linkedin.com")) return "linkedin";
   if (providerIds.includes("password")) return "password";
+  if (
+    typeof window !== "undefined" &&
+    window.sessionStorage?.getItem(LINKEDIN_AUTH_ACTIVE_KEY) === "true"
+  ) {
+    return "linkedin";
+  }
   return "google";
 }
 
@@ -34,8 +44,7 @@ export function isEmailVerificationRequired(
 ): boolean {
   if (!fbUser) return false;
   const providerIds = (fbUser.providerData || []).map((p) => p.providerId);
-  const hasOAuthProvider = providerIds.some((id) => id !== "password");
-  if (hasOAuthProvider) return false;
+  if (!providerIds.includes("password")) return false;
   return !fbUser.emailVerified;
 }
 
@@ -59,14 +68,12 @@ export function getProviderLabel(provider: ResolvedAuthProvider | SocialProvider
   }
 }
 
-function getSocialProviderInstance(providerKey: SocialProviderKey): AuthProvider | null {
+function getSocialProviderInstance(providerKey: "google" | "github"): AuthProvider | null {
   switch (providerKey) {
     case "google":
       return googleProvider;
     case "github":
       return githubProvider;
-    case "linkedin":
-      return linkedinProvider;
   }
 }
 
@@ -167,10 +174,137 @@ async function requestSendAuthEmail(params: {
   throw err;
 }
 
+function resolveLinkedInAuthEndpoint(action: "start" | "callback"): string {
+  const isLoopback =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const useEmulator =
+    typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    (import.meta.env.VITE_EMULATOR === "true" ||
+      import.meta.env.VITE_FIREBASE_USE_EMULATOR === "true") &&
+    isLoopback;
+
+  if (useEmulator) {
+    const host = window.location.hostname;
+    const port = import.meta.env.VITE_FIREBASE_EMULATOR_FUNCTIONS_PORT || "5101";
+    return `http://${host}:${port}/goalrecall-bb4d0/us-central1/linkedinAuth/${action}`;
+  }
+
+  return `/api/auth/linkedin/${action}`;
+}
+
+function createOAuthState(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function buildLinkedInRedirectUri(): string {
+  return `${window.location.origin}${LINKEDIN_CALLBACK_PATH}`;
+}
+
+async function startLinkedInOAuth(): Promise<void> {
+  if (typeof window === "undefined") {
+    throw new Error("El inicio de sesión con LinkedIn solo está disponible en el navegador.");
+  }
+
+  const state = createOAuthState();
+  window.sessionStorage.setItem(LINKEDIN_OAUTH_STATE_KEY, state);
+
+  const response = await fetch(resolveLinkedInAuthEndpoint("start"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      state,
+      redirectUri: buildLinkedInRedirectUri(),
+    }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    authorizeUrl?: string;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.authorizeUrl) {
+    window.sessionStorage.removeItem(LINKEDIN_OAUTH_STATE_KEY);
+    throw new Error(
+      payload.error || `No se pudo iniciar el acceso con LinkedIn (HTTP ${response.status}).`
+    );
+  }
+
+  window.location.assign(payload.authorizeUrl);
+}
+
+export async function completeLinkedInRedirectSignIn(): Promise<FirebaseAuthUser | null> {
+  if (typeof window === "undefined") return null;
+  if (window.location.pathname !== LINKEDIN_CALLBACK_PATH) return null;
+
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get("code")?.trim() || "";
+  const state = params.get("state")?.trim() || "";
+  const oauthError = params.get("error")?.trim() || "";
+  const oauthErrorDescription = params.get("error_description")?.trim() || "";
+
+  window.history.replaceState({}, "", "/");
+
+  const expectedState = window.sessionStorage.getItem(LINKEDIN_OAUTH_STATE_KEY) || "";
+  window.sessionStorage.removeItem(LINKEDIN_OAUTH_STATE_KEY);
+
+  if (oauthError) {
+    const lowerErr = oauthError.toLowerCase();
+    if (lowerErr === "user_cancelled_login" || lowerErr === "user_cancelled_authorize") {
+      return null;
+    }
+    throw new Error(`oauth: ${oauthErrorDescription || oauthError}`);
+  }
+
+  if (!code || !expectedState || state !== expectedState) {
+    throw new Error("oauth: La validación de seguridad (state) de LinkedIn expiró o no coincide.");
+  }
+
+  const firebaseAuth = assertAuthReady();
+  const response = await fetch(resolveLinkedInAuthEndpoint("callback"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      code,
+      redirectUri: buildLinkedInRedirectUri(),
+    }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    customToken?: string;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.customToken) {
+    throw new Error(
+      `oauth: ${payload.error || `No se pudo completar el acceso con LinkedIn (HTTP ${response.status}).`}`
+    );
+  }
+
+  window.sessionStorage.setItem(LINKEDIN_AUTH_ACTIVE_KEY, "true");
+  const cred = await signInWithCustomToken(firebaseAuth, payload.customToken);
+  return cred.user;
+}
+
 export async function signInWithSocialProvider(
   providerKey: SocialProviderKey
 ): Promise<{ user: FirebaseAuthUser | null; redirected: boolean }> {
   const firebaseAuth = assertAuthReady();
+
+  if (providerKey === "linkedin") {
+    await startLinkedInOAuth();
+    return { user: null, redirected: true };
+  }
+
   const provider = getSocialProviderInstance(providerKey);
   if (!provider) {
     throw new Error(`El proveedor ${getProviderLabel(providerKey)} no está disponible.`);

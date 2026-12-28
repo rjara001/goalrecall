@@ -33,7 +33,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.stripeWebhook = exports.stripeSyncSubscription = exports.stripeBillingPortal = exports.stripeCheckoutSession = exports.validateCvAgainstOffer = exports.matchJobOffer = exports.parseJobOffer = exports.sendAuthEmail = exports.apiMyfeedin = exports.apiExtractCv = void 0;
+exports.stripeWebhook = exports.stripeSyncSubscription = exports.stripeBillingPortal = exports.stripeCheckoutSession = exports.validateCvAgainstOffer = exports.matchJobOffer = exports.parseJobOffer = exports.linkedinAuth = exports.sendAuthEmail = exports.apiMyfeedin = exports.apiExtractCv = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const admin = __importStar(require("firebase-admin"));
 const firestore_1 = require("firebase-admin/firestore");
@@ -557,6 +557,8 @@ exports.apiMyfeedin = (0, https_1.onRequest)({
 });
 var sendAuthEmail_1 = require("./email/sendAuthEmail");
 Object.defineProperty(exports, "sendAuthEmail", { enumerable: true, get: function () { return sendAuthEmail_1.sendAuthEmail; } });
+var linkedinAuth_1 = require("./auth/linkedinAuth");
+Object.defineProperty(exports, "linkedinAuth", { enumerable: true, get: function () { return linkedinAuth_1.linkedinAuth; } });
 var parseJobOffer_1 = require("./offers/parseJobOffer");
 Object.defineProperty(exports, "parseJobOffer", { enumerable: true, get: function () { return parseJobOffer_1.parseJobOffer; } });
 var matchJobOffer_1 = require("./offers/matchJobOffer");
