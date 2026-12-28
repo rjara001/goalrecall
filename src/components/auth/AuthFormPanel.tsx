@@ -92,10 +92,8 @@ export const AuthFormPanel: React.FC<AuthFormPanelProps> = ({
       return;
     }
     const errorInfo = describeAuthError(err);
-    if (rawCode) {
-      const detail =
-        rawMessage && rawMessage !== errorInfo.fallbackMessage ? ` — ${rawMessage}` : "";
-      setErrorMessage(`${errorInfo.fallbackMessage} [${rawCode}${detail}]`);
+    if (errorInfo.key !== "auth_generic_error") {
+      setErrorMessage(errorInfo.fallbackMessage);
       return;
     }
     setErrorMessage(formatFirestoreUiError(err, errorInfo.fallbackMessage));

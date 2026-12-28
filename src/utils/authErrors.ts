@@ -59,7 +59,7 @@ export function describeAuthError(error: any): { key: string; fallbackMessage: s
     return {
       key: "account_exists_with_different_credential",
       fallbackMessage:
-        "Ya existe una cuenta registrada con este correo usando otro método de acceso. Inicia sesión con el proveedor original.",
+        "Ya existe una cuenta con este correo electrónico. Inicia sesión con el método que usaste originalmente (por ejemplo, Google o correo y contraseña).",
     };
   }
 
@@ -162,7 +162,7 @@ export function describeAuthError(error: any): { key: string; fallbackMessage: s
     return {
       key: "invalid_continue_uri",
       fallbackMessage:
-        "La URL de redirección para el correo de verificación no es válida o no está autorizada en Firebase Auth.",
+        "La URL de redirección para el correo de verificación no es válida o no está autorizada.",
     };
   }
 
