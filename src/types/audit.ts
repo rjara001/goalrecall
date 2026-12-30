@@ -26,6 +26,11 @@ export type AuditQuickFixAction =
       logId: string;
     }
   | {
+      type: "reassign_log_experience";
+      logId: string;
+      targetExperienceId: string;
+    }
+  | {
       type: "prune_product_achievements";
       productId: string;
       validAchievementIds: string[];

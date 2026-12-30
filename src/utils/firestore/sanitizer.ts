@@ -512,7 +512,13 @@ function buildLogFields(entry: Partial<LogEntry>) {
   );
   const ensuredDate = dateStr.length >= 4 ? dateStr : new Date().toISOString().substring(0, 10);
 
+  const normalizedExpId =
+    typeof entry.experienceId === "string" && entry.experienceId.trim().length > 0
+      ? clampString(entry.experienceId.trim(), 128)
+      : "exp-personal";
+
   const out: Record<string, unknown> = {
+    experienceId: normalizedExpId,
     date: ensuredDate,
     client: nonEmptyString(entry.client, 200, "General"),
     project: nonEmptyString(entry.project, 200, "General"),
@@ -531,9 +537,6 @@ function buildLogFields(entry: Partial<LogEntry>) {
   }
   if (typeof entry.updatesCount === "number" && Number.isFinite(entry.updatesCount)) {
     out.updatesCount = Math.max(0, Math.min(1000000, Math.trunc(entry.updatesCount)));
-  }
-  if (typeof entry.experienceId === "string") {
-    out.experienceId = clampString(entry.experienceId, 128);
   }
   if (typeof entry.originalBullet === "string") {
     out.originalBullet = clampString(entry.originalBullet, 2000);
@@ -619,6 +622,7 @@ export function buildLogMetadataUpdatePayload(updates: {
   isPublic?: boolean;
   includeInCv?: boolean;
   experienceId?: string | null;
+  allowLegacyUnlink?: boolean;
   client?: string;
   sortOrder?: number;
   updatesCount?: number;
@@ -632,9 +636,11 @@ export function buildLogMetadataUpdatePayload(updates: {
     out.includeInCv = updates.includeInCv;
   }
   if (updates.experienceId === null || updates.experienceId === "") {
-    out.experienceId = deleteField();
-  } else if (typeof updates.experienceId === "string") {
-    out.experienceId = clampString(updates.experienceId, 128);
+    if (updates.allowLegacyUnlink) {
+      out.experienceId = deleteField();
+    }
+  } else if (typeof updates.experienceId === "string" && updates.experienceId.trim()) {
+    out.experienceId = clampString(updates.experienceId.trim(), 128);
   }
   if (typeof updates.client === "string") {
     out.client = nonEmptyString(updates.client, 200, "General");
@@ -659,10 +665,11 @@ export function buildLogMetadataUpdatePayload(updates: {
 export function docToLogEntry(raw: Record<string, unknown>, id: string): LogEntry {
   const createdAt = timestampToMillis(raw.createdAt, 0);
   const deletedAt = sanitizeDeletedAtTimestamp(raw.deletedAt);
+  const rawExpId = typeof raw.experienceId === "string" ? raw.experienceId.trim() : "";
   return {
     id,
     userId: typeof raw.userId === "string" ? raw.userId : undefined,
-    experienceId: typeof raw.experienceId === "string" ? raw.experienceId : undefined,
+    experienceId: rawExpId || "exp-personal",
     originalBullet: typeof raw.originalBullet === "string" ? raw.originalBullet : undefined,
     date: nonEmptyString(raw.date, 32, new Date().toISOString().substring(0, 10)),
     client: nonEmptyString(raw.client, 200, "General"),

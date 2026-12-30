@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import {
+  clampDateToExperienceRange,
   formatExperiencePeriod,
   isPresentDateToken,
   normalizeExperiencePeriod,
   parseExperienceDateRange,
+  resolveExperienceDateBounds,
 } from "./experienceDateUtils";
 
 describe("experienceDateUtils", () => {
@@ -123,5 +125,65 @@ describe("experienceDateUtils", () => {
 
     expect(isPresentDateToken("Actualidad")).toBe(true);
     expect(isPresentDateToken("Oct 2024")).toBe(false);
+  });
+
+  it("resolves ISO date bounds from text, YYYY-MM, bare year, and isCurrent", () => {
+    const refDate = new Date("2026-12-29T12:00:00Z");
+
+    expect(
+      resolveExperienceDateBounds(
+        { startDate: "Oct 2025", endDate: "Feb 2026", isCurrent: false },
+        refDate
+      )
+    ).toEqual({
+      minIso: "2025-10-01",
+      maxIso: "2026-02-28",
+    });
+
+    expect(
+      resolveExperienceDateBounds(
+        { startDate: "2024", endDate: "", isCurrent: true },
+        refDate
+      )
+    ).toEqual({
+      minIso: "2024-01-01",
+      maxIso: "2026-12-29",
+    });
+
+    expect(
+      resolveExperienceDateBounds(
+        { startDate: "Sep 2023 – Oct 2024", endDate: "", isCurrent: false },
+        refDate
+      )
+    ).toEqual({
+      minIso: "2023-09-01",
+      maxIso: "2024-10-31",
+    });
+  });
+
+  it("clamps missing or out-of-range dates to parent experience without using today for closed roles", () => {
+    const refDate = new Date("2026-12-29T12:00:00Z");
+    const closedExp = {
+      startDate: "Enero 2022",
+      endDate: "Oct 2024",
+      isCurrent: false,
+    };
+
+    // Missing date falls back to endDate, never today
+    expect(clampDateToExperienceRange("", closedExp, refDate)).toBe("2024-10-31");
+    expect(clampDateToExperienceRange(undefined, closedExp, refDate)).toBe("2024-10-31");
+
+    // Date after endDate is clamped to endDate
+    expect(clampDateToExperienceRange("2026-12-29", closedExp, refDate)).toBe("2024-10-31");
+
+    // Date before startDate is clamped to startDate
+    expect(clampDateToExperienceRange("2021-05-10", closedExp, refDate)).toBe("2022-01-01");
+
+    // In-range date is preserved
+    expect(clampDateToExperienceRange("2023-06-15", closedExp, refDate)).toBe("2023-06-15");
+
+    // Closed experience with only startDate falls back to startDate, never today
+    const startOnlyClosed = { startDate: "2021", endDate: "", isCurrent: false };
+    expect(clampDateToExperienceRange(undefined, startOnlyClosed, refDate)).toBe("2021-01-01");
   });
 });

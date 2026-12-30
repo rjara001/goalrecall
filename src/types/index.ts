@@ -48,7 +48,13 @@ export interface WorkExperience {
 export interface LogEntry {
   id: string;
   userId?: string; // Links log to a specific user profile
-  experienceId?: string; // Strictly links this achievement to its parent WorkExperience
+  /**
+   * Strictly links this achievement to its parent WorkExperience.
+   * Optional in the TS type only for legacy migration compatibility (historical logs
+   * imported before parent-child enforcement); normalized to a valid parent ID (e.g.
+   * "exp-personal") in Firestore persistence (buildLogFields / docToLogEntry).
+   */
+  experienceId?: string;
   originalBullet?: string; // Reference to the original CV bullet this achievement was extracted from
   date: string; // ISO format: YYYY-MM-DD
   client: string; // e.g. "Acme Corp", "ClientX"

@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -13,6 +14,8 @@ import {
 } from "firebase/firestore";
 import { User as FirebaseAuthUser } from "firebase/auth";
 import { auth, db } from "../../firebase";
+import { clampDateToExperienceRange } from "../experienceDateUtils";
+import type { ReassignedLogBackup } from "../storage/experiencesStorage";
 import {
   isAuthenticatedUserEligible,
   isEmailVerificationRequired,
@@ -1443,6 +1446,7 @@ export async function createExperienceFirestore(
 
   const createdLogs: LogEntry[] = [];
   if (newLogBulletsToCreate && newLogBulletsToCreate.length > 0) {
+    const defaultBulletDate = clampDateToExperienceRange(undefined, createdExp);
     newLogBulletsToCreate.forEach((bullet, idx) => {
       const clean = bullet.trim();
       if (!clean) return;
@@ -1453,7 +1457,7 @@ export async function createExperienceFirestore(
         experienceId: expId,
         originalBullet: clean,
         logro: clean,
-        date: new Date().toISOString().substring(0, 10),
+        date: defaultBulletDate,
         client: createdExp.company,
         project: createdExp.role,
         category: inferCategoryForSavedExperienceBullet(clean),
@@ -1613,6 +1617,7 @@ export async function updateExperienceFirestore(
 
   const createdLogs: LogEntry[] = [];
   if (newLogBulletsToCreate && newLogBulletsToCreate.length > 0) {
+    const defaultBulletDate = clampDateToExperienceRange(undefined, savedExp);
     newLogBulletsToCreate.forEach((bullet, idx) => {
       const clean = bullet.trim();
       if (!clean) return;
@@ -1623,7 +1628,7 @@ export async function updateExperienceFirestore(
         experienceId: expId,
         originalBullet: clean,
         logro: clean,
-        date: new Date().toISOString().substring(0, 10),
+        date: defaultBulletDate,
         client: savedExp.company,
         project: savedExp.role,
         category: inferCategoryForSavedExperienceBullet(clean),
@@ -1872,7 +1877,9 @@ export async function importExperienceJsonFirestore(params: {
 
 export async function deleteExperienceFirestore(
   expId: string,
-  reassignedLogs: LogEntry[]
+  reassignedLogs: LogEntry[],
+  cascadeDeleteLogIds: string[] = [],
+  reassignmentBackup: ReassignedLogBackup[] = []
 ): Promise<number> {
   const firestore = getDbOrThrow();
   const uid = requireVerifiedUid();
@@ -1888,17 +1895,45 @@ export async function deleteExperienceFirestore(
     )
   );
 
+  if (reassignmentBackup.length > 0) {
+    const sanitizedEntries = reassignmentBackup.slice(0, 500).map((entry) => ({
+      logId: sanitizeDocId(entry.logId, "log"),
+      previousExperienceId: entry.previousExperienceId || safeId,
+      previousClient: (entry.previousClient || "General").slice(0, 200),
+      previousDate: (entry.previousDate || "").slice(0, 32),
+    }));
+    ops.push((b) =>
+      b.set(doc(firestore, "users", uid, "experienceReassignBackups", safeId), {
+        id: safeId,
+        userId: uid,
+        entries: sanitizedEntries,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  }
+
   for (const log of reassignedLogs) {
-    const metadataPayload = buildLogMetadataUpdatePayload({
-      experienceId: log.experienceId,
-      client: log.client,
-    });
-    if (Object.keys(metadataPayload).length > 0) {
+    const safeLogId = sanitizeDocId(log.id, "log");
+    const nextLog: LogEntry = {
+      ...log,
+      id: safeLogId,
+      userId: uid,
+      updatedAt: now,
+    };
+    ops.push((b) =>
+      b.update(
+        doc(firestore, "users", uid, "logs", safeLogId),
+        buildLogEntryUpdatePayload(nextLog)
+      )
+    );
+  }
+
+  for (const logId of cascadeDeleteLogIds) {
+    const safeLogId = sanitizeDocId(logId, "log");
+    const payload = buildLogMetadataUpdatePayload({ deletedAt: now });
+    if (Object.keys(payload).length > 0) {
       ops.push((b) =>
-        b.update(
-          doc(firestore, "users", uid, "logs", sanitizeDocId(log.id, "log")),
-          metadataPayload
-        )
+        b.update(doc(firestore, "users", uid, "logs", safeLogId), payload)
       );
     }
   }
@@ -1918,18 +1953,94 @@ export async function deleteExperienceFirestore(
   return now;
 }
 
+export async function fetchExperienceReassignmentBackupFirestore(
+  expId: string
+): Promise<ReassignedLogBackup[]> {
+  const firestore = getDbOrThrow();
+  const uid = requireVerifiedUid();
+  const safeId = sanitizeDocId(expId, "exp");
+  try {
+    const snap = await getDoc(
+      doc(firestore, "users", uid, "experienceReassignBackups", safeId)
+    );
+    if (!snap.exists()) return [];
+    const data = snap.data() as { entries?: unknown };
+    if (!Array.isArray(data?.entries)) return [];
+    return data.entries
+      .filter((item): item is ReassignedLogBackup =>
+        Boolean(item && typeof item === "object" && typeof (item as ReassignedLogBackup).logId === "string")
+      )
+      .map((item) => ({
+        logId: item.logId,
+        previousExperienceId: item.previousExperienceId,
+        previousClient: item.previousClient || "General",
+        previousDate: item.previousDate || "",
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export async function restoreExperienceFirestore(
-  exp: WorkExperience
+  exp: WorkExperience,
+  options?: {
+    cascadeRestoreLogs?: LogEntry[];
+    revertedLogs?: LogEntry[];
+  }
 ): Promise<WorkExperience> {
   const firestore = getDbOrThrow();
   const uid = requireVerifiedUid();
+  const now = Date.now();
   const safeId = sanitizeDocId(exp.id, "exp");
   const path = `users/${uid}/experiences/${safeId}`;
-  try {
-    await updateDoc(
+  const ops: Array<(batch: WriteBatch) => void> = [];
+
+  ops.push((b) => {
+    b.update(
       doc(firestore, "users", uid, "experiences", safeId),
       buildWorkExperienceMetadataUpdatePayload({ deletedAt: null })
     );
+    b.delete(doc(firestore, "users", uid, "experienceReassignBackups", safeId));
+  });
+
+  for (const log of options?.cascadeRestoreLogs || []) {
+    const safeLogId = sanitizeDocId(log.id, "log");
+    const payload = buildLogMetadataUpdatePayload({
+      deletedAt: null,
+      experienceId: safeId,
+      client: exp.company,
+    });
+    if (Object.keys(payload).length > 0) {
+      ops.push((b) =>
+        b.update(doc(firestore, "users", uid, "logs", safeLogId), payload)
+      );
+    }
+  }
+
+  for (const log of options?.revertedLogs || []) {
+    const safeLogId = sanitizeDocId(log.id, "log");
+    const nextLog: LogEntry = {
+      ...log,
+      id: safeLogId,
+      userId: uid,
+      updatedAt: now,
+    };
+    ops.push((b) =>
+      b.update(
+        doc(firestore, "users", uid, "logs", safeLogId),
+        buildLogEntryUpdatePayload(nextLog)
+      )
+    );
+  }
+
+  try {
+    for (let i = 0; i < ops.length; i += 350) {
+      const batch = writeBatch(firestore);
+      for (const applyOp of ops.slice(i, i + 350)) {
+        applyOp(batch);
+      }
+      await batch.commit();
+    }
     const { deletedAt: _ignored, ...rest } = exp;
     void _ignored;
     return {

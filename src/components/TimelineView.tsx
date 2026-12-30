@@ -65,7 +65,13 @@ interface TimelineViewProps {
   onAddExperience: () => void;
   onEditExperience: (exp: WorkExperience, options?: EditModalOptions) => void;
   onOpenExperienceHistory?: (exp: WorkExperience) => void;
-  onDeleteExperience: (id: string) => Promise<void> | void;
+  onDeleteExperience: (
+    id: string,
+    options?: {
+      mode: "cascade" | "reassign";
+      targetExperienceId?: string;
+    }
+  ) => Promise<void> | void;
   onImportExperienceJson?: (
     experienceId: string,
     parsed: ParsedExperienceJson,
@@ -184,6 +190,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   const [expandedFields, setExpandedFields] = useState<Record<string, boolean>>({});
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDeleteTarget | null>(null);
+  const [deleteExpMode, setDeleteExpMode] = useState<"cascade" | "reassign">("cascade");
+  const [reassignTargetExpId, setReassignTargetExpId] = useState<string>("");
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [highlightedLogId, setHighlightedLogId] = useState<string | null>(null);
@@ -244,7 +252,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     const exp = experiences.find((item) => item.id === id);
     if (!exp || exp.isPersonalProjects) return;
     const logsCount = logs.filter((l) => doesLogBelongToExperience(l, exp)).length;
+    const remainingExps = experiences.filter((item) => item.id !== id);
+    const defaultTarget =
+      remainingExps.find((item) => item.isPersonalProjects) || remainingExps[0];
     setActionError(null);
+    setDeleteExpMode("cascade");
+    setReassignTargetExpId(defaultTarget?.id || "");
     setPendingDelete({
       type: "experience",
       id: exp.id,
@@ -301,8 +314,16 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             "No se pudo eliminar definitivamente la experiencia."
           );
         } else {
+          const remainingExps = experiences.filter((item) => item.id !== target.id);
+          const effectiveMode =
+            remainingExps.length === 0 ? "cascade" : deleteExpMode;
           await runMutation(
-            () => onDeleteExperience(target.id),
+            () =>
+              onDeleteExperience(target.id, {
+                mode: effectiveMode,
+                targetExperienceId:
+                  effectiveMode === "reassign" ? reassignTargetExpId : undefined,
+              }),
             "No se pudo eliminar la experiencia."
           );
         }
@@ -762,13 +783,97 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   {pendingDelete.role && (
                     <p className="font-mono text-[12px] text-text-secondary">{pendingDelete.role}</p>
                   )}
-                  {!pendingDelete.permanent && pendingDelete.logsCount > 0 && (
-                    <div className="p-3 rounded-[9px] bg-panel border border-border text-[13px] text-text-secondary">
-                      {language === "en"
-                        ? `Your ${pendingDelete.logsCount} linked achievement(s) will be kept and reassigned automatically.`
-                        : `Se conservarán tus ${pendingDelete.logsCount} logro(s) vinculados y se reasignarán automáticamente a otra experiencia disponible.`}
-                    </div>
-                  )}
+                  {!pendingDelete.permanent && pendingDelete.logsCount > 0 && (() => {
+                    const remainingExps = experiences.filter(
+                      (item) => item.id !== pendingDelete.id
+                    );
+                    const canReassign = remainingExps.length > 0;
+                    return (
+                      <div className="space-y-2.5 pt-1">
+                        <p className="text-[12px] font-mono uppercase tracking-[0.06em] text-text-secondary">
+                          {language === "en"
+                            ? `What to do with ${pendingDelete.logsCount} linked achievement(s)?`
+                            : `¿Qué hacemos con los ${pendingDelete.logsCount} logro(s) vinculados?`}
+                        </p>
+
+                        <label
+                          className={`flex items-start gap-2.5 p-3 rounded-[9px] border cursor-pointer transition-colors ${
+                            deleteExpMode === "cascade" || !canReassign
+                              ? "bg-accent-subtle border-border-strong text-text-primary"
+                              : "bg-panel border-border text-text-secondary hover:border-border-strong"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="deleteExpMode"
+                            value="cascade"
+                            checked={deleteExpMode === "cascade" || !canReassign}
+                            onChange={() => setDeleteExpMode("cascade")}
+                            className="mt-0.5 accent-[var(--color-accent)]"
+                          />
+                          <div className="space-y-0.5">
+                            <span className="block font-semibold text-[13px] text-text-primary">
+                              {language === "en"
+                                ? "Move experience and child achievements to History together"
+                                : "Enviar experiencia y logros hijos juntos al Historial (cascada)"}
+                            </span>
+                            <span className="block text-[12px] text-text-secondary">
+                              {language === "en"
+                                ? "If you restore this experience later, its achievements will be restored too."
+                                : "Si restauras esta experiencia más adelante, sus logros se recuperarán junto con ella."}
+                            </span>
+                          </div>
+                        </label>
+
+                        {canReassign && (
+                          <div
+                            className={`p-3 rounded-[9px] border transition-colors space-y-2 ${
+                              deleteExpMode === "reassign"
+                                ? "bg-accent-subtle border-border-strong text-text-primary"
+                                : "bg-panel border-border text-text-secondary hover:border-border-strong"
+                            }`}
+                          >
+                            <label className="flex items-start gap-2.5 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="deleteExpMode"
+                                value="reassign"
+                                checked={deleteExpMode === "reassign"}
+                                onChange={() => setDeleteExpMode("reassign")}
+                                className="mt-0.5 accent-[var(--color-accent)]"
+                              />
+                              <div className="space-y-0.5">
+                                <span className="block font-semibold text-[13px] text-text-primary">
+                                  {language === "en"
+                                    ? "Reassign achievements to another active experience"
+                                    : "Reasignar logros hijos a otra experiencia activa"}
+                                </span>
+                                <span className="block text-[12px] text-text-secondary">
+                                  {language === "en"
+                                    ? "Dates will be clamped to the destination range and the previous link is saved for undo on restore."
+                                    : "Sus fechas se ajustarán al rango destino y se guardará el vínculo previo por si restauras esta experiencia."}
+                                </span>
+                              </div>
+                            </label>
+
+                            {deleteExpMode === "reassign" && (
+                              <select
+                                value={reassignTargetExpId}
+                                onChange={(e) => setReassignTargetExpId(e.target.value)}
+                                className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong"
+                              >
+                                {remainingExps.map((exp) => (
+                                  <option key={exp.id} value={exp.id}>
+                                    {exp.company} {exp.role ? `— ${exp.role}` : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </>
               ) : (
                 <>

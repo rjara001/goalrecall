@@ -672,11 +672,17 @@ describe("Firestore sanitizer payloads", () => {
     ).toEqual(["consultora beta"]);
   });
 
-  it("handles broken-link cleanup with deleteField() and sanitizes AuditDismissal & audit_ai quota", () => {
-    const unlinkExpPayload = buildLogMetadataUpdatePayload({
+  it("prevents indiscriminate deleteField() on experienceId unless explicit migration flag is set", () => {
+    const blockedUnlinkPayload = buildLogMetadataUpdatePayload({
       experienceId: null,
     }) as Record<string, unknown>;
-    expect(unlinkExpPayload.experienceId).toEqual(deleteField());
+    expect(blockedUnlinkPayload.experienceId).toBeUndefined();
+
+    const migrationUnlinkPayload = buildLogMetadataUpdatePayload({
+      experienceId: null,
+      allowLegacyUnlink: true,
+    }) as Record<string, unknown>;
+    expect(migrationUnlinkPayload.experienceId).toEqual(deleteField());
 
     const unlinkGoalCertPayload = buildCareerGoalUpdatePayload({
       title: "Certificación AWS",

@@ -10,7 +10,10 @@ import {
   WorkExperience,
 } from "../../../types";
 import { normalizeBulletText } from "../../../utils/bulletToLogMapper";
-import { normalizeExperiencePeriod } from "../../../utils/experienceDateUtils";
+import {
+  clampDateToExperienceRange,
+  normalizeExperiencePeriod,
+} from "../../../utils/experienceDateUtils";
 import { sanitizeSkillList } from "../../../utils/skillNormalizer";
 
 export function mapRawAchievementsToBullets(
@@ -257,13 +260,13 @@ export function buildWorkspaceImportFromCv({
 
   const toImport = selectedBullets.filter((b) => b.selected);
   const defaultExpId = updatedExperiences[0]?.id || "exp-personal";
-  const today = new Date().toISOString().substring(0, 10);
   const seenLogKeys = new Set<string>();
 
   const newLogs: Omit<LogEntry, "id" | "createdAt" | "updatedAt">[] = [];
   for (const b of toImport) {
     const matchedExpId =
       expIdMap.get(b.client.trim().toLowerCase()) || defaultExpId;
+    const parentExp = updatedExperiences.find((e) => e.id === matchedExpId);
     const rawFullText = (b.originalText || b.impact || b.title || "").trim();
     if (!rawFullText || /(?:\.\.\.|…)$/.test(rawFullText)) continue;
     const dedupeKey = `${matchedExpId}:${normalizeBulletText(rawFullText)}`;
@@ -273,7 +276,7 @@ export function buildWorkspaceImportFromCv({
     newLogs.push({
       experienceId: matchedExpId,
       originalBullet: rawFullText,
-      date: today,
+      date: clampDateToExperienceRange(undefined, parentExp),
       client: b.client.trim() || "Empresa",
       project: b.project.trim() || "Ingeniería",
       category: b.category,

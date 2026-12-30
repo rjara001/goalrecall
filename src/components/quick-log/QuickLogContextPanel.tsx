@@ -21,6 +21,8 @@ interface QuickLogContextPanelProps {
   setCategory: (cat: LogCategory) => void;
   date: string;
   setDate: (d: string) => void;
+  minDate?: string;
+  maxDate?: string;
   experienceId: string;
   setExperienceId: (id: string) => void;
   experiencesList: any[];
@@ -57,6 +59,8 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
   setCategory,
   date,
   setDate,
+  minDate,
+  maxDate,
   experienceId,
   setExperienceId,
   experiencesList,
@@ -163,6 +167,8 @@ export const QuickLogContextPanel: React.FC<QuickLogContextPanelProps> = ({
                 ref={dateInputRef}
                 type="date"
                 value={date}
+                min={minDate}
+                max={maxDate}
                 onChange={(e) => setDate(e.target.value)}
                 required
                 className="w-full bg-elevated border border-border rounded-[6px] px-2.5 py-1.5 text-[13px] text-text-primary focus:outline-none focus:border-border-strong font-mono"

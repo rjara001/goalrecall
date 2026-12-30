@@ -16,6 +16,7 @@ import {
 import { LogEntry, WorkExperience } from "../types";
 import { useI18n } from "../i18n";
 import { MODALS_LOCALES } from "../i18n/modalsLocales";
+import { clampDateToExperienceRange } from "../utils/experienceDateUtils";
 import { formatFirestoreUiError } from "../utils/firestore/errors";
 
 interface PasteBulletsModalProps {
@@ -68,6 +69,7 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
 
     try {
       const targetExp = experiences.find((e) => e.id === selectedExpId);
+      const defaultDate = clampDateToExperienceRange(undefined, targetExp);
       const newLogs: Omit<LogEntry, "id" | "createdAt" | "updatedAt">[] = lines.map((line) => {
         // Basic smart metric heuristic
         const metricMatch = line.match(/(\d+[\%|\$|k|ms|s|x|min|hr|req]+|reduc|increas|mejor|optimi)[^\,\.\;]*/i);
@@ -75,7 +77,7 @@ export const PasteBulletsModal: React.FC<PasteBulletsModalProps> = ({
 
         return {
           experienceId: targetExp?.id,
-          date: new Date().toISOString().substring(0, 10),
+          date: defaultDate,
           client: (targetExp?.company || defaultClient).trim() || "Cliente General",
           project: defaultProject.trim() || targetExp?.role || "Core Platform",
           category: defaultCategory,

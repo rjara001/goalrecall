@@ -1,4 +1,5 @@
 import { LogCategory, LogEntry, WorkExperience } from "../types";
+import { clampDateToExperienceRange } from "./experienceDateUtils";
 
 export interface ExperienceHealingResult {
   experiences: WorkExperience[];
@@ -401,13 +402,9 @@ export const buildLogFromSavedExperienceBullet = (
   expData: Omit<WorkExperience, "id" | "createdAt" | "updatedAt"> & { id?: string },
   experienceId: string | undefined,
   bulletText: string,
-  fallbackDate: string = new Date().toISOString().substring(0, 10)
+  fallbackDate?: string
 ): Omit<LogEntry, "id" | "createdAt" | "updatedAt"> => {
-  const date = expData.startDate
-    ? expData.startDate.length === 4
-      ? `${expData.startDate}-01-01`
-      : expData.startDate
-    : fallbackDate;
+  const date = clampDateToExperienceRange(fallbackDate, expData);
 
   return {
     title: bulletText,
@@ -432,6 +429,7 @@ export interface ExtractBulletInput {
   bulletText: string;
   technologies?: string[];
   date?: string;
+  experience?: Pick<WorkExperience, "startDate" | "endDate" | "isCurrent"> | null;
 }
 
 export const buildLogFromExtractedBullet = ({
@@ -440,10 +438,13 @@ export const buildLogFromExtractedBullet = ({
   role,
   bulletText,
   technologies,
-  date = new Date().toISOString().substring(0, 10),
+  date,
+  experience,
 }: ExtractBulletInput): Omit<LogEntry, "id" | "createdAt" | "updatedAt"> | null => {
   const cleanBullet = typeof bulletText === "string" ? bulletText.trim() : "";
   if (!cleanBullet) return null;
+
+  const resolvedDate = clampDateToExperienceRange(date, experience);
 
   let title = cleanBullet;
   const firstPeriod = cleanBullet.indexOf(".");
@@ -463,7 +464,7 @@ export const buildLogFromExtractedBullet = ({
   return {
     experienceId,
     originalBullet: cleanBullet,
-    date,
+    date: resolvedDate,
     client: company,
     project: role || "Ingeniería",
     category: inferCategoryForExtractedBullet(cleanBullet),

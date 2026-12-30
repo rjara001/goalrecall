@@ -17,6 +17,15 @@ import {
   getExperienceChildLogs,
   reorderLogsWithinGroup,
 } from "../utils/bulletToLogMapper";
+import {
+  clampDateToExperienceRange,
+  resolveExperienceDateBounds,
+} from "../utils/experienceDateUtils";
+import {
+  clearExperienceReassignmentBackup,
+  getExperienceReassignmentBackup,
+  saveExperienceReassignmentBackup,
+} from "../utils/storage/experiencesStorage";
 import { ParsedBackupBundle } from "../utils/storage/backupStorage";
 import {
   ParsedExperienceJson,
@@ -52,6 +61,7 @@ import {
   deleteInboxMessageFirestore,
   deleteProductFirestore,
   ExperienceProjectionSync,
+  fetchExperienceReassignmentBackupFirestore,
   importBackupBundleToFirestore,
   importExperienceJsonFirestore,
   loadWorkspaceFromFirestore,
@@ -854,9 +864,12 @@ export const useWorkspaceData = ({
     async (entry: LogEntry) => {
       try {
         const duplicatedTitle = `${entry.title} (${t.common.copy})`;
+        const parentExp = stateRef.current.experiences.find((e) =>
+          doesLogBelongToExperience(entry, e)
+        );
         const entryDraft: Omit<LogEntry, "id" | "createdAt" | "updatedAt"> = {
           experienceId: entry.experienceId,
-          date: new Date().toISOString().substring(0, 10),
+          date: clampDateToExperienceRange(entry.date, parentExp),
           client: entry.client,
           project: entry.project,
           category: entry.category,
@@ -977,22 +990,49 @@ export const useWorkspaceData = ({
           });
 
           const companyChanged = existing && existing.company !== fullExp.company;
+          const datesChanged =
+            !existing ||
+            (existing.startDate || "") !== (fullExp.startDate || "") ||
+            (existing.endDate || "") !== (fullExp.endDate || "") ||
+            Boolean(existing.isCurrent) !== Boolean(fullExp.isCurrent);
+          const newDateBounds = datesChanged ? resolveExperienceDateBounds(fullExp) : {};
+          let dateAdjustedCount = 0;
+
           const contentEditedLogs: LogEntry[] = [];
           const metadataOnlyLogs: LogEntry[] = [];
           stateRef.current.logs.forEach((l) => {
             const edited = editedById.get(l.id);
-            if (edited) {
-              if (edited.title !== l.title) {
-                contentEditedLogs.push(edited);
-              } else {
-                metadataOnlyLogs.push(edited);
+            const belongsToExp = Boolean(
+              edited || (existing && doesLogBelongToExperience(l, existing))
+            );
+            if (!belongsToExp) return;
+
+            let candidate: LogEntry = edited || {
+              ...l,
+              experienceId: l.experienceId || fullExp.id,
+              client: fullExp.company,
+            };
+            let dateWasClamped = false;
+
+            if (datesChanged) {
+              const outOfRange =
+                !candidate.date ||
+                (newDateBounds.minIso && candidate.date < newDateBounds.minIso) ||
+                (newDateBounds.maxIso && candidate.date > newDateBounds.maxIso);
+              if (outOfRange) {
+                const clamped = clampDateToExperienceRange(candidate.date, fullExp);
+                if (clamped !== candidate.date) {
+                  candidate = { ...candidate, date: clamped };
+                  dateWasClamped = true;
+                  dateAdjustedCount += 1;
+                }
               }
-            } else if (companyChanged && doesLogBelongToExperience(l, existing)) {
-              metadataOnlyLogs.push({
-                ...l,
-                experienceId: l.experienceId || fullExp.id,
-                client: fullExp.company,
-              });
+            }
+
+            if ((edited && edited.title !== l.title) || dateWasClamped) {
+              contentEditedLogs.push(candidate);
+            } else if (edited || companyChanged) {
+              metadataOnlyLogs.push(candidate);
             }
           });
 
@@ -1012,7 +1052,7 @@ export const useWorkspaceData = ({
               id: `preview-${nowPreview}-${idx}`,
               userId: fullExp.userId,
               experienceId: fullExp.id,
-              date: new Date().toISOString().substring(0, 10),
+              date: clampDateToExperienceRange(undefined, fullExp),
               client: fullExp.company,
               project: fullExp.role,
               category: "Feature ✨",
@@ -1069,7 +1109,17 @@ export const useWorkspaceData = ({
             await syncShowcaseIfPublished({ logs: nextLogs });
           }
 
-          if (res.createdLogs.length > 0) {
+          if (res.createdLogs.length > 0 && dateAdjustedCount > 0) {
+            showToastRef.current(
+              `${t.toasts.experienceSaved} (${res.createdLogs.length} creados, ${dateAdjustedCount} fecha(s) ajustada(s) al rango) 🔒✨`,
+              "success"
+            );
+          } else if (dateAdjustedCount > 0) {
+            showToastRef.current(
+              `${t.toasts.experienceSaved}: ${expData.company} · ${dateAdjustedCount} logro(s) reajustado(s) al nuevo rango de fechas`,
+              "success"
+            );
+          } else if (res.createdLogs.length > 0) {
             showToastRef.current(
               `${t.toasts.experienceSaved} (${res.createdLogs.length}) 🔒✨`,
               "success"
@@ -1100,24 +1150,68 @@ export const useWorkspaceData = ({
   );
 
   const handleDeleteExperience = useCallback(
-    async (id: string) => {
+    async (
+      id: string,
+      options?: {
+        mode: "cascade" | "reassign";
+        targetExperienceId?: string;
+      }
+    ) => {
       const targetExp = stateRef.current.experiences.find((e) => e.id === id);
       const remaining = stateRef.current.experiences.filter((e) => e.id !== id);
-      const fallback = remaining.find((e) => e.isPersonalProjects) || remaining[0];
-      const reassignedLogs = fallback
-        ? stateRef.current.logs
-            .filter((l) =>
-              targetExp ? doesLogBelongToExperience(l, targetExp) : l.experienceId === id
-            )
-            .map((l) => ({
+      const childLogs = stateRef.current.logs.filter((l) =>
+        targetExp ? doesLogBelongToExperience(l, targetExp) : l.experienceId === id
+      );
+
+      const requestedMode = options?.mode || "cascade";
+      const effectiveMode =
+        remaining.length === 0 ? "cascade" : requestedMode;
+
+      const fallback =
+        effectiveMode === "reassign"
+          ? (options?.targetExperienceId
+              ? remaining.find((e) => e.id === options.targetExperienceId)
+              : undefined) ||
+            remaining.find((e) => e.isPersonalProjects) ||
+            remaining[0]
+          : undefined;
+
+      const reassignedLogs =
+        effectiveMode === "reassign" && fallback
+          ? childLogs.map((l) => ({
               ...l,
               experienceId: fallback.id,
               client: fallback.company,
+              date: clampDateToExperienceRange(l.date, fallback),
             }))
-        : [];
+          : [];
+
+      const cascadeLogIds =
+        effectiveMode === "cascade" ? childLogs.map((l) => l.id) : [];
+
+      const reassignmentBackup =
+        effectiveMode === "reassign" && childLogs.length > 0
+          ? childLogs.map((l) => ({
+              logId: l.id,
+              previousExperienceId: l.experienceId,
+              previousClient: l.client,
+              previousDate: l.date,
+            }))
+          : [];
 
       try {
-        const deletedAt = await deleteExperienceFirestore(id, reassignedLogs);
+        if (reassignmentBackup.length > 0) {
+          saveExperienceReassignmentBackup(id, reassignmentBackup);
+        } else {
+          clearExperienceReassignmentBackup(id);
+        }
+
+        const deletedAt = await deleteExperienceFirestore(
+          id,
+          reassignedLogs,
+          cascadeLogIds,
+          reassignmentBackup
+        );
         setExperiences(remaining);
         if (targetExp) {
           setDeletedExperiences((prev) => [
@@ -1125,14 +1219,32 @@ export const useWorkspaceData = ({
             ...prev.filter((e) => e.id !== id),
           ]);
         }
-        if (reassignedLogs.length > 0) {
+
+        if (effectiveMode === "cascade" && childLogs.length > 0) {
+          const cascadeSet = new Set(cascadeLogIds);
+          const nextLogs = stateRef.current.logs.filter((l) => !cascadeSet.has(l.id));
+          const movedToTrash = childLogs.map((l) => ({ ...l, deletedAt }));
+          setLogs(nextLogs);
+          setDeletedLogs((prev) => [
+            ...movedToTrash,
+            ...prev.filter((l) => !cascadeSet.has(l.id)),
+          ]);
+          if (childLogs.some((l) => l.isPublic)) {
+            await syncShowcaseIfPublished({ logs: nextLogs });
+          }
+        } else if (reassignedLogs.length > 0) {
           const map = new Map(reassignedLogs.map((l) => [l.id, l]));
           const nextLogs = stateRef.current.logs.map((l) => map.get(l.id) || l);
           setLogs(nextLogs);
           await syncShowcaseIfPublished({ logs: nextLogs });
         }
+
         showToastRef.current(
-          "Experiencia movida al historial. Puedes recuperarla cuando quieras.",
+          effectiveMode === "cascade" && childLogs.length > 0
+            ? `Experiencia y ${childLogs.length} logro(s) movidos al historial.`
+            : effectiveMode === "reassign" && fallback && reassignedLogs.length > 0
+              ? `Experiencia movida al historial y ${reassignedLogs.length} logro(s) reasignados a ${fallback.company}.`
+              : "Experiencia movida al historial. Puedes recuperarla cuando quieras.",
           "info"
         );
       } catch (err) {
@@ -1148,16 +1260,78 @@ export const useWorkspaceData = ({
     async (id: string): Promise<WorkExperience | null> => {
       const target = stateRef.current.deletedExperiences.find((e) => e.id === id);
       if (!target) return null;
+
+      const cascadeRestoreLogs = stateRef.current.deletedLogs.filter(
+        (l) => l.experienceId === id
+      );
+      let reassignmentBackup = getExperienceReassignmentBackup(id);
+      if (
+        reassignmentBackup.length === 0 &&
+        isAuthenticatedUserEligible(auth?.currentUser)
+      ) {
+        reassignmentBackup = await fetchExperienceReassignmentBackupFirestore(id);
+      }
+      const backupById = new Map(reassignmentBackup.map((b) => [b.logId, b]));
+      const revertedLogs: LogEntry[] = [];
+      if (backupById.size > 0) {
+        stateRef.current.logs.forEach((l) => {
+          const b = backupById.get(l.id);
+          if (b) {
+            revertedLogs.push({
+              ...l,
+              experienceId: b.previousExperienceId || id,
+              client: b.previousClient,
+              date: b.previousDate,
+            });
+          }
+        });
+      }
+
       try {
-        const restored = await restoreExperienceFirestore(target);
+        const restored = await restoreExperienceFirestore(target, {
+          cascadeRestoreLogs,
+          revertedLogs,
+        });
+        clearExperienceReassignmentBackup(id);
         setDeletedExperiences((prev) => prev.filter((e) => e.id !== id));
         setExperiences((prev) =>
           [restored, ...prev.filter((e) => e.id !== id)].sort(
             (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
           )
         );
+
+        let nextLogs = stateRef.current.logs;
+        if (cascadeRestoreLogs.length > 0) {
+          const restoredIds = new Set(cascadeRestoreLogs.map((l) => l.id));
+          const cleanRestoredLogs = cascadeRestoreLogs.map((l) => {
+            const { deletedAt: _ignored, ...rest } = l;
+            void _ignored;
+            return {
+              ...rest,
+              experienceId: restored.id,
+              client: restored.company,
+            };
+          });
+          setDeletedLogs((prev) => prev.filter((l) => !restoredIds.has(l.id)));
+          nextLogs = [
+            ...cleanRestoredLogs,
+            ...nextLogs.filter((l) => !restoredIds.has(l.id)),
+          ];
+        }
+        if (revertedLogs.length > 0) {
+          const revertedMap = new Map(revertedLogs.map((l) => [l.id, l]));
+          nextLogs = nextLogs.map((l) => revertedMap.get(l.id) || l);
+        }
+        if (cascadeRestoreLogs.length > 0 || revertedLogs.length > 0) {
+          setLogs(nextLogs);
+          await syncShowcaseIfPublished({ logs: nextLogs });
+        }
+
+        const totalRestoredLogs = cascadeRestoreLogs.length + revertedLogs.length;
         showToastRef.current(
-          `Experiencia "${restored.company}" recuperada ✨`,
+          totalRestoredLogs > 0
+            ? `Experiencia "${restored.company}" y ${totalRestoredLogs} logro(s) recuperados ✨`
+            : `Experiencia "${restored.company}" recuperada ✨`,
           "success"
         );
         return restored;
@@ -1167,7 +1341,7 @@ export const useWorkspaceData = ({
         throw new Error(msg);
       }
     },
-    []
+    [syncShowcaseIfPublished]
   );
 
   const handlePermanentDeleteExperience = useCallback(async (id: string) => {
@@ -1311,12 +1485,14 @@ export const useWorkspaceData = ({
       bulletText: string,
       technologies?: string[]
     ) => {
+      const parentExp = stateRef.current.experiences.find((e) => e.id === experienceId);
       const newLog = buildLogFromExtractedBullet({
         experienceId,
         company,
         role,
         bulletText,
         technologies,
+        experience: parentExp,
       });
       if (!newLog) return;
 
@@ -2178,22 +2354,47 @@ export const useWorkspaceData = ({
     async (quickFix: AuditQuickFix) => {
       const { action } = quickFix;
       try {
-        if (action.type === "unlink_log_experience") {
+        if (
+          action.type === "reassign_log_experience" ||
+          action.type === "unlink_log_experience"
+        ) {
           const target = stateRef.current.logs.find((l) => l.id === action.logId);
           if (!target) return;
+          const activeExps = stateRef.current.experiences;
+          const requestedTarget =
+            action.type === "reassign_log_experience"
+              ? activeExps.find((e) => e.id === action.targetExperienceId)
+              : undefined;
+          const targetExp =
+            requestedTarget ||
+            activeExps.find((e) => e.isPersonalProjects) ||
+            activeExps[0];
+          if (!targetExp) {
+            showToastRef.current(
+              "No hay una experiencia activa disponible para reasignar este logro.",
+              "error"
+            );
+            return;
+          }
+
+          const reassignedEntry: LogEntry = {
+            ...target,
+            experienceId: targetExp.id,
+            client: targetExp.company,
+            date: clampDateToExperienceRange(target.date, targetExp),
+          };
           const previewLogs = stateRef.current.logs.map((l) =>
-            l.id === target.id ? { ...l, experienceId: undefined } : l
+            l.id === target.id ? reassignedEntry : l
           );
           const { syncList, nextExperiences } = computeAffectedExperienceSyncs(
-            [target],
+            [reassignedEntry],
             previewLogs,
-            stateRef.current.experiences
+            activeExps
           );
-          const updated = await updateLogMetadataFirestore(
-            target,
-            { experienceId: null },
-            syncList
-          );
+          const updated = await updateLogFirestore(reassignedEntry, syncList, {
+            previousEntry: target,
+            source: "manual_form",
+          });
           const nextLogs = stateRef.current.logs.map((l) =>
             l.id === updated.id ? updated : l
           );
@@ -2204,7 +2405,10 @@ export const useWorkspaceData = ({
           if (updated.isPublic) {
             await syncShowcaseIfPublished({ logs: nextLogs });
           }
-          showToastRef.current("Vínculo huérfano limpiado del logro.", "success");
+          showToastRef.current(
+            `Logro reasignado a "${targetExp.company}" y fecha alineada al rango.`,
+            "success"
+          );
           return;
         }
 

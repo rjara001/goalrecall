@@ -778,13 +778,18 @@ export const ConsistencyAuditView: React.FC<ConsistencyAuditViewProps> = ({
                         key={`${entity.kind}:${entity.id}`}
                         type="button"
                         onClick={() => onNavigateEntity(entity)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-panel hover:bg-accent-subtle border border-border hover:border-border-strong text-[12px] font-medium text-text-primary transition-colors text-left"
+                        className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-panel hover:bg-accent-subtle border border-border hover:border-border-strong text-[12px] font-medium text-text-primary transition-colors text-left"
                         title={`Abrir ${ENTITY_KIND_LABELS[entity.kind]}: ${entity.label}`}
                       >
-                        <span className="font-mono text-[11px] text-text-secondary uppercase">
+                        <span className="font-mono text-[11px] text-text-secondary uppercase shrink-0">
                           {ENTITY_KIND_LABELS[entity.kind]}
                         </span>
-                        <span className="truncate max-w-[220px] font-semibold">{entity.label}</span>
+                        <span className="font-semibold break-words">{entity.label}</span>
+                        {entity.sublabel && (
+                          <span className="font-mono text-[11px] text-text-secondary shrink-0">
+                            · {entity.sublabel}
+                          </span>
+                        )}
                         <ArrowUpRight className="w-3.5 h-3.5 text-accent shrink-0" />
                       </button>
                     ))}

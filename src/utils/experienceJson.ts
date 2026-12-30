@@ -7,7 +7,10 @@ import {
   inferCategoryForSavedExperienceBullet,
   isLogIncludedInCv,
 } from "./bulletToLogMapper";
-import { normalizeExperiencePeriod } from "./experienceDateUtils";
+import {
+  clampDateToExperienceRange,
+  normalizeExperiencePeriod,
+} from "./experienceDateUtils";
 
 export const EXPERIENCE_JSON_VERSION = "goalrecall_experience_v1";
 
@@ -461,7 +464,15 @@ export function reconcileImportedExperienceJson(
     );
   };
 
-  const defaultDate = new Date(nowMs).toISOString().substring(0, 10);
+  const defaultDate = clampDateToExperienceRange(
+    undefined,
+    {
+      startDate: nextStartDate,
+      endDate: nextEndDate,
+      isCurrent: nextIsCurrent,
+    },
+    new Date(nowMs)
+  );
   const defaultTags =
     Array.isArray(nextTechnologies) && nextTechnologies.length > 0
       ? nextTechnologies.slice(0, 4).map((t) => `#${t.replace(/\s+/g, "")}`)

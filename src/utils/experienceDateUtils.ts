@@ -266,3 +266,110 @@ export function formatExperiencePeriod(
   }
   return emptyLabel;
 }
+
+export interface ExperienceDateBounds {
+  minIso?: string;
+  maxIso?: string;
+}
+
+function formatUtcIsoDay(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getLastDayOfMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function parseTokenToIsoDay(
+  raw: string | undefined | null,
+  boundary: "start" | "end"
+): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const clean = raw.trim();
+  if (!clean) return undefined;
+
+  // Full ISO YYYY-MM-DD
+  const fullIsoMatch = clean.match(/^((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})$/);
+  if (fullIsoMatch) {
+    const year = Number(fullIsoMatch[1]);
+    const month = Number(fullIsoMatch[2]);
+    const day = Number(fullIsoMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1) {
+      const maxDay = getLastDayOfMonth(year, month);
+      const clampedDay = Math.min(day, maxDay);
+      return `${fullIsoMatch[1]}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+    }
+  }
+
+  const unified = formatUnifiedDateToken(clean);
+
+  // YYYY-MM
+  const ymMatch = unified.match(/^((?:19|20)\d{2})-(\d{2})$/);
+  if (ymMatch) {
+    const year = Number(ymMatch[1]);
+    const month = Number(ymMatch[2]);
+    if (month >= 1 && month <= 12) {
+      const day = boundary === "end" ? getLastDayOfMonth(year, month) : 1;
+      return `${ymMatch[1]}-${ymMatch[2]}-${String(day).padStart(2, "0")}`;
+    }
+  }
+
+  // Bare YYYY
+  if (/^(?:19|20)\d{2}$/.test(unified)) {
+    return boundary === "end" ? `${unified}-12-31` : `${unified}-01-01`;
+  }
+
+  return undefined;
+}
+
+export function resolveExperienceDateBounds(
+  exp?: {
+    startDate?: string;
+    endDate?: string;
+    isCurrent?: boolean;
+  } | null,
+  referenceDate: Date = new Date()
+): ExperienceDateBounds {
+  if (!exp) return {};
+
+  const { startDate, endDate, isCurrent } = normalizeExperiencePeriod(exp);
+  const minIso = parseTokenToIsoDay(startDate, "start");
+  let maxIso = isCurrent
+    ? formatUtcIsoDay(referenceDate)
+    : parseTokenToIsoDay(endDate, "end");
+
+  if (minIso && maxIso && minIso > maxIso) {
+    maxIso = minIso;
+  }
+
+  return { minIso, maxIso };
+}
+
+export function clampDateToExperienceRange(
+  candidateDate?: string | null,
+  exp?: {
+    startDate?: string;
+    endDate?: string;
+    isCurrent?: boolean;
+  } | null,
+  referenceDate: Date = new Date()
+): string {
+  const todayIso = formatUtcIsoDay(referenceDate);
+  const { minIso, maxIso } = resolveExperienceDateBounds(exp, referenceDate);
+  const normalizedCandidate = parseTokenToIsoDay(candidateDate, "start");
+
+  if (!normalizedCandidate) {
+    return maxIso || minIso || todayIso;
+  }
+
+  if (minIso && normalizedCandidate < minIso) {
+    return minIso;
+  }
+  if (maxIso && normalizedCandidate > maxIso) {
+    return maxIso;
+  }
+  return normalizedCandidate;
+}

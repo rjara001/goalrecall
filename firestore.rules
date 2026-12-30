@@ -857,6 +857,22 @@ service cloud.firestore {
         }
       }
 
+      // Subcollection: Experience Reassignment Backups (/users/{userId}/experienceReassignBackups/{expId})
+      match /experienceReassignBackups/{expId} {
+        allow get, list: if isSelf(userId) && isValidId(expId) && hasParentUser(userId);
+        allow create, update: if isSelf(userId)
+          && isValidId(expId)
+          && hasParentUser(userId)
+          && incoming().keys().hasAll(['id', 'userId', 'entries', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'userId', 'entries', 'updatedAt'])
+          && incoming().id == expId
+          && incoming().userId == userId
+          && incoming().entries is list
+          && incoming().entries.size() <= 500
+          && incoming().updatedAt == request.time;
+        allow delete: if isSelf(userId) && isValidId(expId) && hasParentUser(userId);
+      }
+
       // Subcollection: Portfolio Products (/users/{userId}/products/{productId})
       match /products/{productId} {
         allow get: if isOwner(userId) && isValidId(productId) && hasParentUser(userId);

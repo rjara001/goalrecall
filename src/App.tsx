@@ -166,7 +166,7 @@ export default function App() {
         case "log": {
           const log = workspace.logs.find((l) => l.id === entity.id);
           if (log) {
-            modals.openEditLog(log);
+            modals.openEditLog(log, { focus: "dates" });
           } else {
             showToast("Ese logro ya no está activo en la bitácora.", "info");
           }

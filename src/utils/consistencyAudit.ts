@@ -199,14 +199,30 @@ function buildExpRef(exp: WorkExperience, language = "es"): AuditEntityRef {
   };
 }
 
-function buildLogRef(log: LogEntry): AuditEntityRef {
-  const snippet = log.title.length > 72 ? `${log.title.slice(0, 69)}...` : log.title;
+function buildLogRefWithOptions(
+  log: LogEntry,
+  preserveFullTitle: boolean
+): AuditEntityRef {
+  const fullTitle = typeof log.title === "string" ? log.title.trim() : "";
+  const snippet = preserveFullTitle
+    ? fullTitle
+    : fullTitle.length > 72
+      ? `${fullTitle.slice(0, 69)}...`
+      : fullTitle;
   return {
     kind: "log",
     id: log.id,
     label: snippet || log.project || "Logro sin título",
     sublabel: [log.client, log.date].filter(Boolean).join(" · ") || undefined,
   };
+}
+
+function buildLogRef(log: LogEntry): AuditEntityRef {
+  return buildLogRefWithOptions(log, false);
+}
+
+function buildFullLogRef(log: LogEntry): AuditEntityRef {
+  return buildLogRefWithOptions(log, true);
 }
 
 function buildProductRef(product: Product): AuditEntityRef {
@@ -689,7 +705,7 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           recommendation:
             "Revisa la fecha exacta del logro para asegurar que no haya un error de año.",
           periodLabel: futureDate,
-          entities: [buildLogRef(log)],
+          entities: [buildFullLogRef(log)],
           fingerprintParts: [futureDate, nowIsoDay],
         })
       );
@@ -704,7 +720,7 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           recommendation:
             "Revisa las fechas de estos logros para asegurar que no haya un error de año.",
           periodLabel: futureDate,
-          entities: groupLogs.slice(0, 6).map(buildLogRef),
+          entities: groupLogs.map(buildFullLogRef),
           fingerprintParts: [futureDate, nowIsoDay, ...groupLogs.map((l) => l.id).sort()],
         })
       );
@@ -744,7 +760,10 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           recommendation:
             "Verifica si el año del logro es correcto, encasíllalo en el rango laboral o reasígnalo a otra experiencia.",
           periodLabel: log.date,
-          entities: [buildLogRef(log), buildExpRef(parentExp, language)],
+          entities: [
+            buildFullLogRef(log),
+            buildExpRef(parentExp, language),
+          ],
           fingerprintParts: [
             log.date,
             parentExp.startDate,
@@ -775,7 +794,10 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           recommendation:
             "Usa el ajuste rápido para distribuir sus fechas dentro del rango laboral o silencia este aviso si reflejan cuándo los documentaste.",
           periodLabel: singleSharedDate || `${uniqueDates.length} fechas`,
-          entities: [buildExpRef(parentExp, language), ...groupLogs.slice(0, 6).map(buildLogRef)],
+          entities: [
+            buildExpRef(parentExp, language),
+            ...groupLogs.map(buildFullLogRef),
+          ],
           fingerprintParts: [
             parentExp.id,
             parentExp.startDate,
@@ -1286,9 +1308,18 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
   // =========================================================================
   // DIMENSIÓN 4: Referencias rotas en logros, productos, metas y certificaciones
   // =========================================================================
+  const fallbackReassignExp =
+    activeExperiences.find((e) => e.isPersonalProjects) || activeExperiences[0];
   for (const log of activeLogs) {
     if (log.experienceId && !experienceById.has(log.experienceId)) {
       const inTrash = deletedExperienceIds.has(log.experienceId);
+      const clientMatchExp = log.client
+        ? activeExperiences.find(
+            (e) => e.company.trim().toLowerCase() === log.client.trim().toLowerCase()
+          )
+        : undefined;
+      const targetExp = clientMatchExp || fallbackReassignExp;
+
       findings.push(
         buildFinding({
           ruleId: "link_log_broken_experience",
@@ -1300,19 +1331,23 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           explanation: inTrash
             ? `El logro "${log.title}" sigue apuntando a una experiencia eliminada ("${log.experienceId}").`
             : `El logro "${log.title}" referencia un ID de experiencia ("${log.experienceId}") que ya no existe.`,
-          recommendation:
-            "Usa la corrección rápida para limpiar el vínculo roto o edita el logro para asignarlo a una experiencia activa.",
-          entities: [buildLogRef(log)],
+          recommendation: targetExp
+            ? `Usa la corrección rápida para reasignar el logro a "${targetExp.company}" o edítalo para elegir otra experiencia activa.`
+            : "Edita el logro o crea una experiencia activa para reasignarlo.",
+          entities: [buildFullLogRef(log)],
           fingerprintParts: [log.id, log.experienceId, inTrash],
-          quickFix: {
-            id: `fix_unlink_log_${log.id}`,
-            label: "Limpiar vínculo roto",
-            description: "Desvincula la experiencia inexistente sin borrar el logro.",
-            action: {
-              type: "unlink_log_experience",
-              logId: log.id,
-            },
-          },
+          quickFix: targetExp
+            ? {
+                id: `fix_reassign_log_${log.id}`,
+                label: `Reasignar a ${targetExp.company}`,
+                description: `Vincula el logro a "${targetExp.company}", alinea el cliente y ajusta su fecha al rango destino.`,
+                action: {
+                  type: "reassign_log_experience",
+                  logId: log.id,
+                  targetExperienceId: targetExp.id,
+                },
+              }
+            : undefined,
         })
       );
     }

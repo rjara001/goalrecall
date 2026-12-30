@@ -9,6 +9,10 @@ import {
   WorkExperience,
 } from "../../types";
 import type { RestoredLogDraft } from "../../hooks/useAppModals";
+import {
+  clampDateToExperienceRange,
+  resolveExperienceDateBounds,
+} from "../../utils/experienceDateUtils";
 import { formatFirestoreUiError } from "../../utils/firestore/errors";
 import {
   DEFAULT_TECH_CATEGORIES,
@@ -180,7 +184,7 @@ export function useQuickLogForm({
           technologies: [] as string[],
         };
 
-      setDate(new Date().toISOString().substring(0, 10));
+      setDate(clampDateToExperienceRange(undefined, targetExp || exps[0]));
       setExperienceId(defaultExp.id);
       setClient(defaultExp.company);
       setProject(existingProjects[0] || "Producción");
@@ -295,7 +299,7 @@ export function useQuickLogForm({
       const finalImpact =
         impact.trim() || "Completado y verificado en entorno de producción";
       let targetExpId = experienceId;
-      let targetClient = client;
+      let targetClient = currentExpObj?.company || client;
 
       if (isCreatingNewExp && newExpCompany.trim()) {
         if (!onCreateExperience) {
@@ -348,6 +352,23 @@ export function useQuickLogForm({
   };
 
   const currentExpObj = (experiences || []).find((exp) => exp.id === experienceId);
+  const dateBounds = useMemo(
+    () => (isCreatingNewExp ? {} : resolveExperienceDateBounds(currentExpObj)),
+    [isCreatingNewExp, currentExpObj]
+  );
+
+  const handleSelectExperience = (nextExpId: string) => {
+    setExperienceId(nextExpId);
+    const selected = (experiences || []).find((exp) => exp.id === nextExpId);
+    if (selected) {
+      setClient(selected.company);
+      const { minIso, maxIso } = resolveExperienceDateBounds(selected);
+      if (!date || (minIso && date < minIso) || (maxIso && date > maxIso)) {
+        setDate(clampDateToExperienceRange(date, selected));
+      }
+    }
+  };
+
   const companyLabel = isCreatingNewExp
     ? newExpCompany || "Nueva Empresa"
     : currentExpObj?.company || client || "Personal";
@@ -381,8 +402,10 @@ export function useQuickLogForm({
     setIsTemplatesOpen,
     date,
     setDate,
+    minDate: dateBounds.minIso,
+    maxDate: dateBounds.maxIso,
     experienceId,
-    setExperienceId,
+    setExperienceId: handleSelectExperience,
     isCreatingNewExp,
     setIsCreatingNewExp,
     newExpCompany,
