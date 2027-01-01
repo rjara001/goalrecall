@@ -392,4 +392,41 @@ describe("consistencyAudit deterministic engine", () => {
     expect(duplicateFindings[0].title).toContain("3 logros duplicados detectados");
     expect(duplicateFindings[0].entities).toHaveLength(3);
   });
+
+  it("excludes unlinked logs from timeline overlaps and warns they will not be part of the CV", () => {
+    const expMain = makeExp({
+      id: "exp-main",
+      company: "ParserDigital",
+      startDate: "2025-10",
+      endDate: "2026-10",
+      isCurrent: false,
+    });
+    const unlinkedLog = makeLog({
+      id: "log-unlinked",
+      experienceId: undefined,
+      client: "Otra Empresa",
+      date: "2026-03-15",
+      title: "Implementé arquitectura modular reduciendo acoplamiento en 30%",
+    });
+
+    const findings = runConsistencyAudit({
+      user: BASE_USER,
+      experiences: [expMain],
+      logs: [unlinkedLog],
+      products: [],
+      certifications: [],
+      careerGoals: [],
+      referenceDate: new Date("2026-12-30T12:00:00.000Z"),
+    });
+
+    expect(findings.some((f) => f.ruleId === "timeline_parallel_overlap")).toBe(false);
+
+    const withoutExpFindings = findings.filter(
+      (f) => f.ruleId === "link_log_without_experience"
+    );
+    expect(withoutExpFindings).toHaveLength(1);
+    expect(withoutExpFindings[0].severity).toBe("warning");
+    expect(withoutExpFindings[0].explanation).toContain("no formará parte del CV");
+    expect(withoutExpFindings[0].quickFix?.action.type).toBe("reassign_log_experience");
+  });
 });

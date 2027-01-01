@@ -558,11 +558,12 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
   }
 
   // Overlaps across distinct companies -> respect parallel curation and surface as "suggestion"
+  // Only experiences define timeline overlaps ("la experiencia manda"); unlinked logs never create overlaps.
   const selectableItems = buildOverlapSelectableItems({
     experiences: activeExperiences,
-    logs: activeLogs,
+    logs: [],
     selectedExperienceIds: activeExperiences.map((e) => e.id),
-    selectedLogIds: activeLogs.map((l) => l.id),
+    selectedLogIds: [],
   });
   const { conflicts: overlapConflicts } = detectTimelineOverlaps(selectableItems, {
     language,
@@ -1339,6 +1340,40 @@ export function runConsistencyAudit(input: ConsistencyAuditInput): AuditFinding[
           quickFix: targetExp
             ? {
                 id: `fix_reassign_log_${log.id}`,
+                label: `Reasignar a ${targetExp.company}`,
+                description: `Vincula el logro a "${targetExp.company}", alinea el cliente y ajusta su fecha al rango destino.`,
+                action: {
+                  type: "reassign_log_experience",
+                  logId: log.id,
+                  targetExperienceId: targetExp.id,
+                },
+              }
+            : undefined,
+        })
+      );
+    } else if (!log.experienceId || log.experienceId.trim() === "") {
+      const clientMatchExp = log.client
+        ? activeExperiences.find(
+            (e) => e.company.trim().toLowerCase() === log.client.trim().toLowerCase()
+          )
+        : undefined;
+      const targetExp = clientMatchExp || fallbackReassignExp;
+
+      findings.push(
+        buildFinding({
+          ruleId: "link_log_without_experience",
+          severity: "warning",
+          dimension: "links",
+          title: `Logro sin experiencia asignada (${log.client || "Sin cliente"})`,
+          explanation: `El logro "${log.title}" no está enmarcado en ninguna experiencia del CV, por lo que no formará parte del CV exportado.`,
+          recommendation: targetExp
+            ? `Asigna este logro a "${targetExp.company}" (o a otra experiencia) si quieres incluirlo en tu CV, o silencia este aviso para mantenerlo solo en Bitácora.`
+            : "Crea o asigna una experiencia activa si quieres incluir este logro en tu CV.",
+          entities: [buildFullLogRef(log)],
+          fingerprintParts: [log.id, log.client, log.includeInCv !== false],
+          quickFix: targetExp
+            ? {
+                id: `fix_assign_log_${log.id}`,
                 label: `Reasignar a ${targetExp.company}`,
                 description: `Vincula el logro a "${targetExp.company}", alinea el cliente y ajusta su fecha al rango destino.`,
                 action: {

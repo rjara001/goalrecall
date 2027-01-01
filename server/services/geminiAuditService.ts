@@ -187,14 +187,18 @@ export async function runSemanticAuditWithGemini(
 STRICT RULES:
 1. NEVER invent entity IDs. Only reference exact (kind, id) pairs present in the input JSON.
 2. NEVER flag intentional parallel work (e.g. consulting alongside a main job) or career gaps as errors.
-3. NEVER rewrite achievements or invent metrics. Explain concisely what conflicts and how the user can verify it.
-4. Keep findings high-signal (at most 8 findings). If everything is coherent, return an empty findings array.`
+3. Experiences define the timeline: ONLY compare experience ranges for timeline overlaps, NEVER flag achievement (log) dates as overlaps.
+4. Logs without an experienceId are NOT part of the exported CV (deterministic rules already warn about this): do NOT treat unlinked logs as CV content.
+5. NEVER rewrite achievements or invent metrics. Explain concisely what conflicts and how the user can verify it.
+6. Keep findings high-signal (at most 8 findings). If everything is coherent, return an empty findings array.`
       : `Eres un auditor estricto de coherencia narrativa y consistencia técnica profesional. Analiza el JSON estructurado de la bóveda profesional e identifica ÚNICAMENTE contradicciones semánticas, conceptuales, de seniority, terminología o falta de claridad/respaldo real en los logros que no detecta una regla matemática simple.
 REGLAS ESTRICTAS:
 1. JAMÁS inventes IDs de registros. Cada hallazgo debe citar pares exactos (kind, id) presentes en el JSON recibido.
 2. NUNCA marques como error el trabajo paralelo intencional (ej. consultoría + empleo principal) ni las pausas o brechas entre empleos.
-3. NUNCA inventes métricas ni reescribas la historia; describe con precisión qué concepto o relato entra en tensión y qué debería revisar el usuario.
-4. Devuelve solo hallazgos de alto valor (máximo 8). Si todo es coherente, devuelve findings: []. Responde siempre en español claro.`;
+3. La experiencia manda en la línea de tiempo: SOLO las experiencias definen solapamientos temporales; NUNCA señales fechas de logros como solapamientos.
+4. Los logros sin experienceId NO forman parte del CV exportado (la regla determinista ya lo advierte): NO los trates como contenido del CV.
+5. NUNCA inventes métricas ni reescribas la historia; describe con precisión qué concepto o relato entra en tensión y qué debería revisar el usuario.
+6. Devuelve solo hallazgos de alto valor (máximo 8). Si todo es coherente, devuelve findings: []. Responde siempre en español claro.`;
 
   const response = await ai.models.generateContent({
     model: GEMINI_AUDIT_MODEL,
